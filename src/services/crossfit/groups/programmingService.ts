@@ -149,21 +149,52 @@ function dayKindOf(value: unknown): 'rest' | 'recovery' | 'session' {
   return (valid.includes(v as (typeof valid)[number]) ? v : 'rest') as 'rest' | 'recovery' | 'session'
 }
 
-function versionFromDoc(weekStart: string, data: Record<string, unknown>): CfGroupWeekVersion {
-  const days = Array.isArray(data.days)
-    ? data.days
-      .filter((day): day is Record<string, unknown> => typeof day === 'object' && day !== null)
-      .map((day, index) => dayFromDoc(day, index))
-    : []
+export function versionFromDoc(weekStart: string, data: Record<string, unknown>): CfGroupWeekVersion {
+  const effectiveWeekStart = typeof data.weekStart === 'string' ? data.weekStart : weekStart
+  const rawDays = Array.isArray(data.days) ? data.days : []
+  if (rawDays.length !== 7) {
+    throw new Error(`Versión publicada corrupta: se esperaban 7 días, hay ${rawDays.length}.`)
+  }
+  const days = rawDays.map((d, index) => strictDay(d, index, effectiveWeekStart))
   return {
     groupId: typeof data.groupId === 'string' ? data.groupId : '',
-    weekStart: typeof data.weekStart === 'string' ? data.weekStart : weekStart,
+    weekStart: effectiveWeekStart,
     versionId: typeof data.versionId === 'string' ? data.versionId : '',
     versionNumber: typeof data.versionNumber === 'number' ? data.versionNumber : 1,
     publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : nowIso(),
     publishedBy: typeof data.publishedBy === 'string' ? data.publishedBy : '',
     days,
   }
+}
+
+const VALID_KINDS = ['rest', 'recovery', 'session'] as const
+const VALID_BLOCKS = ['warmup', 'mobility', 'skill', 'strength', 'wod', 'cooldown'] as const
+
+function strictDay(d: unknown, index: number, weekStart: string): CfGroupProgramDay {
+  if (typeof d !== 'object' || d === null) { throw new Error(`Día ${index + 1} inválido en versión publicada.`) }
+  const day = d as Record<string, unknown>
+  if (day.dayIndex !== index) { throw new Error(`Día ${index + 1}: índice incorrecto en versión publicada.`) }
+  const expectedDate = addDaysToLocalDate(weekStart, index)
+  if (day.date !== expectedDate) { throw new Error(`Día ${index + 1}: fecha incorrecta en versión publicada.`) }
+  const kind = day.kind
+  if (typeof kind !== 'string' || !(VALID_KINDS as readonly string[]).includes(kind)) {
+    throw new Error(`Día ${index + 1}: tipo desconocido en versión publicada.`)
+  }
+  if (kind === 'session') {
+    const s = day.session
+    if (typeof s !== 'object' || s === null) { throw new Error(`Día ${index + 1}: sesión inválida.`) }
+    const ses = s as Record<string, unknown>
+    if (typeof ses.title !== 'string' || !Array.isArray(ses.blocks)) { throw new Error(`Día ${index + 1}: estructura de sesión inválida.`) }
+    ses.blocks.forEach((b, bi) => {
+      if (typeof b !== 'object' || b === null) { throw new Error(`Día ${index + 1} bloque ${bi + 1}: inválido.`) }
+      const block = b as Record<string, unknown>
+      if (typeof block.id !== 'string' || typeof block.order !== 'number' ||
+        typeof block.type !== 'string' || !(VALID_BLOCKS as readonly string[]).includes(block.type)) {
+        throw new Error(`Día ${index + 1} bloque ${bi + 1}: estructura inválida.`)
+      }
+    })
+  }
+  return dayFromDoc(day, index)
 }
 
 function pointerFromDoc(weekStart: string, data: Record<string, unknown>): CfGroupWeekPointer {
@@ -371,14 +402,15 @@ export async function copyWeekToDraft(input: {
       updatedBy: user.uid,
     }
   }
-  if (sourceDraft.ownerId !== user.uid) {
+  // Propietario verificado contra el documento real del grupo, no por
+  // sourceDraft.ownerId. Aplica a origen (borrador o publicación) y destino.
+  const sourceGroup = await getGroupEx(input.sourceGroupId)
+  if (!sourceGroup || sourceGroup.ownerId !== user.uid) {
     throw new Error('No sos dueño de la programación de origen.')
   }
-  if (input.targetGroupId !== input.sourceGroupId) {
-    const targetGroup = await getGroupEx(input.targetGroupId)
-    if (!targetGroup || targetGroup.ownerId !== user.uid) {
-      throw new Error('No sos dueño del grupo de destino.')
-    }
+  const targetGroup = await getGroupEx(input.targetGroupId)
+  if (!targetGroup || targetGroup.ownerId !== user.uid) {
+    throw new Error('No sos dueño del grupo de destino.')
   }
 
   const targetDraft: CfGroupWeekDraft = {

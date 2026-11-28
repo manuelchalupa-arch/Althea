@@ -15,7 +15,10 @@ import { addDaysToLocalDate, getLocalWeekStart, weekDays } from '@/services/cros
 import { createGroupWodSnapshot } from '@/services/crossfit/groups/programmingWod'
 import { getWod, listWods } from '@/services/crossfit/cfStore'
 import type { CfBlockType, CfWod } from '@/services/crossfit/types'
+import type { CfGroup } from '@/services/crossfit/groups/types'
+import { listMyGroups } from '@/services/crossfit/groups/groupsService'
 import CrossfitConstructor from './CrossfitConstructor'
+import CfWodDetail from './CfWodDetail'
 import type {
   CfGroupDayKind,
   CfGroupProgramBlock,
@@ -49,6 +52,14 @@ function emptyWeek(groupId: string, ownerId: string, weekStart: string): CfGroup
   }
 }
 
+function weekSummary(days: CfGroupProgramDay[]): string {
+  const sessions = days.filter((d) => d.kind === 'session').length
+  const rest = days.filter((d) => d.kind === 'rest').length
+  const recovery = days.filter((d) => d.kind === 'recovery').length
+  const blocks = days.reduce((n, d) => n + (d.session?.blocks.length ?? 0), 0)
+  return `Sesiones: ${sessions} · Descanso: ${rest} · Recuperación: ${recovery} · Bloques: ${blocks}`
+}
+
 let blockSeq = 0
 function newBlock(type: CfBlockType): CfGroupProgramBlock {
   blockSeq += 1
@@ -64,19 +75,25 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
   const [wodTarget, setWodTarget] = useState<{ dayIndex: number; blockIndex: number } | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [otherGroups, setOtherGroups] = useState<CfGroup[]>([])
+  const [dupTargetGroup, setDupTargetGroup] = useState('')
+  const [dupTargetWeek, setDupTargetWeek] = useState('')
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     if (!user) { return }
     setError('')
     try {
-      const [d, pub, weeks] = await Promise.all([
+      const [d, pub, weeks, others] = await Promise.all([
         isOwner ? getWeekDraft(groupId, weekStart) : Promise.resolve(null),
         getPublishedWeek(groupId, weekStart),
         isOwner ? listWods() : Promise.resolve([]),
+        isOwner ? listMyGroups(user.uid).then((gs) => gs.filter((g) => g.id !== groupId && g.ownerId === user.uid)).catch(() => []) : Promise.resolve([]),
       ])
       setDraft(isOwner ? (d ?? emptyWeek(groupId, user.uid, weekStart)) : null)
       setWods(weeks)
+      setOtherGroups(others)
       setPublished(pub
         ? { groupId, ownerId: pub.publishedBy, weekStart, days: pub.days, updatedAt: pub.publishedAt, updatedBy: pub.publishedBy }
         : null)
@@ -136,7 +153,8 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
   }
 
   const publish = async () => {
-    if (!window.confirm('¿Publicar esta semana completa? Se creará una nueva versión inmutable visible para los atletas.')) { return }
+    const summary = weekSummary(draft?.days ?? [])
+    if (!window.confirm(`¿Publicar esta semana completa?\n\n${summary}\n\nSe creará una nueva versión inmutable visible para los atletas.`)) { return }
     setBusy('publish'); setError(''); setNotice('')
     try {
       if (draft) { await saveWeekDraft({ ...draft, updatedAt: new Date().toISOString() }) }
@@ -158,6 +176,37 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
       await load()
       setNotice('Copiada la semana anterior.')
     } catch (e) { setError(e instanceof Error ? e.message : 'No hay semana anterior para copiar.') } finally { setBusy('') }
+  }
+
+  const duplicateToGroup = async () => {
+    if (!dupTargetGroup || !dupTargetWeek) { setError('Elegí grupo y semana de destino.'); return }
+    setBusy('dup'); setError(''); setNotice('')
+    try {
+      await copyWeekToDraft({
+        sourceGroupId: groupId,
+        sourceWeekStart: weekStart,
+        targetGroupId: dupTargetGroup,
+        targetWeekStart: dupTargetWeek,
+      })
+      setNotice('Duplicada como borrador en el otro grupo (no publicado).')
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo duplicar.') } finally { setBusy('') }
+  }
+
+  if (previewing && isOwner) {
+    const previewDays = draft?.days ?? days
+    return (
+      <AltheaCard>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-headline text-lg font-semibold text-on-surface">Previsualización (atleta)</h3>
+            <AltheaButton variant="secondary" className="min-h-[36px]" onClick={() => setPreviewing(false)}>Volver a editar</AltheaButton>
+          </div>
+          <p className="text-xs text-on-surface-variant">{weekStart} · {weekSummary(previewDays)}</p>
+          <ReadOnlyWeek days={previewDays} today={today} />
+          <AltheaButton className="min-h-[44px] w-full" loading={busy === 'publish'} onClick={() => { setPreviewing(false); void publish() }}>Confirmar y publicar</AltheaButton>
+        </div>
+      </AltheaCard>
+    )
   }
 
   return (
@@ -265,7 +314,11 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
                               <p className="text-[11px] uppercase text-on-surface-variant">{BLOCK_TYPES.find((t) => t.value === block.type)?.label}</p>
                               <p className="text-xs font-semibold text-on-surface">{block.title || block.type}</p>
                               {block.content && <p className="text-xs text-on-surface-variant whitespace-pre-wrap">{block.content}</p>}
-                              {block.wodSnapshot && <p className="text-xs text-on-surface-variant">WOD: {block.wodSnapshot.wod.name}</p>}
+                              {block.wodSnapshot && (
+                                <div className="mt-1 rounded border border-outline-variant p-1.5">
+                                  <CfWodDetail wod={block.wodSnapshot.wod} />
+                                </div>
+                              )}
                             </li>
                           ))}
                         </ul>
@@ -283,6 +336,17 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
         {isOwner && (
           <div className="flex flex-wrap gap-2">
             <AltheaButton variant="secondary" className="min-h-[44px]" disabled={busy === 'copy'} onClick={() => void copyPrevious()}>Copiar semana anterior</AltheaButton>
+            <AltheaButton variant="secondary" className="min-h-[44px]" onClick={() => setPreviewing(true)}>Previsualizar semana</AltheaButton>
+            {otherGroups.length > 0 && (
+              <div className="w-full space-y-1 rounded-lg border border-outline-variant p-2">
+                <p className="text-[11px] font-semibold uppercase text-on-surface-variant">Duplicar a otro grupo</p>
+                <div className="grid grid-cols-2 gap-1">
+                  <AltheaSelect label="Grupo destino" value={dupTargetGroup} onChange={(e) => setDupTargetGroup(e.target.value)} options={[{ value: '', label: '— Grupo —' }, ...otherGroups.map((g) => ({ value: g.id, label: g.name }))]} />
+                  <AltheaInput label="Semana destino (lunes)" value={dupTargetWeek} onChange={(e) => setDupTargetWeek(e.target.value)} placeholder="2026-12-14" />
+                </div>
+                <AltheaButton variant="secondary" className="min-h-[40px] w-full" loading={busy === 'dup'} onClick={() => void duplicateToGroup()}>Duplicar a otro grupo</AltheaButton>
+              </div>
+            )}
             {wodTarget && (
               <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
                 <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4 space-y-2">
@@ -307,5 +371,45 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
         )}
       </div>
     </AltheaCard>
+  )
+}
+
+function ReadOnlyWeek({ days, today }: { days: CfGroupProgramDay[]; today: string }) {
+  return (
+    <ul className="space-y-2">
+      {days.map((day, i) => {
+        const isToday = day.date === today
+        const ses = day.session
+        return (
+          <li key={day.date || i} className={`rounded-lg border p-3 space-y-1 ${isToday ? 'border-primary bg-primary/5' : 'border-outline-variant'}`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-on-surface">{DAY_NAMES[i]} <span className="text-xs text-on-surface-variant">{day.date}</span></p>
+              {isToday && <AltheaBadge variant="warning" className="shrink-0 whitespace-nowrap">Hoy</AltheaBadge>}
+            </div>
+            {day.kind === 'rest' && <p className="text-xs text-on-surface-variant">Descanso</p>}
+            {day.kind === 'recovery' && <p className="text-xs text-on-surface-variant">Recuperaci�n</p>}
+            {day.kind === 'session' && ses && (
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-on-surface">{ses.title}</p>
+                {ses.objective && <p className="text-xs text-on-surface-variant">{ses.objective}</p>}
+                {ses.estimatedDurationMin > 0 && <p className="text-xs text-on-surface-variant">{ses.estimatedDurationMin} min</p>}
+                {ses.equipment.length > 0 && <p className="text-xs text-on-surface-variant">Equipamiento: {ses.equipment.join(', ')}</p>}
+                {ses.instructions.length > 0 && <ul className="text-xs list-disc list-inside text-on-surface-variant">{ses.instructions.map((x, k) => <li key={k}>{x}</li>)}</ul>}
+                <ul className="space-y-1 mt-1">
+                  {ses.blocks.map((block) => (
+                    <li key={block.id} className="rounded border border-outline-variant p-1.5">
+                      <p className="text-[11px] uppercase text-on-surface-variant">{BLOCK_TYPES.find((t) => t.value === block.type)?.label}</p>
+                      <p className="text-xs font-semibold text-on-surface">{block.title || block.type}</p>
+                      {block.content && <p className="text-xs text-on-surface-variant whitespace-pre-wrap">{block.content}</p>}
+                      {block.wodSnapshot && <div className="mt-1"><CfWodDetail wod={block.wodSnapshot.wod} /></div>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }

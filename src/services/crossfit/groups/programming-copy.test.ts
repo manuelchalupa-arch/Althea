@@ -38,6 +38,7 @@ describe('copyWeekToDraft (servicio real, SDK mockado)', () => {
   it('copia borrador a nueva semana con fechas remapeadas e independiente', async () => {
     getDocMock.mockImplementation((ref: { path: string }) => {
       if (ref.path === 'cfGroups/g/weekDrafts/2026-12-07') return Promise.resolve(snap(true, sourceDraft()))
+      if (ref.path === 'cfGroups/g') return Promise.resolve(snap(true, { ownerId: 'owner1' }))
       return Promise.resolve(snap(false))
     })
     await copyWeekToDraft({ sourceGroupId: 'g', sourceWeekStart: '2026-12-07', targetGroupId: 'g', targetWeekStart: '2026-12-14' })
@@ -56,6 +57,7 @@ describe('copyWeekToDraft (servicio real, SDK mockado)', () => {
   it('duplica a otro grupo propio', async () => {
     getDocMock.mockImplementation((ref: { path: string }) => {
       if (ref.path === 'cfGroups/g/weekDrafts/2026-12-07') return Promise.resolve(snap(true, sourceDraft()))
+      if (ref.path === 'cfGroups/g') return Promise.resolve(snap(true, { ownerId: 'owner1' }))
       if (ref.path === 'cfGroups/g2') return Promise.resolve(snap(true, { ownerId: 'owner1' }))
       return Promise.resolve(snap(false))
     })
@@ -68,6 +70,7 @@ describe('copyWeekToDraft (servicio real, SDK mockado)', () => {
     const pubDays = weekDays.map((date, i) => ({ dayIndex: i, date, kind: i === 0 ? 'session' as const : 'rest' as const, ...(i === 0 ? { session } : {}) }))
     getDocMock.mockImplementation((ref: { path: string }) => {
       if (ref.path === 'cfGroups/g/weekDrafts/2026-12-07') return Promise.resolve(snap(false))
+      if (ref.path === 'cfGroups/g') return Promise.resolve(snap(true, { ownerId: 'owner1' }))
       if (ref.path === 'cfGroups/g/programWeeks/2026-12-07') return Promise.resolve(snap(true, { currentVersionId: 'v1', currentVersionNumber: 1 }))
       if (ref.path === 'cfGroups/g/programWeeks/2026-12-07/versions/v1') return Promise.resolve(snap(true, { versionNumber: 1, publishedBy: 'owner1', publishedAt: 't', days: pubDays }))
       return Promise.resolve(snap(false))
@@ -82,9 +85,24 @@ describe('copyWeekToDraft (servicio real, SDK mockado)', () => {
   it('rechaza si no es propietario del grupo destino', async () => {
     getDocMock.mockImplementation((ref: { path: string }) => {
       if (ref.path === 'cfGroups/g/weekDrafts/2026-12-07') return Promise.resolve(snap(true, sourceDraft()))
+      if (ref.path === 'cfGroups/g') return Promise.resolve(snap(true, { ownerId: 'owner1' }))
       if (ref.path === 'cfGroups/g2') return Promise.resolve(snap(true, { ownerId: 'otro' }))
       return Promise.resolve(snap(false))
     })
     await expect(copyWeekToDraft({ sourceGroupId: 'g', sourceWeekStart: '2026-12-07', targetGroupId: 'g2', targetWeekStart: '2026-12-14' })).rejects.toThrow(/destino/)
+  })
+
+  it('rechaza a un miembro del origen aunque sea dueño del destino', async () => {
+    // La fuente publicada es legible por un miembro, pero no es dueño del origen.
+    getDocMock.mockImplementation((ref: { path: string }) => {
+      if (ref.path === 'cfGroups/g/weekDrafts/2026-12-07') return Promise.resolve(snap(false))
+      if (ref.path === 'cfGroups/g/programWeeks/2026-12-07') return Promise.resolve(snap(true, { currentVersionId: 'v1', currentVersionNumber: 1 }))
+      if (ref.path === 'cfGroups/g/programWeeks/2026-12-07/versions/v1') return Promise.resolve(snap(true, { days: weekDays.map((date, i) => ({ dayIndex: i, date, kind: 'rest' as const })) }))
+      if (ref.path === 'cfGroups/g') return Promise.resolve(snap(true, { ownerId: 'otro' })) // miembro, no dueño origen
+      if (ref.path === 'cfGroups/g2') return Promise.resolve(snap(true, { ownerId: 'owner1' })) // dueño destino
+      return Promise.resolve(snap(false))
+    })
+    await expect(copyWeekToDraft({ sourceGroupId: 'g', sourceWeekStart: '2026-12-07', targetGroupId: 'g2', targetWeekStart: '2026-12-14' })).rejects.toThrow(/origen/)
+    expect(setDocMock).not.toHaveBeenCalled()
   })
 })
