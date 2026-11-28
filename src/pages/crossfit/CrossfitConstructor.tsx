@@ -7,7 +7,7 @@ import { AltheaDatePicker } from '@/components/althea/AltheaDatePicker'
 import { CF_MOVEMENTS, findCfMovement } from '@/services/crossfit/cfMovementCatalog'
 import { classifyModalities, sessionKindOf } from '@/services/crossfit/classify'
 import { newScheduleEntry, newWod } from '@/services/crossfit/cfStore'
-import type { CfFormat, CfModality, CfMovement } from '@/services/crossfit/types'
+import type { CfFormat, CfModality, CfMovement, CfWod } from '@/services/crossfit/types'
 
 /**
  * Constructor de WOD: formatos reales (AMRAP, FOR Time, EMOM, Tabata,
@@ -46,7 +46,7 @@ const num = (v: string): number | undefined => {
   return Number.isFinite(n) && n > 0 ? n : undefined
 }
 
-export default function CrossfitConstructor() {
+export default function CrossfitConstructor({ onSaved }: { onSaved?: (wod: CfWod) => void }) {
   const [name, setName] = useState('')
   const [format, setFormat] = useState<CfFormat>('AMRAP')
   const [durationMin, setDurationMin] = useState('12')
@@ -174,6 +174,7 @@ export default function CrossfitConstructor() {
       } else {
         setSavedMsg(`"${wod.name}" guardado en la biblioteca.`)
       }
+      onSaved?.(wod)
       resetForm()
     } catch {
       setError('No se pudo guardar. Probá de nuevo.')

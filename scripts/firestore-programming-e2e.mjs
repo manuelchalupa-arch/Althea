@@ -282,24 +282,27 @@ await expectDenied('Puntero a currentVersionId inexistente', () => updateDoc(wee
 console.log('\n[14] Fallan las escrituras que crean una versión sin actualizar correctamente el puntero')
 await expectDenied('Número de versión incorrecto (no +1)', () => updateDoc(weekRef, { currentVersionId: vid2 || 'x', currentVersionNumber: 99 }))
 
-console.log('\n[15] Editar o borrar el WOD privado original no altera el snapshot publicado')
-{
-  // Snapshot autocontenido en la versión; no hay referencia a un WOD externo.
-  const snapVersion = doc(db, 'cfGroups', groupId, 'programWeeks', weekStart, 'versions', `snap-${stamp}`)
-  await setDoc(snapVersion, {
-    groupId, weekStart, versionId: `snap-${stamp}`, versionNumber: 9,
-    publishedBy: uidA, publishedAt: new Date().toISOString(),
-    days: makeDays('S').map((d) => d.dayIndex === 0
-      ? { ...d, session: { ...d.session, blocks: [{ id: 'b1', type: 'wod', title: 'W', content: '', order: 0, wodSnapshot: { snapshotId: `snap-${stamp}`, snapshotAt: new Date().toISOString(), wod: { name: 'WOD original', format: 'FOR_TIME' } } }] } }
-      : d),
-  })
-  const data = await getDoc(snapVersion).then((s) => s.data())
+console.log('\n[15] Snapshot WOD + no versión huérfana')
+const weekSnap15 = addDays(weekStart, 14) // '2026-12-21' lunes
+const snapBlock = { id: 'b1', type: 'wod', title: 'W', content: '', order: 0, wodSnapshot: { snapshotId: `snap-${stamp}`, snapshotAt: new Date().toISOString(), wod: { name: 'WOD original', format: 'FOR_TIME' } } }
+const days15 = weekDaysFor(weekSnap15).map((date, i) => ({ dayIndex: i, date, kind: i === 0 ? 'session' : 'rest', ...(i === 0 ? { session: { ...session, title: 'S', blocks: [snapBlock] } } : {}) }))
+await setDoc(doc(db, 'cfGroups', groupId, 'weekDrafts', weekSnap15), { groupId, ownerId: uidA, weekStart: weekSnap15, days: days15, updatedAt: new Date().toISOString(), updatedBy: uidA })
+let snapVid = null
+try { snapVid = await publishAtomic(db, 1, 'S', groupId, weekSnap15); ok('Publicación válida con snapshot WOD') } catch (e) { bad(`Publicación con snapshot falló: ${e?.code || e?.message}`) }
+if (snapVid) {
+  const data = await getDoc(doc(db, 'cfGroups', groupId, 'programWeeks', weekSnap15, 'versions', snapVid)).then((s) => s.data())
   const wodName = data.days[0].session.blocks[0].wodSnapshot.wod.name
   if (wodName === 'WOD original') ok('Snapshot WOD independiente y completo')
   else bad(`Snapshot=${wodName}`)
-  // La versión no se puede editar ni borrar
+  const snapVersion = doc(db, 'cfGroups', groupId, 'programWeeks', weekSnap15, 'versions', snapVid)
   await expectDenied('No se puede editar la versión con snapshot', () => updateDoc(snapVersion, { publishedBy: 'x' }))
+  await expectDenied('No se puede borrar la versión', async () => { const { deleteDoc } = await import('firebase/firestore'); return deleteDoc(snapVersion) })
 }
+// No versión huérfana: crear versión sin actualizar el puntero es rechazado
+const orphanRef = doc(db, 'cfGroups', groupId, 'programWeeks', weekSnap15, 'versions', `orphan-${stamp}`)
+await expectDenied('Crear versión sin actualizar puntero rechazado', () => setDoc(orphanRef, { groupId, weekStart: weekSnap15, versionId: `orphan-${stamp}`, versionNumber: 2, publishedBy: uidA, publishedAt: new Date().toISOString(), days: days15 }))
+// Puntero sin versión coincidente rechazado
+await expectDenied('Puntero sin versión coincidente rechazado', () => updateDoc(doc(db, 'cfGroups', groupId, 'programWeeks', weekSnap15), { currentVersionId: `no-existe-${stamp}`, currentVersionNumber: 2 }))
 
 console.log('\n[16] Copiar una semana genera un borrador independiente')
 const weekStart2 = addDays(weekStart, 7)

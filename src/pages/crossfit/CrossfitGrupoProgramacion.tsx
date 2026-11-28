@@ -15,6 +15,7 @@ import { addDaysToLocalDate, getLocalWeekStart, weekDays } from '@/services/cros
 import { createGroupWodSnapshot } from '@/services/crossfit/groups/programmingWod'
 import { getWod, listWods } from '@/services/crossfit/cfStore'
 import type { CfBlockType, CfWod } from '@/services/crossfit/types'
+import CrossfitConstructor from './CrossfitConstructor'
 import type {
   CfGroupDayKind,
   CfGroupProgramBlock,
@@ -62,6 +63,7 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
   const [wods, setWods] = useState<CfWod[]>([])
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
+  const [wodTarget, setWodTarget] = useState<{ dayIndex: number; blockIndex: number } | null>(null)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -219,12 +221,21 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
                             <AltheaInput label="Título" value={block.title} onChange={(e) => updateBlock(i, bi, { title: e.target.value })} />
                             <AltheaTextarea label="Contenido" value={block.content} onChange={(e) => updateBlock(i, bi, { content: e.target.value })} />
                             {block.type === 'wod' && (
-                              <AltheaSelect
-                                label="WOD de mi biblioteca"
-                                value=""
-                                onChange={(e) => void attachWod(i, bi, e.target.value)}
-                                options={[{ value: '', label: '— Elegir WOD —' }, ...wods.map((w) => ({ value: w.id, label: w.name }))]}
-                              />
+                              <div className="space-y-1">
+                                <AltheaSelect
+                                  label="WOD de mi biblioteca"
+                                  value=""
+                                  onChange={(e) => void attachWod(i, bi, e.target.value)}
+                                  options={[{ value: '', label: '— Elegir WOD —' }, ...wods.map((w) => ({ value: w.id, label: w.name }))]}
+                                />
+                                <AltheaButton
+                                  variant="secondary"
+                                  className="min-h-[36px]"
+                                  onClick={() => setWodTarget({ dayIndex: i, blockIndex: bi })}
+                                >
+                                  + Crear WOD nuevo
+                                </AltheaButton>
+                              </div>
                             )}
                             {block.wodSnapshot && <p className="text-[11px] text-on-surface-variant">WOD incorporado: {block.wodSnapshot.wod.name} (snapshot independiente)</p>}
                           </div>
@@ -272,6 +283,24 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
         {isOwner && (
           <div className="flex flex-wrap gap-2">
             <AltheaButton variant="secondary" className="min-h-[44px]" disabled={busy === 'copy'} onClick={() => void copyPrevious()}>Copiar semana anterior</AltheaButton>
+            {wodTarget && (
+              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+                <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-headline text-lg font-semibold text-on-surface">Crear WOD nuevo</h3>
+                    <AltheaButton variant="secondary" className="min-h-[36px]" onClick={() => setWodTarget(null)}>Cerrar</AltheaButton>
+                  </div>
+                  <CrossfitConstructor
+                    onSaved={(wod) => {
+                      updateBlock(wodTarget.dayIndex, wodTarget.blockIndex, { wodSnapshot: createGroupWodSnapshot(wod) })
+                      setWodTarget(null)
+                      setNotice('WOD nuevo incorporado como snapshot independiente.')
+                      void listWods().then(setWods).catch(() => {})
+                    }}
+                  />
+                </div>
+              </div>
+            )}
             <AltheaButton variant="secondary" className="min-h-[44px]" loading={busy === 'save'} onClick={() => void saveDraft()}>Guardar borrador</AltheaButton>
             <AltheaButton className="min-h-[44px]" loading={busy === 'publish'} onClick={() => void publish()}>Publicar semana</AltheaButton>
           </div>

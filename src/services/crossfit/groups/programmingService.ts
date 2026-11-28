@@ -150,6 +150,11 @@ function dayKindOf(value: unknown): 'rest' | 'recovery' | 'session' {
 }
 
 function versionFromDoc(weekStart: string, data: Record<string, unknown>): CfGroupWeekVersion {
+  const days = Array.isArray(data.days)
+    ? data.days
+      .filter((day): day is Record<string, unknown> => typeof day === 'object' && day !== null)
+      .map((day, index) => dayFromDoc(day, index))
+    : []
   return {
     groupId: typeof data.groupId === 'string' ? data.groupId : '',
     weekStart: typeof data.weekStart === 'string' ? data.weekStart : weekStart,
@@ -157,7 +162,7 @@ function versionFromDoc(weekStart: string, data: Record<string, unknown>): CfGro
     versionNumber: typeof data.versionNumber === 'number' ? data.versionNumber : 1,
     publishedAt: typeof data.publishedAt === 'string' ? data.publishedAt : nowIso(),
     publishedBy: typeof data.publishedBy === 'string' ? data.publishedBy : '',
-    days: [],
+    days,
   }
 }
 

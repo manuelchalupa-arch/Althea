@@ -411,7 +411,7 @@ service cloud.firestore {
         && request.resource.data.weekStart == weekStart
         && request.resource.data.currentVersionId is string
         && request.resource.data.currentVersionNumber is number
-        && request.resource.data.currentVersionNumber > 0
+        && request.resource.data.currentVersionNumber == 1
         && request.resource.data.publishedBy == request.auth.uid
         && request.resource.data.publishedAt is string
         // La versión correspondiente debe crearse en la MISMA transacción.
@@ -454,7 +454,13 @@ service cloud.firestore {
         && request.resource.data.publishedBy == request.auth.uid
         && request.resource.data.publishedAt is string
         && request.resource.data.days is list
-        && request.resource.data.days.size() == 7;
+        && request.resource.data.days.size() == 7
+        // La versión se crea en la MISMA transacción que fija el puntero:
+        // no se permite una versión huérfana sin puntero correspondiente.
+        && existsAfter(weekPath(groupId, weekStart))
+        && getAfter(weekPath(groupId, weekStart)).data.currentVersionId == versionId
+        && getAfter(weekPath(groupId, weekStart)).data.currentVersionNumber == request.resource.data.versionNumber
+        && getAfter(weekPath(groupId, weekStart)).data.publishedBy == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }
