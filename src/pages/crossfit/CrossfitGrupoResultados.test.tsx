@@ -25,6 +25,16 @@ vi.mock('@/services/crossfit/groups/programmingService', () => ({
     ],
   })),
 }))
+vi.mock('@/services/crossfit/groups/coachesService', () => ({
+  getStaffContext: vi.fn(async () => ({
+    id: 'g1',
+    ownerId: 'owner',
+    memberIds: ['owner', 'uA', 'uB', 'uC', 'coach'],
+    coach: mocks.uid === 'coach' ? { uid: 'coach', groupId: 'g1', schemaVersion: 1 } : null,
+    isOwner: mocks.uid === 'owner',
+    isStaff: mocks.uid === 'owner' || mocks.uid === 'coach',
+  })),
+}))
 vi.mock('@/services/crossfit/groups/resultsService', () => ({
   listWeekResults: vi.fn(async () => mocks.results),
   listAbsences: vi.fn(async () => mocks.absences),
@@ -132,12 +142,24 @@ describe('CrossfitGrupoResultados — entrega M-1', () => {
     expect(screen.queryByRole('button', { name: 'Ver detalle de Carla' })).not.toBeInTheDocument()
   })
 
-  it('un integrante que no es propietario no ve el panel ni consulta resultados', async () => {
+  it('un integrante que no es staff no ve el panel ni consulta resultados', async () => {
     mocks.uid = 'uA'
     const { container } = render(<CrossfitGrupoResultados group={group} />)
 
     await waitFor(() => expect(container.textContent ?? '').toBe(''))
     expect(screen.queryByRole('heading', { name: 'Resultados del grupo' })).not.toBeInTheDocument()
     expect(mocks.detailCalls).toHaveLength(0)
+  })
+
+  it('un co-entrenador vigente ve el panel y marca ausencias con su uid', async () => {
+    mocks.uid = 'coach'
+    const user = userEvent.setup()
+    render(<CrossfitGrupoResultados group={group} />)
+
+    expect(await screen.findByRole('heading', { name: 'Resultados del grupo' })).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'Marcar ausencia' }))
+    expect(mocks.markCalls).toHaveLength(1)
+    expect(mocks.markCalls[0]).toMatchObject({ groupId: 'g1', updatedBy: 'coach' })
+    expect(screen.queryByText(/NOTA_PRIVADA_NO_VER/)).not.toBeInTheDocument()
   })
 })

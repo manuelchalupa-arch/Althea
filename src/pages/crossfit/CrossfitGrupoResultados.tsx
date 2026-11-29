@@ -7,6 +7,7 @@ import { addDaysToLocalDate, getLocalWeekStart } from '@/services/crossfit/group
 import { getPublishedWeek } from '@/services/crossfit/groups/programmingService'
 import { listAbsences, listWeekResults, markAbsence, clearAbsence, getResultDetail } from '@/services/crossfit/groups/resultsService'
 import { memberLabel } from '@/services/crossfit/groups/groupAccess'
+import { getStaffContext } from '@/services/crossfit/groups/coachesService'
 import CfWodDetail from './CfWodDetail'
 import { buildAttendanceId } from '@/services/crossfit/groups/resultIds'
 import {
@@ -35,6 +36,7 @@ const VARIANT: Record<CfGroupParticipation, 'success' | 'warning' | 'secondary'>
 
 export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
   const user = currentUser()
+  const uid = user?.uid
   const [weekStart, setWeekStart] = useState(getLocalWeekStart())
   const [days, setDays] = useState<CfGroupProgramDay[]>([])
   const [results, setResults] = useState<CfGroupResult[]>([])
@@ -46,13 +48,22 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
   const [selectedDate, setSelectedDate] = useState('')
   const [detailFor, setDetailFor] = useState('')
   const [detailSnapshot, setDetailSnapshot] = useState<CfGroupResultDetail | null>(null)
-  const isOwner = user?.uid === group.ownerId
+  const [isStaff, setIsStaff] = useState(false)
 
   const load = useCallback(async () => {
-    if (!isOwner) { return }
+    if (!uid) { return }
     setError('')
     setBusy('refresh')
     try {
+      const ctx = await getStaffContext(group.id)
+      if (!ctx?.isStaff) {
+        setIsStaff(false)
+        setDays([])
+        setResults([])
+        setAbsences([])
+        return
+      }
+      setIsStaff(true)
       const [version, weekResults, weekAbsences] = await Promise.all([
         getPublishedWeek(group.id, weekStart),
         listWeekResults(group.id, weekStart),
@@ -65,9 +76,9 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el panel de resultados.')
     } finally { setBusy('') }
-  }, [group.id, weekStart, isOwner])
+  }, [group.id, weekStart, uid])
 
-  useEffect(() => { if (isOwner) { void load() } }, [load, isOwner])
+  useEffect(() => { void load() }, [load])
 
   const selectedDay = days.find((d) => d.date === selectedDate)
     ?? days.find((d) => isCountableDay(d.kind)) ?? days[0] ?? null
@@ -82,7 +93,7 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
     return () => { alive = false }
   }, [detailFor, group.id])
 
-  if (!isOwner) { return null }
+  if (!isStaff) { return null }
 
   const athletes = [...group.memberIds]
     .filter((uid) => uid !== group.ownerId)

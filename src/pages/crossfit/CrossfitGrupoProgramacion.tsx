@@ -49,14 +49,14 @@ function todayKey(): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-function emptyWeek(groupId: string, ownerId: string, weekStart: string): CfGroupWeekDraft {
+function emptyWeek(groupId: string, ownerId: string, weekStart: string, updatedBy: string): CfGroupWeekDraft {
   return {
     groupId,
     ownerId,
     weekStart,
     days: weekDays(weekStart).map((date, i) => ({ dayIndex: i, date, kind: 'rest' as CfGroupDayKind })),
     updatedAt: new Date().toISOString(),
-    updatedBy: ownerId,
+    updatedBy,
   }
 }
 
@@ -74,7 +74,9 @@ function newBlock(type: CfBlockType): CfGroupProgramBlock {
   return { id: `b-${blockSeq}-${Date.now()}`, type, title: '', content: '', order: 0 }
 }
 
-export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }: { groupId: string; isOwner: boolean; isMember: boolean }) {
+export default function CrossfitGrupoProgramacion({
+  groupId, ownerId, isStaff, isMember,
+}: { groupId: string; ownerId: string; isStaff: boolean; isMember: boolean }) {
   const user = currentUser()
   const [weekStart, setWeekStart] = useState(getLocalWeekStart())
   const [draft, setDraft] = useState<CfGroupWeekDraft | null>(null)
@@ -99,10 +101,10 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
     setError('')
     try {
       const [d, pub, weeks, others] = await Promise.all([
-        isOwner ? getWeekDraft(groupId, weekStart) : Promise.resolve(null),
+        isStaff ? getWeekDraft(groupId, weekStart) : Promise.resolve(null),
         getPublishedWeek(groupId, weekStart).catch(() => null),
-        isOwner ? listWods() : Promise.resolve([]),
-        isOwner ? listMyGroups(user.uid).then((gs) => gs.filter((g) => g.id !== groupId && g.ownerId === user.uid)).catch(() => []) : Promise.resolve([]),
+        isStaff ? listWods() : Promise.resolve([]),
+        isStaff ? listMyGroups(user.uid).then((gs) => gs.filter((g) => g.id !== groupId && g.ownerId === user.uid)).catch(() => []) : Promise.resolve([]),
       ])
       let version = pub
       let cached = false
@@ -120,15 +122,16 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
         const found = getWeekCache(user.uid, groupId, weekStart)
         if (found) { version = found.version; cached = true }
       }
-      setDraft(isOwner ? (d ?? emptyWeek(groupId, user.uid, weekStart)) : null)
+      setDraft(isStaff ? (d ?? emptyWeek(groupId, ownerId, weekStart, user.uid)) : null)
       setWods(weeks)
       setOtherGroups(others)
       setPublishedVersion(version)
       setOfflinePlan(cached)
+      // `publishedBy` es el autor; el dueño del borrador pertenece al grupo.
       setPublished(version
-        ? { groupId, ownerId: version.publishedBy, weekStart, days: version.days, updatedAt: version.publishedAt, updatedBy: version.publishedBy }
+        ? { groupId, ownerId, weekStart, days: version.days, updatedAt: version.publishedAt, updatedBy: version.publishedBy }
         : null)
-      if (!isOwner && !cached) {
+      if (isMember) {
         await flushGroupOutbox(user.uid).catch(() => {})
         const [results, entries] = await Promise.all([
           version ? listWeekResults(groupId, weekStart, user.uid).catch(() => []) : Promise.resolve([]),
@@ -136,17 +139,18 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
         ])
         setMyResults(results)
         setOutbox(entries)
-      } else if (!isOwner) {
-        setOutbox(listEntries(user.uid).filter((e) => e.groupId === groupId))
+      } else {
+        setMyResults([])
+        setOutbox([])
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar la programación.')
     }
-  }, [groupId, isOwner, user, weekStart])
+  }, [groupId, ownerId, isStaff, isMember, user, weekStart])
 
   useEffect(() => { void load() }, [load])
 
-  const currentDraft = isOwner ? draft : published
+  const currentDraft = isStaff ? draft : published
   const days: CfGroupProgramDay[] = currentDraft?.days ?? weekDays(weekStart).map((date, i) => ({ dayIndex: i, date, kind: 'rest' as CfGroupDayKind }))
   const today = todayKey()
 
@@ -264,7 +268,7 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
     } catch (e) { setError(e instanceof Error ? e.message : 'No se pudo duplicar.') } finally { setBusy('') }
   }
 
-  if (previewing && isOwner) {
+  if (previewing && isStaff) {
     const previewDays = draft?.days ?? days
     return (
       <AltheaCard>
@@ -287,7 +291,7 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-headline text-lg font-semibold text-on-surface">Programación semanal</h3>
-          <AltheaBadge variant={isOwner ? 'primary' : 'secondary'}>{isOwner ? 'Editar' : 'Solo lectura'}</AltheaBadge>
+          <AltheaBadge variant={isStaff ? 'primary' : 'secondary'}>{isStaff ? 'Editar' : 'Solo lectura'}</AltheaBadge>
         </div>
 
         <div className="flex items-center justify-between gap-2">
@@ -311,7 +315,7 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
                   {isToday && <AltheaBadge variant="warning" className="shrink-0 whitespace-nowrap">Hoy</AltheaBadge>}
                 </div>
 
-                {isOwner ? (
+                {isStaff ? (
                   <div className="space-y-2">
                     <AltheaSelect
                       label="Tipo"
@@ -407,9 +411,9 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }
           })}
         </ul>
 
-        {!isOwner && !published && <p className="text-sm text-on-surface-variant">Todavía no hay programación publicada para esta semana.</p>}
+        {!isStaff && !published && <p className="text-sm text-on-surface-variant">Todavía no hay programación publicada para esta semana.</p>}
 
-        {isOwner && (
+        {isStaff && (
           <div className="flex flex-wrap gap-2">
             <AltheaButton variant="secondary" className="min-h-[44px]" disabled={busy === 'copy'} onClick={() => void copyPrevious()}>Copiar semana anterior</AltheaButton>
             <AltheaButton variant="secondary" className="min-h-[44px]" onClick={() => setPreviewing(true)}>Previsualizar semana</AltheaButton>

@@ -6,6 +6,7 @@ import { AltheaEmpty } from '@/components/althea/AltheaEmpty'
 import { AltheaInput, AltheaTextarea } from '@/components/althea/AltheaInput'
 import { currentUser } from '@/services/firebase/auth'
 import { createGroup, groupsAvailable, listMyGroups } from '@/services/crossfit/groups/groupsService'
+import { getStaffContext } from '@/services/crossfit/groups/coachesService'
 import { groupRoleFor } from '@/services/crossfit/groups/groupAccess'
 import { flushGroupOutbox } from '@/services/crossfit/groups/groupResultFlow'
 import { listEntries } from '@/services/crossfit/groups/resultOutbox'
@@ -14,7 +15,9 @@ import CrossfitGrupoDetalle from './CrossfitGrupoDetalle'
 
 export default function CrossfitGrupos() {
   const user = currentUser()
+  const uid = user?.uid
   const [groups, setGroups] = useState<CfGroup[] | null>(null)
+  const [coachGroups, setCoachGroups] = useState<Set<string>>(new Set())
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -38,15 +41,19 @@ export default function CrossfitGrupos() {
   }
 
   const reload = useCallback(async () => {
-    if (!user) { setGroups([]); return }
+    if (!uid) { setGroups([]); return }
     try {
-      setGroups(await listMyGroups(user.uid))
+      const next = await listMyGroups(uid)
+      const contexts = await Promise.all(next.map((g) => getStaffContext(g.id).catch(() => null)))
+      setGroups(next)
+      setCoachGroups(new Set(next.filter((_g, i) => contexts[i]?.coach?.uid === uid).map((g) => g.id)))
       setError('')
     } catch (e) {
       setGroups([])
+      setCoachGroups(new Set())
       setError(e instanceof Error ? e.message : 'No se pudieron cargar tus grupos.')
     }
-  }, [user])
+  }, [uid])
 
   useEffect(() => { void reload() }, [reload])
   useEffect(() => { void refreshOutbox() }, [refreshOutbox])
@@ -186,7 +193,7 @@ export default function CrossfitGrupos() {
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-headline text-lg font-semibold text-on-surface">{group.name}</h3>
                       <AltheaBadge variant={role === 'owner' ? 'primary' : 'secondary'}>
-                        {role === 'owner' ? 'Entrenador' : 'Atleta'}
+                        {role === 'owner' ? 'Entrenador' : coachGroups.has(group.id) ? 'Co-entrenador' : 'Atleta'}
                       </AltheaBadge>
                     </div>
                     {group.description && <p className="text-sm text-on-surface-variant">{group.description}</p>}

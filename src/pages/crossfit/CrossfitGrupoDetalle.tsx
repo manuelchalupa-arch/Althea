@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { AltheaBadge } from '@/components/althea/AltheaBadge'
 import { AltheaButton } from '@/components/althea/AltheaButton'
 import { AltheaCard } from '@/components/althea/AltheaCard'
-import { AltheaInput, AltheaTextarea } from '@/components/althea/AltheaInput'
+import { AltheaInput, AltheaSelect, AltheaTextarea } from '@/components/althea/AltheaInput'
 import { currentUser } from '@/services/firebase/auth'
 import {
   approveRequest,
@@ -15,9 +15,12 @@ import {
   revokeInvite,
   updateGroupDetails,
 } from '@/services/crossfit/groups/groupsService'
+import { addGroupCoach, getStaffContext, listGroupCoaches, revokeCoach } from '@/services/crossfit/groups/coachesService'
 import { canRemoveMember, groupRoleFor, memberLabel } from '@/services/crossfit/groups/groupAccess'
 import { inviteIsUsable, inviteLink } from '@/services/crossfit/groups/invite'
-import type { CfGroup, CfGroupInvite, CfJoinRequest, CfJoinRequestStatus } from '@/services/crossfit/groups/types'
+import type {
+  CfGroup, CfGroupCoach, CfGroupInvite, CfJoinRequest, CfJoinRequestStatus,
+} from '@/services/crossfit/groups/types'
 import CrossfitGrupoProgramacion from './CrossfitGrupoProgramacion'
 import CrossfitGrupoResultados from './CrossfitGrupoResultados'
 
@@ -40,9 +43,13 @@ const STATUS_VARIANT: Record<CfJoinRequestStatus, 'warning' | 'success' | 'dange
 
 export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: string; onBack: () => void }) {
   const user = currentUser()
+  const uid = user?.uid
   const [group, setGroup] = useState<CfGroup | null>(null)
   const [requests, setRequests] = useState<CfJoinRequest[]>([])
   const [invites, setInvites] = useState<CfGroupInvite[]>([])
+  const [coaches, setCoaches] = useState<CfGroupCoach[]>([])
+  const [myCoach, setMyCoach] = useState<CfGroupCoach | null>(null)
+  const [coachTarget, setCoachTarget] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -53,37 +60,44 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
   const [editSchedule, setEditSchedule] = useState('')
 
   const load = useCallback(async () => {
-    if (!user) { setLoading(false); setError('Iniciá sesión para ver el grupo.'); return }
+    if (!uid) { setLoading(false); setError('Iniciá sesión para ver el grupo.'); return }
     setLoading(true)
     try {
       const next = await getGroup(groupId)
       if (!next) { throw new Error('No tenés acceso a este grupo.') }
       setGroup(next)
-      if (next.ownerId === user.uid) {
-        const [nextRequests, nextInvites] = await Promise.all([
-          listRequests(groupId),
-          listGroupInvites(groupId),
-        ])
-        setRequests(nextRequests)
-        setInvites(nextInvites)
-      } else {
-        setRequests([])
-        setInvites([])
-      }
+      const owner = next.ownerId === uid
+      const [ctx, nextRequests, nextInvites, nextCoaches] = await Promise.all([
+        getStaffContext(groupId),
+        owner ? listRequests(groupId) : Promise.resolve([]),
+        owner ? listGroupInvites(groupId) : Promise.resolve([]),
+        owner ? listGroupCoaches(groupId) : Promise.resolve([]),
+      ])
+      setMyCoach(ctx?.coach ?? null)
+      setCoaches(nextCoaches)
+      setRequests(nextRequests)
+      setInvites(nextInvites)
       setError('')
     } catch (e) {
       setGroup(null)
+      setCoaches([])
+      setMyCoach(null)
       setError(e instanceof Error ? e.message : 'No se pudo cargar el grupo.')
     } finally {
       setLoading(false)
     }
-  }, [groupId, user])
+  }, [groupId, uid])
 
   useEffect(() => { void load() }, [load])
 
   const activeInvite = invites.find((invite) => inviteIsUsable(invite)) ?? null
   const link = activeInvite ? inviteLink(activeInvite.token, window.location.origin) : ''
-  const role = group ? groupRoleFor(group, user?.uid) : null
+  const role = group ? groupRoleFor(group, uid) : null
+  const coachUids = new Set([...coaches.map((c) => c.uid), ...(myCoach ? [myCoach.uid] : [])])
+  const isCoach = !!myCoach && myCoach.groupId === groupId && myCoach.uid === uid
+  const isStaff = role === 'owner' || isCoach
+  const memberRoleLabel = (uid: string) =>
+    uid === group?.ownerId ? 'Entrenador' : coachUids.has(uid) ? 'Co-entrenador' : 'Atleta'
 
   const share = async () => {
     if (!link || !group) { return }
@@ -178,6 +192,35 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
     }
   }
 
+  const nameCoach = async () => {
+    if (!coachTarget) { return }
+    setBusy('coach-add')
+    setError('')
+    setNotice('')
+    try {
+      await addGroupCoach(groupId, coachTarget)
+      setCoachTarget('')
+      await load()
+      setNotice('Co-entrenador nombrado. Ya puede editar y publicar la programación.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo nombrar al entrenador.')
+    } finally { setBusy('') }
+  }
+
+  const revokeCoachAccess = async (uid: string) => {
+    if (!group || !window.confirm(`¿Revocar a ${memberLabel(group, uid)} como co-entrenador?`)) { return }
+    setBusy(`coach-${uid}`)
+    setError('')
+    setNotice('')
+    try {
+      await revokeCoach(groupId, uid)
+      await load()
+      setNotice('Acceso de co-entrenador revocado.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo revocar el acceso.')
+    } finally { setBusy('') }
+  }
+
   const startEdit = () => {
     if (!group) { return }
     setEditName(group.name)
@@ -239,7 +282,7 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
           <div className="flex items-start justify-between gap-3">
             <h2 className="font-headline text-xl font-semibold text-on-surface">{group.name}</h2>
             <AltheaBadge variant={role === 'owner' ? 'primary' : 'secondary'}>
-              {role === 'owner' ? 'Entrenador' : 'Atleta'}
+              {role === 'owner' ? 'Entrenador' : isCoach ? 'Co-entrenador' : 'Atleta'}
             </AltheaBadge>
           </div>
           {group.description && <p className="text-sm text-on-surface-variant">{group.description}</p>}
@@ -305,6 +348,62 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
               <p className="text-xs text-on-surface-variant">
                 Solo el entrenador puede cambiar el nombre, la descripción y el horario.
               </p>
+            )}
+          </div>
+        </AltheaCard>
+      )}
+
+      {role === 'owner' && (
+        <AltheaCard>
+          <div className="space-y-3">
+            <div>
+              <h3 className="font-headline text-lg font-semibold text-on-surface">Entrenadores</h3>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                Solo el propietario nombra y revoca. Un co-entrenador puede editar y publicar, pero no administra el grupo.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto] sm:items-end">
+              <AltheaSelect
+                label="Integrante"
+                value={coachTarget}
+                onChange={(e) => setCoachTarget(e.target.value)}
+                options={[
+                  { value: '', label: '— Elegir integrante —' },
+                  ...members
+                    .filter((uid) => uid !== group.ownerId && !coachUids.has(uid))
+                    .map((uid) => ({ value: uid, label: memberLabel(group, uid) })),
+                ]}
+              />
+              <AltheaButton
+                className="min-h-[44px]"
+                loading={busy === 'coach-add'}
+                disabled={!coachTarget}
+                onClick={() => void nameCoach()}
+              >
+                Nombrar
+              </AltheaButton>
+            </div>
+            {coaches.length === 0 ? (
+              <p className="text-sm text-on-surface-variant">Todavía no nombraste co-entrenadores.</p>
+            ) : (
+              <ul className="space-y-2">
+                {coaches.map((coach) => (
+                  <li key={coach.uid} className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant px-3 py-2">
+                    <div className="min-w-0">
+                      <p className="text-sm text-on-surface truncate">{memberLabel(group, coach.uid)}</p>
+                      <p className="text-[11px] text-on-surface-variant">Co-entrenador</p>
+                    </div>
+                    <AltheaButton
+                      variant="danger"
+                      className="min-h-[44px]"
+                      loading={busy === `coach-${coach.uid}`}
+                      onClick={() => void revokeCoachAccess(coach.uid)}
+                    >
+                      Revocar
+                    </AltheaButton>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
         </AltheaCard>
@@ -427,9 +526,14 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
         </AltheaCard>
       )}
 
-      <CrossfitGrupoProgramacion groupId={groupId} isOwner={role === 'owner'} isMember={role === 'member'} />
+      <CrossfitGrupoProgramacion
+        groupId={groupId}
+        ownerId={group.ownerId}
+        isStaff={isStaff}
+        isMember={role === 'member'}
+      />
 
-      {role === 'owner' && <CrossfitGrupoResultados group={group} />}
+      {isStaff && <CrossfitGrupoResultados group={group} />}
 
       <AltheaCard>
         <div className="space-y-3">
@@ -439,7 +543,7 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
               <li key={uid} className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant px-3 py-2">
                 <div className="min-w-0">
                   <p className="text-sm text-on-surface truncate">{memberLabel(group, uid)}</p>
-                  <p className="text-[11px] text-on-surface-variant">{uid === group.ownerId ? 'Entrenador' : 'Atleta'}</p>
+                  <p className="text-[11px] text-on-surface-variant">{memberRoleLabel(uid)}</p>
                 </div>
                 {role === 'owner' && user && canRemoveMember(group, user.uid, uid) && (
                   <AltheaButton
