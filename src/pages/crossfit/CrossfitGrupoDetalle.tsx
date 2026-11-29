@@ -19,6 +19,7 @@ import { canRemoveMember, groupRoleFor, memberLabel } from '@/services/crossfit/
 import { inviteIsUsable, inviteLink } from '@/services/crossfit/groups/invite'
 import type { CfGroup, CfGroupInvite, CfJoinRequest, CfJoinRequestStatus } from '@/services/crossfit/groups/types'
 import CrossfitGrupoProgramacion from './CrossfitGrupoProgramacion'
+import CrossfitGrupoResultados from './CrossfitGrupoResultados'
 
 function fmtDate(iso: string): string {
   const date = new Date(iso)
@@ -427,6 +428,8 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
       )}
 
       <CrossfitGrupoProgramacion groupId={groupId} isOwner={role === 'owner'} isMember={role === 'member'} />
+
+      {role === 'owner' && <CrossfitGrupoResultados group={group} />}
 
       <AltheaCard>
         <div className="space-y-3">
