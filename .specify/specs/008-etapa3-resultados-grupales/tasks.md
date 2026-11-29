@@ -11,7 +11,7 @@
 - [x] T7 (§15.7): ver/editar resultado, edición bloqueada en conflicto y resolución — commit `3c9cbc9` (QA en T9).
 - [x] T8 (§15.8): panel del entrenador y ausencias — etiquetas, porcentaje, `Actualizar` y hora; commit `02bdff2` (QA en T9).
 - [x] T9 (§15.9): spec Playwright, capturas, galería y prueba de volumen; commit `7b1a2ae`. Emulador: 4/4 tests (2 anchos, offline y volumen ≤310 lecturas); galería en `qa-evidencias/etapa3/galeria.html`.
-- [x] T10 (§15.10): CI con E2E de resultados, límites y navegador en emulador; puertas locales: `npm ci`, `npm audit --audit-level=low` (0), `tsc --noEmit`, `lint`, `build`, 1802 unitarias, `check:release`, 74 Playwright Chromium, 5 suites de reglas (33/79/15/36/47 checks, 0 fallos), límites 5/5 y spec grupal 4/4. Sin push, PR, merge ni despliegue; informe pendiente de revisión del propietario.
+- [x] T10 (§15.10): CI con E2E de resultados, límites y navegador en emulador; puertas locales tras correcciones: `npm audit --audit-level=low` (0), `tsc --noEmit`, `lint`, `build`, 1820 unitarias, `check:release`, 74 Playwright Chromium, 5 suites de reglas (33/79/15/36/50 checks, 0 fallos), límites 5/5 y spec grupal 6/6. Sin push, PR, merge ni despliegue; informe pendiente de revisión del propietario.
 
 ## Correcciones post-auditoría (hallazgos H-1, M-1, M-2, B-1)
 

@@ -388,7 +388,7 @@ for (const vp of viewports) {
     await pageShot(page, 'athlete', '04-mi-resultado', vp)
 
     await adminSet(request, `cfGroups/${group}/results/${resultId}`, {
-      revision: 4, scoreText: '10:00', operationId: 'op_remote_e3_b', updatedAt: new Date().toISOString(),
+      revision: 4, scoreText: '10:00', timeSec: 600, operationId: 'op_remote_e3_b', updatedAt: new Date().toISOString(),
     })
     await page.reload()
     await openGroup(page, group)
@@ -402,7 +402,7 @@ for (const vp of viewports) {
     const vigente = JSON.parse((await docValue(request, `cfGroups/${group}/results/${resultId}`, 'revision')).toString()) as number
     expect(vigente).toBe(4)
     await adminSet(request, `cfGroups/${group}/results/${resultId}`, {
-      revision: 5, scoreText: '12:00', operationId: 'op_remote_e3_b', updatedAt: new Date().toISOString(),
+      revision: 5, scoreText: '12:00', timeSec: 720, operationId: 'op_remote_e3_b', updatedAt: new Date().toISOString(),
     })
     await page.getByRole('button', { name: 'Guardar corrección' }).click()
     await expect(page.getByText('Otra versión ganó: elegí qué conservar.')).toBeVisible()
@@ -432,9 +432,10 @@ for (const vp of viewports) {
     const panel = resultPanel(ownerPage)
     await expect(panel.getByRole('button', { name: 'Actualizar' })).toBeVisible()
     await expect(panel.getByText(/Actualizado a las/)).toBeVisible()
-    await expect(panel.getByText('Registró')).toBeVisible()
-    await expect(panel.getByText('Sin registro').first()).toBeVisible()
     await expect(panel.getByLabel('Día')).toBeVisible()
+    // Elegir el día explícitamente evita depender de cuál sea el primero de la semana.
+    await panel.getByLabel('Día').selectOption(TODAY)
+    await expect(panel.getByText('Registró')).toBeVisible()
     await expect(panel.getByText('13:00')).toBeVisible()
     await panel.getByRole('button', { name: /Ver detalle de/ }).click()
     const detail = panel.getByRole('dialog')
@@ -443,6 +444,9 @@ for (const vp of viewports) {
     await expect(detail.getByText(/Versión:/)).toBeVisible()
     await detail.getByRole('button', { name: 'Cerrar' }).click()
     await pageShot(ownerPage, 'owner', '07-panel', vp)
+    // La ausencia se prueba en el otro día con sesión, donde no hay resultado.
+    await panel.getByLabel('Día').selectOption(DAYS[otherIndex]!)
+    await expect(panel.getByText('Sin registro').first()).toBeVisible()
     await panel.getByRole('button', { name: 'Marcar ausencia' }).first().click()
     await expect(panel.getByText('No asistió')).toBeVisible()
     await panel.getByRole('button', { name: 'Quitar ausencia' }).first().click()
