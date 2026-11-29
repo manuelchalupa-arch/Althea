@@ -415,6 +415,13 @@ for (const vp of viewports) {
     await expectButtons44(dialog, 'ejecución')
     await expectNoOverflow(page, vp)
 
+    // Regresión B-1: corregir solo el tiempo recalcula el marcador guardado.
+    await page.getByRole('button', { name: 'Corregir marcador' }).click()
+    await expect(page.getByLabel('Tiempo (7:42 o segundos)')).toHaveValue('12:00')
+    await page.getByLabel('Tiempo (7:42 o segundos)').fill('13:00')
+    await page.getByRole('button', { name: 'Guardar corrección' }).click()
+    await expect.poll(async () => docValue(request, `cfGroups/${group}/results/${resultId}`, 'scoreText')).toBe('13:00')
+
     // ================= ENTRENADOR =================
     const ownerContext = await newAuthedContext(browser, vp)
     const ownerPage = await ownerContext.newPage()
@@ -428,7 +435,7 @@ for (const vp of viewports) {
     await expect(panel.getByText('Registró')).toBeVisible()
     await expect(panel.getByText('Sin registro').first()).toBeVisible()
     await expect(panel.getByLabel('Día')).toBeVisible()
-    await expect(panel.getByText('12:00')).toBeVisible()
+    await expect(panel.getByText('13:00')).toBeVisible()
     await panel.getByRole('button', { name: /Ver detalle de/ }).click()
     const detail = panel.getByRole('dialog')
     await expect(detail).toBeVisible()

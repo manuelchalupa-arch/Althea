@@ -6,7 +6,7 @@ import { AltheaInput, AltheaSelect, AltheaTextarea } from '@/components/althea/A
 import { useWodTimer } from '@/hooks/useWodTimer'
 import { currentUser } from '@/services/firebase/auth'
 import { formatClock } from '@/services/crossfit/wodTimer'
-import { buildScoreText, EMPTY_FORM, positiveInt as num, type ResultForm } from '@/services/crossfit/resultForm'
+import { buildScoreText, EMPTY_FORM, formFromGroupResult, positiveInt as num, type ResultForm } from '@/services/crossfit/resultForm'
 import { listResults } from '@/services/crossfit/cfStore'
 import type { CfLevel } from '@/services/crossfit/types'
 import { getMyResult, getResultDetail } from '@/services/crossfit/groups/resultsService'
@@ -50,21 +50,6 @@ interface Props {
   blockId: string | null
   onClose: () => void
   onSaved?: () => void
-}
-
-function formFromResult(result: CfGroupResult | null, mirrorNotes: string, mirrorRpe: string): ResultForm {
-  if (!result) { return { ...EMPTY_FORM, notes: mirrorNotes, rpe: mirrorRpe } }
-  return {
-    ...EMPTY_FORM,
-    scoreText: result.scoreText,
-    time: result.timeSec !== undefined ? formatClock(result.timeSec * 1000) : '',
-    rounds: result.rounds ? String(result.rounds) : '',
-    reps: result.reps ? String(result.reps) : '',
-    level: result.level,
-    scalingNotes: result.scalingNotes ?? '',
-    notes: mirrorNotes,
-    rpe: mirrorRpe,
-  }
 }
 
 function statusLabel(entry: ResultOutboxEntry): string {
@@ -135,7 +120,7 @@ export default function CrossfitGrupoEjecucion({
       else if (nextEntry) { setStage('status') }
       else if (remote) { setStage('view') }
       else { setStage('idle') }
-      setForm(formFromResult(remote, mirror?.notes ?? '', mirror?.rpe ? String(mirror.rpe) : ''))
+      setForm(formFromGroupResult(remote, mirror?.notes ?? '', mirror?.rpe ? String(mirror.rpe) : ''))
       setLoadText(remote?.loadText ?? '')
       setStatus(remote?.status ?? 'completed')
     } catch (e) {
@@ -214,11 +199,9 @@ export default function CrossfitGrupoEjecucion({
       setError('Tiempo inválido: usá "7:42", "1:05:00" o segundos.')
       return null
     }
-    // El tiempo escrito gana al del cronómetro: el formulario precarga el
-    // tiempo cronometrado, pero el atleta puede corregirlo antes de guardar.
-    const scoreText = isTime && parsedTime !== null && !form.scoreText.trim()
-      ? formatClock(parsedTime * 1000)
-      : buildScoreText(form, fallbackSec)
+    // El tiempo escrito gana al del cronómetro. Si cambiaron los datos de
+    // origen, buildScoreText recalcula en vez de conservar el marcador viejo.
+    const scoreText = buildScoreText(form, parsedTime ?? fallbackSec)
     if (!scoreText) {
       setError('Ingresá el resultado: tiempo, rondas o reps.')
       return null
@@ -410,7 +393,7 @@ export default function CrossfitGrupoEjecucion({
             {detail && (
               <AltheaButton className="min-h-[44px] w-full" onClick={() => {
                 setStage('form')
-                setForm(formFromResult(result, form.notes, form.rpe))
+                setForm(formFromGroupResult(result, form.notes, form.rpe))
                 setStatus(result.status)
               }}>
                 Corregir marcador
@@ -460,7 +443,7 @@ export default function CrossfitGrupoEjecucion({
                   <AltheaInput label="Rondas" type="number" value={form.rounds} onChange={(e) => setForm({ ...form, rounds: e.target.value })} />
                   <AltheaInput label="Reps" type="number" value={form.reps} onChange={(e) => setForm({ ...form, reps: e.target.value })} />
                 </div>
-                <AltheaInput label="Marcador (opcional)" value={form.scoreText} onChange={(e) => setForm({ ...form, scoreText: e.target.value })} />
+                <AltheaInput label="Marcador (opcional)" value={form.scoreText} onChange={(e) => setForm({ ...form, scoreText: e.target.value, scoreIsCustom: true })} />
                 <AltheaInput label="Carga" value={loadText} onChange={(e) => setLoadText(e.target.value)} />
               </>
             ) : (
