@@ -498,7 +498,5 @@ await check('la decision local no borra el outbox (contrato unitario)', () => {
 await Promise.all(Object.values(accounts).map((a) => deleteApp(a.app)))
 await deleteApp(bSecond.app)
 console.log(`\n=== RESULTADO: ${passes.length} OK / ${failures.length} FAIL ===`)
-if (failures.length) {
-  failures.forEach((f) => console.error(`  - ${f}`))
-  process.exit(1)
-}
+failures.forEach((f) => console.error(`  - ${f}`))
+process.exit(failures.length === 0 ? 0 : 1)
