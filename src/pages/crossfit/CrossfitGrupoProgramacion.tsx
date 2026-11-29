@@ -387,7 +387,7 @@ function ReadOnlyWeek({ days, today }: { days: CfGroupProgramDay[]; today: strin
               {isToday && <AltheaBadge variant="warning" className="shrink-0 whitespace-nowrap">Hoy</AltheaBadge>}
             </div>
             {day.kind === 'rest' && <p className="text-xs text-on-surface-variant">Descanso</p>}
-            {day.kind === 'recovery' && <p className="text-xs text-on-surface-variant">Recuperaci�n</p>}
+            {day.kind === 'recovery' && <p className="text-xs text-on-surface-variant">Recuperación</p>}
             {day.kind === 'session' && ses && (
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-on-surface">{ses.title}</p>
