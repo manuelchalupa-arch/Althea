@@ -30,7 +30,7 @@ const check = async (label, fn) => {
 console.log('=== PRESUPUESTO 10/20 — FIXTURE EMULADOR (5 verificaciones) ===')
 console.log(`project = ${projectId}`)
 
-for (let i = 0; i <= 10; i++) {
+for (let i = 0; i <= 21; i++) {
   const res = await fetch(`${REST}/limits/${i}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer owner' },
@@ -64,7 +64,7 @@ await check('11 accesos deniegan el request de un documento', async () => {
 await check('20 accesos permiten un batch de 2 escrituras', async () => {
   const batch = writeBatch(db)
   batch.set(doc(db, 'probe10', 'a'), { ok: true })
-  batch.set(doc(db, 'probe10', 'b'), { ok: true })
+  batch.set(doc(db, 'probe10b', 'b'), { ok: true })
   await batch.commit()
 })
 
@@ -72,7 +72,7 @@ let denialError
 await check('21 accesos deniegan el batch (10 + 11)', async () => {
   const batch = writeBatch(db)
   batch.set(doc(db, 'probe10', 'c'), { ok: true })
-  batch.set(doc(db, 'probe11', 'd'), { ok: true })
+  batch.set(doc(db, 'probe11b', 'd'), { ok: true })
   try {
     await batch.commit()
   } catch (e) {
