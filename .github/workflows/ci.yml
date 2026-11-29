@@ -67,12 +67,21 @@ jobs:
           VITE_FIREBASE_API_KEY: demo-api-key
           FIREBASE_STAGING_PROJECT_ID: demo-althea
           FIREBASE_PRODUCTION_PROJECT_ID: demo-althea-production
-        run: npx --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "node scripts/firestore-isolation-e2e.mjs && node scripts/firestore-groups-e2e.mjs && node scripts/firestore-groups-transaction-e2e.mjs && node scripts/firestore-programming-e2e.mjs && node scripts/firestore-results-e2e.mjs"
+        run: npx --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "node scripts/firestore-isolation-e2e.mjs && node scripts/firestore-groups-e2e.mjs && node scripts/firestore-groups-transaction-e2e.mjs && node scripts/firestore-programming-e2e.mjs && node scripts/firestore-results-e2e.mjs && node scripts/firestore-coaches-e2e.mjs"
       - name: Test results read budget in local Firestore emulator
         env:
           E2E_EMULATOR: '1'
           VITE_FIREBASE_PROJECT_ID: demo-althea-limits
         run: npx --yes firebase-tools emulators:exec --config tests/fixtures/firebase.limits.json --project demo-althea-limits --only firestore "node scripts/firestore-limits-e2e.mjs"
+      - name: Test 4A real-rules access budget in local Firestore emulator
+        env:
+          E2E_EMULATOR: '1'
+          VITE_FIREBASE_PROJECT_ID: demo-althea-4a-budget
+          VITE_FIREBASE_API_KEY: demo-api-key
+          FIREBASE_PRODUCTION_PROJECT_ID: demo-althea-production
+        run: |
+          node scripts/firestore-4a-budget-generate.mjs
+          npx --yes firebase-tools emulators:exec --config tests/fixtures/firebase.4a-budget.json --project demo-althea-4a-budget --only auth,firestore "node scripts/firestore-4a-budget-e2e.mjs"
       - name: Group results browser tests in local emulators
         run: npx --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "npx playwright test --config playwright.emulator.config.ts --project=chromium"
 

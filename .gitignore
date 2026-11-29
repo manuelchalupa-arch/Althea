@@ -24,6 +24,7 @@ worker/.wrangler/
 firestore-debug.log
 firebase-debug.log
 ui-debug.log
+tests/fixtures/firestore.rules.4a-budget
 
 # artefactos de entrega/export: copias de archivos ya versionados en src/ y public/
 ALTHEA_VISUAL_SYSTEM_FINAL/
