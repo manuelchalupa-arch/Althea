@@ -257,6 +257,18 @@ await check('A lista la semana completa', async () => {
   assert(snap.size >= 1, 'A no vio resultados')
 })
 
+console.log('\n[7b] Detalle del WOD: solo propietario o propio atleta')
+await check('A lee el detalle de B', async () => {
+  const snap = await getDoc(detRef(accounts.A.app.db, resultIdFor('b-1-1000')))
+  assert(snap.exists(), 'A no pudo leer el snapshot')
+})
+await check('atleta C no lee el detalle de B', () => denied(() =>
+  getDoc(detRef(accounts.C.app.db, resultIdFor('b-1-1000'))),
+))
+await check('D no lee el detalle', () => denied(() =>
+  getDoc(detRef(accounts.D.app.db, resultIdFor('b-1-1000'))),
+))
+
 console.log('\n[8] Entrenador no crea ni actualiza resultados')
 await check('A no crea resultado', () => denied(() =>
   batchWrite(accounts.A.app.db, resultDoc({}, resultIdFor('owner-writes')), detailDoc({}, resultIdFor('owner-writes'))),

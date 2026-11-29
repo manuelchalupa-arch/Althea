@@ -5,8 +5,9 @@ import { AltheaCard } from '@/components/althea/AltheaCard'
 import { currentUser } from '@/services/firebase/auth'
 import { addDaysToLocalDate, getLocalWeekStart } from '@/services/crossfit/groups/programmingDates'
 import { getPublishedWeek } from '@/services/crossfit/groups/programmingService'
-import { listAbsences, listWeekResults, markAbsence, clearAbsence } from '@/services/crossfit/groups/resultsService'
+import { listAbsences, listWeekResults, markAbsence, clearAbsence, getResultDetail } from '@/services/crossfit/groups/resultsService'
 import { memberLabel } from '@/services/crossfit/groups/groupAccess'
+import CfWodDetail from './CfWodDetail'
 import { buildAttendanceId } from '@/services/crossfit/groups/resultIds'
 import {
   complianceSummary,
@@ -15,6 +16,7 @@ import {
   type CfGroupAttendance,
   type CfGroupParticipation,
   type CfGroupResult,
+  type CfGroupResultDetail,
 } from '@/services/crossfit/groups/resultTypes'
 import type { CfGroupProgramDay } from '@/services/crossfit/groups/programmingTypes'
 import type { CfGroup } from '@/services/crossfit/groups/types'
@@ -41,8 +43,13 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState('')
   const [updatedAt, setUpdatedAt] = useState('')
+  const [selectedDate, setSelectedDate] = useState('')
+  const [detailFor, setDetailFor] = useState('')
+  const [detailSnapshot, setDetailSnapshot] = useState<CfGroupResultDetail | null>(null)
+  const isOwner = user?.uid === group.ownerId
 
   const load = useCallback(async () => {
+    if (!isOwner) { return }
     setError('')
     setBusy('refresh')
     try {
@@ -58,11 +65,29 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el panel de resultados.')
     } finally { setBusy('') }
-  }, [group.id, weekStart])
+  }, [group.id, weekStart, isOwner])
 
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { if (isOwner) { void load() } }, [load, isOwner])
 
-  const athletes = group.memberIds.filter((uid) => uid !== group.ownerId)
+  const selectedDay = days.find((d) => d.date === selectedDate)
+    ?? days.find((d) => isCountableDay(d.kind)) ?? days[0] ?? null
+  // El snapshot se lee solo al abrir un detalle: una lectura bajo demanda,
+  // sin listeners ni consultas por integrante.
+  useEffect(() => {
+    if (!detailFor) { setDetailSnapshot(null); return }
+    let alive = true
+    void getResultDetail(group.id, detailFor)
+      .then((d) => { if (alive) { setDetailSnapshot(d) } })
+      .catch(() => { if (alive) { setDetailSnapshot(null) } })
+    return () => { alive = false }
+  }, [detailFor, group.id])
+
+  if (!isOwner) { return null }
+
+  const athletes = [...group.memberIds]
+    .filter((uid) => uid !== group.ownerId)
+    .sort((a, b) => memberLabel(group, a).localeCompare(memberLabel(group, b), 'es'))
+  const detailedResult = results.find((r) => r.resultId === detailFor) ?? null
   const summary = complianceSummary(days.map((day) => ({
     kind: day.kind,
     participation: athletes.some((uid) => results.some((r) => r.athleteId === uid && r.programDate === day.date))
@@ -127,53 +152,92 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
         {notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
         {days.length === 0 && <p className="text-sm text-on-surface-variant">Todavía no hay programación publicada para esta semana.</p>}
 
-        {days.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-outline-variant">
-            <table className="w-full min-w-[560px] text-left text-xs">
-              <thead className="bg-surface-container-low text-on-surface-variant">
-                <tr>
-                  <th className="p-2 font-semibold">Integrante</th>
-                  {days.map((day, i) => (
-                    <th key={day.date} className="p-2 text-center font-semibold">
-                      {DAY_NAMES[i]}<br /><span className="font-normal">{day.date.slice(5)}</span>
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {athletes.map((uid) => (
-                  <tr key={uid} className="border-t border-outline-variant/40">
-                    <td className="p-2 font-semibold text-on-surface">{memberLabel(group, uid)}</td>
-                    {days.map((day) => {
-                      const state = participation(uid, day)
-                      if (!isCountableDay(day.kind)) {
-                        return <td key={`${uid}-${day.date}`} className="p-2 text-center text-on-surface-variant">—</td>
-                      }
-                      const hasAbsence = absences.some((a) => a.athleteId === uid && a.date === day.date)
-                      const key = buildAttendanceId(uid, day.date)
-                      return (
-                        <td key={`${uid}-${day.date}`} className="p-2 text-center">
-                          <div className="flex flex-col items-center gap-1">
-                            <AltheaBadge variant={VARIANT[state]}>{LABEL[state]}</AltheaBadge>
-                            {(state !== 'registered' || hasAbsence) && (
-                              <AltheaButton
-                                variant="ghost"
-                                className="min-h-[44px] px-1 text-[10px]"
-                                loading={busy === key}
-                                onClick={() => void toggleAbsence(uid, day)}
-                              >
-                                {hasAbsence ? 'Quitar ausencia' : state === 'absent' ? 'Quitar' : 'Marcar ausencia'}
-                              </AltheaButton>
-                            )}
-                          </div>
-                        </td>
-                      )
-                    })}
-                  </tr>
+        {selectedDay && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <label htmlFor="dia-resultados" className="text-xs font-semibold text-on-surface-variant">Día</label>
+              <select
+                id="dia-resultados"
+                aria-label="Día"
+                className="min-h-[44px] rounded-lg border border-outline-variant bg-surface p-2 text-xs text-on-surface"
+                value={selectedDay.date}
+                onChange={(e) => { setSelectedDate(e.target.value); setDetailFor('') }}
+              >
+                {days.map((day, i) => (
+                  <option key={day.date} value={day.date}>
+                    {DAY_NAMES[i]} {day.date} · {isCountableDay(day.kind) ? 'Sesión' : day.kind === 'rest' ? 'Descanso' : 'Recuperación'}
+                  </option>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </select>
+            </div>
+
+            <div className="overflow-x-auto rounded-lg border border-outline-variant">
+              <table className="w-full min-w-[560px] text-left text-xs">
+                <thead className="bg-surface-container-low text-on-surface-variant">
+                  <tr>
+                    <th className="p-2 font-semibold">Integrante</th>
+                    <th className="p-2 font-semibold">Estado</th>
+                    <th className="p-2 font-semibold">Marcador</th>
+                    <th className="p-2 font-semibold">Acción</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {athletes.map((uid) => {
+                    const state = participation(uid, selectedDay)
+                    const result = results.find((r) => r.athleteId === uid && r.programDate === selectedDay.date) ?? null
+                    const hasAbsence = absences.some((a) => a.athleteId === uid && a.date === selectedDay.date)
+                    const key = buildAttendanceId(uid, selectedDay.date)
+                    const name = memberLabel(group, uid)
+                    return (
+                      <tr key={uid} className="border-t border-outline-variant/40">
+                        <td className="p-2 font-semibold text-on-surface">{name}</td>
+                        <td className="p-2"><AltheaBadge variant={VARIANT[state]}>{LABEL[state]}</AltheaBadge></td>
+                        <td className="p-2 text-on-surface">{state === 'registered' ? result?.scoreText : '—'}</td>
+                        <td className="p-2">
+                          {state === 'registered' && result ? (
+                            <AltheaButton
+                              variant="ghost"
+                              className="min-h-[44px] px-1 text-[10px]"
+                              aria-label={`Ver detalle de ${name}`}
+                              onClick={() => setDetailFor(result.resultId)}
+                            >
+                              Ver detalle
+                            </AltheaButton>
+                          ) : isCountableDay(selectedDay.kind) ? (
+                            <AltheaButton
+                              variant="ghost"
+                              className="min-h-[44px] px-1 text-[10px]"
+                              loading={busy === key}
+                              onClick={() => void toggleAbsence(uid, selectedDay)}
+                            >
+                              {hasAbsence ? 'Quitar ausencia' : 'Marcar ausencia'}
+                            </AltheaButton>
+                          ) : <span className="text-on-surface-variant">—</span>}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {detailedResult && (
+              <div role="dialog" aria-label={`Detalle de ${memberLabel(group, detailedResult.athleteId)}`} className="rounded-lg border border-outline-variant bg-surface-container-low p-3 space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-headline font-semibold text-on-surface">{memberLabel(group, detailedResult.athleteId)}</p>
+                  <AltheaButton variant="ghost" className="min-h-[44px] px-2 text-[10px]" onClick={() => setDetailFor('')}>Cerrar</AltheaButton>
+                </div>
+                <p><strong>Marcador:</strong> {detailedResult.scoreText}</p>
+                <p><strong>Nivel:</strong> {detailedResult.level}</p>
+                <p><strong>Escalado:</strong> {detailedResult.scalingNotes || 'Sin escalado'}</p>
+                <p><strong>Versión:</strong> v{detailedResult.versionNumber} · {detailedResult.versionId}</p>
+                <p><strong>Hora de registro:</strong> {new Date(detailedResult.createdAt).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</p>
+                {detailSnapshot?.snapshot.block?.wodSnapshot?.wod
+                  ? <CfWodDetail wod={detailSnapshot.snapshot.block.wodSnapshot.wod} />
+                  : <p><strong>WOD:</strong> {detailSnapshot?.snapshot.sessionTitle ?? detailedResult.wodName}</p>}
+              </div>
+            )}
+          </>
         )}
 
         <p className="text-[11px] text-on-surface-variant">

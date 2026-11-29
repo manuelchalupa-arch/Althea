@@ -65,7 +65,7 @@ describe('H-1 — revisión persistida por writeMirror', () => {
     const entry = queue(0, '7:32', 452)
     const mirror = await writeMirror(entry)
 
-    const row = await db.cfResults.get(rid)
+    const row = await db.cfResults.get(rid) as Record<string, unknown> | undefined
     expect(row?.revision).toBe(1)
     expect(mirror?.revision).toBe(1)
 
@@ -86,7 +86,7 @@ describe('H-1 — revisión persistida por writeMirror', () => {
     removeEntry(uid, rid)
     const updated = await writeMirror(queue(1, '8:10', 490))
     expect(updated?.revision).toBe(2)
-    expect((await db.cfResults.get(rid))?.revision).toBe(2)
+    expect(((await db.cfResults.get(rid)) as unknown as Record<string, unknown> | undefined)?.revision).toBe(2)
 
     await waitForOp(rid)
     await processQueue(uid, remote)
