@@ -48,6 +48,14 @@ export function executionMatches(
     && pin.blockId === target.blockId && pin.versionId === target.versionId
 }
 
+/** True cuando la ejecución abierta corresponde exactamente al resultado. */
+export function executionPinMatchesResult(
+  uid: string,
+  result: Pick<ExecutionPin, 'groupId' | 'programDate' | 'blockId' | 'versionId'>,
+): boolean {
+  return executionMatches(getExecution(uid), result)
+}
+
 /** La ejecución sigue fijada hasta que el resultado se confirma o se descarta. */
 export function clearExecution(uid: string): void {
   globalThis.localStorage?.removeItem(KEY + uid)

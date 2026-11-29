@@ -426,7 +426,7 @@ export default function CrossfitGrupoDetalle({ groupId, onBack }: { groupId: str
         </AltheaCard>
       )}
 
-      <CrossfitGrupoProgramacion groupId={groupId} isOwner={role === 'owner'} />
+      <CrossfitGrupoProgramacion groupId={groupId} isOwner={role === 'owner'} isMember={role === 'member'} />
 
       <AltheaCard>
         <div className="space-y-3">

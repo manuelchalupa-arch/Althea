@@ -7,6 +7,8 @@ import { AltheaInput, AltheaTextarea } from '@/components/althea/AltheaInput'
 import { currentUser } from '@/services/firebase/auth'
 import { createGroup, groupsAvailable, listMyGroups } from '@/services/crossfit/groups/groupsService'
 import { groupRoleFor } from '@/services/crossfit/groups/groupAccess'
+import { flushGroupOutbox } from '@/services/crossfit/groups/groupResultFlow'
+import { listEntries } from '@/services/crossfit/groups/resultOutbox'
 import type { CfGroup } from '@/services/crossfit/groups/types'
 import CrossfitGrupoDetalle from './CrossfitGrupoDetalle'
 
@@ -20,6 +22,20 @@ export default function CrossfitGrupos() {
   const [description, setDescription] = useState('')
   const [schedule, setSchedule] = useState('')
   const [busy, setBusy] = useState(false)
+  const [outboxCount, setOutboxCount] = useState(0)
+
+  const refreshOutbox = useCallback(async () => {
+    setOutboxCount(user ? listEntries(user.uid).filter((e) => e.state !== 'conflict').length : 0)
+  }, [user])
+
+  const retryOutbox = async () => {
+    if (!user) { return }
+    setBusy(true)
+    try {
+      await flushGroupOutbox(user.uid)
+      await refreshOutbox()
+    } finally { setBusy(false) }
+  }
 
   const reload = useCallback(async () => {
     if (!user) { setGroups([]); return }
@@ -33,6 +49,7 @@ export default function CrossfitGrupos() {
   }, [user])
 
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => { void refreshOutbox() }, [refreshOutbox])
 
   const submit = async () => {
     if (!name.trim()) { setError('El nombre del grupo es obligatorio.'); return }
@@ -89,6 +106,17 @@ export default function CrossfitGrupos() {
       </div>
 
       {error && <p role="alert" className="text-sm text-error">{error}</p>}
+
+      {outboxCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant px-3 py-2">
+          <span className="text-xs text-on-surface-variant">
+            {outboxCount} {outboxCount === 1 ? 'resultado sin enviar' : 'resultados sin enviar'}
+          </span>
+          <AltheaButton variant="secondary" className="min-h-[44px]" loading={busy} onClick={() => void retryOutbox()}>
+            Reintentar
+          </AltheaButton>
+        </div>
+      )}
 
       {creating && (
         <AltheaCard>

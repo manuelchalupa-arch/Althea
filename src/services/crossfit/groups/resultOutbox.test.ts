@@ -174,7 +174,8 @@ describe('conflicto congelado y resolución segura', () => {
     expect(next.operationId).not.toBe(before.operationId)
     expect(next.baseRevision).toBe(remote.revision)
     expect(next.revision).toBe(remote.revision + 1)
-    expect(JSON.stringify(next.payload)).toBe(JSON.stringify(before.payload))
+    expect(next.payload.operationId).toBe(next.operationId)
+    expect(next.payload.scoreText).toBe(before.payload.scoreText)
     expect(listEntries(uid)).toHaveLength(1)
   })
 
@@ -186,7 +187,8 @@ describe('conflicto congelado y resolución segura', () => {
     markConflict(uid, rid, later, { ...payload(), ...later } as CfGroupResult)
     const after = getEntry(uid, rid)!
     expect(after.conflict?.remoteRevision).toBe(9)
-    expect(JSON.stringify(after.payload)).toBe(JSON.stringify(before.payload))
+    expect(after.payload.scoreText).toBe(before.payload.scoreText)
+    expect(after.payload.operationId).toBe(mine.operationId)
     expect(after.operationId).toBe(mine.operationId)
     expect(listEntries(uid)).toHaveLength(1)
   })

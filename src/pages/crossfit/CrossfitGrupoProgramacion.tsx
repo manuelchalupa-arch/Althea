@@ -17,13 +17,21 @@ import { getWod, listWods } from '@/services/crossfit/cfStore'
 import type { CfBlockType, CfWod } from '@/services/crossfit/types'
 import type { CfGroup } from '@/services/crossfit/groups/types'
 import { listMyGroups } from '@/services/crossfit/groups/groupsService'
+import { getWeekCache, saveWeekCache } from '@/services/crossfit/groups/weekCache'
+import { flushGroupOutbox } from '@/services/crossfit/groups/groupResultFlow'
+import { listEntries, type ResultOutboxEntry } from '@/services/crossfit/groups/resultOutbox'
+import { listWeekResults } from '@/services/crossfit/groups/resultsService'
+import { buildResultId } from '@/services/crossfit/groups/resultIds'
+import type { CfGroupResult } from '@/services/crossfit/groups/resultTypes'
 import CrossfitConstructor from './CrossfitConstructor'
 import CfWodDetail from './CfWodDetail'
+import CrossfitGrupoEjecucion from './CrossfitGrupoEjecucion'
 import type {
   CfGroupDayKind,
   CfGroupProgramBlock,
   CfGroupProgramDay,
   CfGroupWeekDraft,
+  CfGroupWeekVersion,
 } from '@/services/crossfit/groups/programmingTypes'
 
 const DAY_NAMES = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']
@@ -66,11 +74,16 @@ function newBlock(type: CfBlockType): CfGroupProgramBlock {
   return { id: `b-${blockSeq}-${Date.now()}`, type, title: '', content: '', order: 0 }
 }
 
-export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupId: string; isOwner: boolean }) {
+export default function CrossfitGrupoProgramacion({ groupId, isOwner, isMember }: { groupId: string; isOwner: boolean; isMember: boolean }) {
   const user = currentUser()
   const [weekStart, setWeekStart] = useState(getLocalWeekStart())
   const [draft, setDraft] = useState<CfGroupWeekDraft | null>(null)
   const [published, setPublished] = useState<CfGroupWeekDraft | null>(null)
+  const [publishedVersion, setPublishedVersion] = useState<CfGroupWeekVersion | null>(null)
+  const [offlinePlan, setOfflinePlan] = useState(false)
+  const [myResults, setMyResults] = useState<CfGroupResult[]>([])
+  const [outbox, setOutbox] = useState<ResultOutboxEntry[]>([])
+  const [executing, setExecuting] = useState<{ dayIndex: number; blockId: string | null } | null>(null)
   const [wods, setWods] = useState<CfWod[]>([])
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
@@ -87,16 +100,45 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
     try {
       const [d, pub, weeks, others] = await Promise.all([
         isOwner ? getWeekDraft(groupId, weekStart) : Promise.resolve(null),
-        getPublishedWeek(groupId, weekStart),
+        getPublishedWeek(groupId, weekStart).catch(() => null),
         isOwner ? listWods() : Promise.resolve([]),
         isOwner ? listMyGroups(user.uid).then((gs) => gs.filter((g) => g.id !== groupId && g.ownerId === user.uid)).catch(() => []) : Promise.resolve([]),
       ])
+      let version = pub
+      let cached = false
+      if (pub) {
+        try {
+          saveWeekCache(user.uid, {
+            weekStart,
+            currentVersionId: pub.versionId,
+            currentVersionNumber: pub.versionNumber,
+            publishedAt: pub.publishedAt,
+            publishedBy: pub.publishedBy,
+          }, pub)
+        } catch { /* la caché es best-effort */ }
+      } else {
+        const found = getWeekCache(user.uid, groupId, weekStart)
+        if (found) { version = found.version; cached = true }
+      }
       setDraft(isOwner ? (d ?? emptyWeek(groupId, user.uid, weekStart)) : null)
       setWods(weeks)
       setOtherGroups(others)
-      setPublished(pub
-        ? { groupId, ownerId: pub.publishedBy, weekStart, days: pub.days, updatedAt: pub.publishedAt, updatedBy: pub.publishedBy }
+      setPublishedVersion(version)
+      setOfflinePlan(cached)
+      setPublished(version
+        ? { groupId, ownerId: version.publishedBy, weekStart, days: version.days, updatedAt: version.publishedAt, updatedBy: version.publishedBy }
         : null)
+      if (!isOwner && !cached) {
+        await flushGroupOutbox(user.uid).catch(() => {})
+        const [results, entries] = await Promise.all([
+          version ? listWeekResults(groupId, weekStart, user.uid).catch(() => []) : Promise.resolve([]),
+          Promise.resolve(listEntries(user.uid).filter((e) => e.groupId === groupId)),
+        ])
+        setMyResults(results)
+        setOutbox(entries)
+      } else if (!isOwner) {
+        setOutbox(listEntries(user.uid).filter((e) => e.groupId === groupId))
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar la programación.')
     }
@@ -107,6 +149,36 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
   const currentDraft = isOwner ? draft : published
   const days: CfGroupProgramDay[] = currentDraft?.days ?? weekDays(weekStart).map((date, i) => ({ dayIndex: i, date, kind: 'rest' as CfGroupDayKind }))
   const today = todayKey()
+
+  const resultIdFor = (date: string, blockId: string | null) => {
+    try {
+      return buildResultId({ groupId, athleteId: user?.uid ?? '', programDate: date, blockId: blockId ?? 'session' })
+    } catch { return '' }
+  }
+  const ctaLabel = (date: string, blockId: string | null): string => {
+    const id = resultIdFor(date, blockId)
+    const pending = outbox.find((e) => e.resultId === id)
+    if (pending) {
+      if (pending.state === 'conflict') { return 'Resolver conflicto' }
+      if (pending.state === 'blocked') { return 'Revisar envío' }
+      return 'Pendiente de envío'
+    }
+    if (myResults.some((r) => r.resultId === id)) { return 'Ver mi resultado' }
+    return blockId ? 'Entrenar' : 'Registrar sesión'
+  }
+  const renderCta = (dayIndex: number, blockId: string | null) => {
+    const date = days[dayIndex]?.date
+    if (!date || !isMember || !publishedVersion) { return null }
+    return (
+      <AltheaButton
+        variant="secondary"
+        className="min-h-[44px]"
+        onClick={() => setExecuting({ dayIndex, blockId })}
+      >
+        {ctaLabel(date, blockId)}
+      </AltheaButton>
+    )
+  }
 
   const setDay = (index: number, patch: Partial<CfGroupProgramDay>) => {
     setDraft((prev) => prev ? { ...prev, days: prev.days.map((d, i) => i === index ? { ...d, ...patch } : d) } : prev)
@@ -210,7 +282,8 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
   }
 
   return (
-    <AltheaCard>
+    <>
+      <AltheaCard>
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-headline text-lg font-semibold text-on-surface">Programación semanal</h3>
@@ -225,6 +298,7 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
 
         {error && <p role="alert" className="text-sm text-error">{error}</p>}
         {notice && <p role="status" className="text-sm text-secondary">{notice}</p>}
+        {offlinePlan && <p className="text-xs text-on-surface-variant">Programación guardada · sin conexión</p>}
 
         <ul className="space-y-2">
           {days.map((day, i) => {
@@ -319,9 +393,11 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
                                   <CfWodDetail wod={block.wodSnapshot.wod} />
                                 </div>
                               )}
+                              {isToday && block.wodSnapshot && renderCta(i, block.id)}
                             </li>
                           ))}
                         </ul>
+                        {isToday && !(ses.blocks.some((b) => b.wodSnapshot)) && renderCta(i, null)}
                       </div>
                     )}
                   </div>
@@ -370,7 +446,24 @@ export default function CrossfitGrupoProgramacion({ groupId, isOwner }: { groupI
           </div>
         )}
       </div>
-    </AltheaCard>
+      </AltheaCard>
+
+      {executing && publishedVersion && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4">
+            <CrossfitGrupoEjecucion
+              groupId={groupId}
+              weekStart={weekStart}
+              version={publishedVersion}
+              dayIndex={executing.dayIndex}
+              blockId={executing.blockId}
+              onClose={() => { setExecuting(null); void load() }}
+              onSaved={() => void load()}
+            />
+          </div>
+        </div>
+      )}
+    </>
   )
 }
 

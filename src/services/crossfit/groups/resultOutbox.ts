@@ -339,6 +339,13 @@ export function beginResolution(uid: string, resultId: string): ResultOutboxEntr
   return patch(uid, resultId, { state: 'resolving' })
 }
 
+/** Reintento manual de un `blocked` (nunca de un `integrity-mismatch`). */
+export function requeueBlocked(uid: string, resultId: string): ResultOutboxEntry | null {
+  const entry = getEntry(uid, resultId)
+  if (!entry || entry.state !== 'blocked' || entry.lastError?.code === 'integrity-mismatch') { return null }
+  return patch(uid, resultId, { state: 'pending', attempts: 0, nextAttemptAt: nowIso(), lastError: null })
+}
+
 export function isEditable(entry: ResultOutboxEntry | null): boolean {
   return !!entry && !['conflict', 'resolving'].includes(entry.state)
     && entry.lastError?.code !== 'integrity-mismatch'
@@ -356,7 +363,8 @@ export function keepMine(
   const current = getEntry(uid, resultId)
   if (!current || current.state !== 'conflict') { return null }
   const operationId = newOperationId()
-  const payload = { ...current.payload }
+  // El operationId viaja dentro del documento: una resolución es operación nueva.
+  const payload = { ...current.payload, operationId, updatedAt: nowIso() }
   const entry: ResultOutboxEntry = {
     ...current,
     operationId,
