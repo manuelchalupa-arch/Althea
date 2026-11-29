@@ -6,6 +6,8 @@ import { defineConfig, devices } from '@playwright/test'
  */
 export default defineConfig({
   testDir: './tests',
+  // Requiere Auth+Firestore Emulator; se ejecuta con playwright.emulator.config.ts.
+  testIgnore: '**/grupos-programacion-emulator.spec.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
