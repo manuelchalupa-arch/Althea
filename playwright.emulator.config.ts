@@ -12,7 +12,7 @@ const EMULATOR_ENV = {
 
 export default defineConfig({
   testDir: './tests',
-  testMatch: 'grupos-programacion-emulator.spec.ts',
+  testMatch: ['grupos-programacion-emulator.spec.ts', 'grupos-resultados-emulator.spec.ts'],
   timeout: 120000,
   retries: 0,
   use: { baseURL: 'http://127.0.0.1:5174', screenshot: 'off', trace: 'off' },
