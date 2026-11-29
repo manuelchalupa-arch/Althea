@@ -165,6 +165,41 @@ service cloud.firestore {
         && request.auth.uid in groupData(groupId).memberIds;
     }
 
+    function coachPath(groupId, coachUid) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/coaches/$(coachUid);
+    }
+
+    // La pertenencia se comprueba en vivo: un documento huérfano no autoriza.
+    function isGroupCoach(groupId) {
+      return signedIn()
+        && groupExists(groupId)
+        && request.auth.uid in groupData(groupId).memberIds
+        && exists(coachPath(groupId, request.auth.uid));
+    }
+
+    // El propietario SIEMPRE está en memberIds; el coach debe estarlo además
+    // de tener documento. Nunca se usa para decidir propiedad/miembros.
+    function isGroupStaff(groupId) {
+      return signedIn()
+        && groupExists(groupId)
+        && (groupData(groupId).ownerId == request.auth.uid
+          || (request.auth.uid in groupData(groupId).memberIds
+            && exists(coachPath(groupId, request.auth.uid))));
+    }
+
+    function removedUid(groupId) {
+      return resource.data.memberIds.removeAll(request.resource.data.memberIds)[0];
+    }
+
+    // Una baja de miembro debe borrar su rol en la MISMA operación.
+    // shortcut: solo admite una baja por actualización, suficiente para la UI;
+    // ampliar con un barrido por lote si se necesitan bajas múltiples.
+    function coachLinksCleared(groupId) {
+      return resource.data.memberIds.removeAll(request.resource.data.memberIds).size() == 0
+        || (resource.data.memberIds.removeAll(request.resource.data.memberIds).size() == 1
+          && !existsAfter(coachPath(groupId, removedUid(groupId))));
+    }
+
     function invitePath(token) {
       return /databases/$(database)/documents/cfInvites/$(token);
     }
@@ -247,6 +282,7 @@ service cloud.firestore {
         && request.resource.data.ownerId in request.resource.data.memberIds
         && request.resource.data.memberIds.size() == request.resource.data.memberIds.toSet().size()
         && memberAdditionsApproved(groupId)
+        && coachLinksCleared(groupId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'description', 'schedule', 'memberIds', 'memberNames', 'updatedAt'
         ])
@@ -261,6 +297,32 @@ service cloud.firestore {
 
       // El grupo conserva sus datos: no hay borrado desde clientes.
       allow delete: if false;
+
+      // ── Co-entrenadores (Etapa 4A) ───────────────────────────────────
+      // Un documento por cuenta. Solo el propietario nombra y revoca.
+      match /coaches/{coachUid} {
+        allow get: if isGroupOwner(groupId)
+          || (signedIn() && request.auth.uid == coachUid && isGroupMember(groupId));
+        allow list: if isGroupOwner(groupId);
+
+        allow create: if isGroupOwner(groupId)
+          && request.resource.data.keys().hasOnly([
+            'uid', 'groupId', 'addedBy', 'addedAt', 'schemaVersion'
+          ])
+          && request.resource.data.keys().hasAll([
+            'uid', 'groupId', 'addedBy', 'addedAt', 'schemaVersion'
+          ])
+          && coachUid != request.auth.uid
+          && request.resource.data.uid == coachUid
+          && request.resource.data.groupId == groupId
+          && request.resource.data.addedBy == request.auth.uid
+          && coachUid in groupData(groupId).memberIds
+          && request.resource.data.addedAt is string
+          && request.resource.data.schemaVersion == 1;
+        // Revocar es borrar: nunca cambiar la asignación ni su autor.
+        allow update: if false;
+        allow delete: if isGroupOwner(groupId);
+      }
 
       // ── Solicitudes de ingreso ─────────────────────────────────────────
       match /requests/{requestUid} {
@@ -381,19 +443,20 @@ service cloud.firestore {
     }
 
     match /cfGroups/{groupId}/weekDrafts/{weekStart} {
-      // Borrador privado: solo el dueño del grupo lo lee/escribe.
-      allow get, list: if isGroupOwner(groupId);
-      allow create: if isGroupOwner(groupId)
+      // Borradores de staff: el dueño sigue siendo el dueño del grupo,
+      // aunque edite o cree un co-entrenador.
+      allow get, list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
         && request.resource.data.keys().hasOnly([
           'groupId', 'ownerId', 'weekStart', 'days', 'updatedAt', 'updatedBy'
         ])
         && request.resource.data.groupId == groupId
-        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.ownerId == groupData(groupId).ownerId
         && request.resource.data.weekStart == weekStart
         && request.resource.data.days is list
         && request.resource.data.days.size() == 7;
-      allow update: if isGroupOwner(groupId)
-        && request.resource.data.ownerId == request.auth.uid
+      allow update: if isGroupStaff(groupId)
+        && request.resource.data.ownerId == groupData(groupId).ownerId
         && request.resource.data.weekStart == weekStart
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'days', 'updatedAt', 'updatedBy'
@@ -404,7 +467,8 @@ service cloud.firestore {
     match /cfGroups/{groupId}/programWeeks/{weekStart} {
       // Puntero a la versión vigente: miembros leen, dueño escribe.
       allow get, list: if isGroupMember(groupId);
-      allow create: if isGroupOwner(groupId)
+      // Publica el staff; publishedBy es siempre quien ejecuta la operación.
+      allow create: if isGroupStaff(groupId)
         && request.resource.data.keys().hasOnly([
           'weekStart', 'currentVersionId', 'currentVersionNumber', 'publishedAt', 'publishedBy'
         ])
@@ -418,7 +482,7 @@ service cloud.firestore {
         && existsAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId))
         && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.versionNumber == request.resource.data.currentVersionNumber
         && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.publishedBy == request.auth.uid;
-      allow update: if isGroupOwner(groupId)
+      allow update: if isGroupStaff(groupId)
         && request.resource.data.weekStart == weekStart
         && request.resource.data.currentVersionId is string
         && request.resource.data.currentVersionNumber is number
@@ -436,13 +500,13 @@ service cloud.firestore {
     }
 
     match /cfGroups/{groupId}/programWeeks/{weekStart}/versions/{versionId} {
-      // Versiones inmutables: miembros leen solo la versión vigente; dueño crea.
-      allow get: if isGroupOwner(groupId)
+      // Versiones inmutables: atletas leen solo la vigente; el staff ve todas.
+      allow get: if isGroupStaff(groupId)
         || (isGroupMember(groupId)
           && exists(weekPath(groupId, weekStart))
           && get(weekPath(groupId, weekStart)).data.currentVersionId == versionId);
-      allow list: if isGroupOwner(groupId);
-      allow create: if isGroupOwner(groupId)
+      allow list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
         && request.resource.data.keys().hasOnly([
           'groupId', 'weekStart', 'versionId', 'versionNumber', 'publishedAt', 'publishedBy', 'days'
         ])
@@ -485,10 +549,10 @@ service cloud.firestore {
     match /cfGroups/{groupId}/results/{resultId} {
       // `resource` es null si el documento no existe: la transacción debe poder
       // leerlo antes de crear, sin null-deref en la regla.
-      allow get: if isGroupOwner(groupId)
+      allow get: if isGroupStaff(groupId)
         || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
       // La consulta del atleta debe filtrar por athleteId (regla, no cliente).
-      allow list: if isGroupOwner(groupId)
+      allow list: if isGroupStaff(groupId)
         || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
       allow create: if isGroupMember(groupId)
         && request.resource.data.keys().hasOnly([
@@ -554,7 +618,7 @@ service cloud.firestore {
     }
 
     match /cfGroups/{groupId}/resultDetails/{resultId} {
-      allow get: if isGroupOwner(groupId)
+      allow get: if isGroupStaff(groupId)
         || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
       allow list: if false;
       // Se crea junto al resumen en el mismo batch: getAfter lo verifica.
@@ -572,10 +636,10 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // ── Ausencias: una por atleta y fecha, marcador del propietario ──────
+    // ── Ausencias: una por atleta y fecha, marcador del staff ───────────
     match /cfGroups/{groupId}/attendance/{attendanceId} {
-      allow get, list: if isGroupOwner(groupId);
-      allow create: if isGroupOwner(groupId)
+      allow get, list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
         && attendanceId.split('__').size() == 2
         && attendanceId.split('__')[0] == request.resource.data.athleteId
         && attendanceId.split('__')[1] == request.resource.data.date
@@ -587,7 +651,7 @@ service cloud.firestore {
           'groupId', 'athleteId', 'date', 'weekStart', 'absent', 'updatedAt', 'updatedBy'
         ]);
       allow update: if false;
-      allow delete: if isGroupOwner(groupId);
+      allow delete: if isGroupStaff(groupId);
     }
 
     // Biblioteca compartida: solo el autor puede crear y actualizar su ficha.
