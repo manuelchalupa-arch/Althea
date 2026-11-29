@@ -78,6 +78,7 @@ export interface CfGroupResultDetail {
 }
 
 export interface CfGroupAttendance {
+  groupId: string
   athleteId: string
   date: string
   weekStart: string

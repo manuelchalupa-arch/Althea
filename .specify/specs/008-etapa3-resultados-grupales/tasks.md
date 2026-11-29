@@ -2,8 +2,8 @@
 
 **Fuente canónica:** `docs/ETAPA3_DISENO.md` §15 (secuencia de 10 tareas). Cada tarea se implementa en un commit local; sin push ni merge.
 
-- [ ] T1 (§15.1): tipos, ids, payload y helpers de formulario — unitarias 1-6, 20.
-- [ ] T2 (§15.2): `resultsService` con transacción, `operationId`, `baseRevision`, conflicto e `integrity-mismatch` — unitarias 10-15, 22-23, 27.
+- [x] T1 (§15.1): tipos, ids, payload y helpers de formulario — unitarias 1-6, 20 (commit `0f9506c`).
+- [x] T2 (§15.2): `resultsService` con transacción, `operationId`, `baseRevision`, conflicto e `integrity-mismatch` — unitarias 10-14, 22-23, 27.
 - [ ] T3 (§15.3): reglas Firestore + `firestore-results-e2e.mjs` + fixture de límites — emulador 1-30.
 - [ ] T4 (§15.4): `resultOutbox`, `weekCache`, `executionPin` — unitarias 7-9, 16, 24-26 y §12.6.
 - [ ] T5 (§15.5): condición `gr__` en `applyDownloadPolicy` y prefijos en `accountWipe` — unitaria 15.
