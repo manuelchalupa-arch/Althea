@@ -12,3 +12,10 @@
 - [x] T8 (§15.8): panel del entrenador y ausencias — etiquetas, porcentaje, `Actualizar` y hora; commit `02bdff2` (QA en T9).
 - [x] T9 (§15.9): spec Playwright, capturas, galería y prueba de volumen; commit `7b1a2ae`. Emulador: 4/4 tests (2 anchos, offline y volumen ≤310 lecturas); galería en `qa-evidencias/etapa3/galeria.html`.
 - [x] T10 (§15.10): CI con E2E de resultados, límites y navegador en emulador; puertas locales: `npm ci`, `npm audit --audit-level=low` (0), `tsc --noEmit`, `lint`, `build`, 1802 unitarias, `check:release`, 74 Playwright Chromium, 5 suites de reglas (33/79/15/36/47 checks, 0 fallos), límites 5/5 y spec grupal 4/4. Sin push, PR, merge ni despliegue; informe pendiente de revisión del propietario.
+
+## Correcciones post-auditoría (hallazgos H-1, M-1, M-2, B-1)
+
+- [x] T11 (H-1): persistir `revision` en el espejo `cfResults` desde `writeMirror()` → `cfStore.saveResult()`; regresiones por la ruta real (Dexie + cola + `applyDownloadPolicy`), dos dispositivos, actualización grupal, compatibilidad de filas sin `revision` y registros UUID intactos. Sin cambios de Dexie v29 ni de esquema.
+- [ ] T12 (M-1): completar el panel del entrenador según §2.3 — selector de día, lista alfabética, marcador resumido, estados, detalle con snapshot autorizado; sin notas/RPE ni listeners. Pruebas de presentación y permisos por estado.
+- [ ] T13 (M-2): incluir `althea:cfGroupExec:v1:{uid}` y `althea:cfGroupWeek:v1:{uid}:…` solo en la eliminación definitiva de esa cuenta, con alcance por UID; tests de login, cambio de cuenta, borrado y UID ajeno.
+- [ ] T14 (B-1): distinguir marcador calculado de personalizado para que un cambio estructurado (tiempo/rondas/reps) reemplace al marcador derivado antiguo sin borrar texto personalizado. Regresiones de carga, cambio de tiempo, guardado y otros campos estructurados.

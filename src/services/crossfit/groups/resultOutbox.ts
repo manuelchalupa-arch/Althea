@@ -396,7 +396,10 @@ export async function writeMirror(
   const privateFields = parse<PrivateResultFields>(storage()?.getItem(privateKey(entry.uid, entry.resultId)) ?? null) ?? {}
   const payload = entry.payload
   const revision = remote?.revision ?? entry.revision
-  const saved = await saveResult({
+  // La revisión viaja en la fila: si solo se devolviera al llamador, Dexie y
+  // `users/{uid}/cfResults` no la tendrían y la política de descarga compararía
+  // ceros. `GroupResultMirror` extiende CfResult sin tocar el esquema v29.
+  const mirror: GroupResultMirror = {
     id: entry.resultId,
     date: payload.programDate,
     wodName: payload.wodName,
@@ -413,7 +416,9 @@ export async function writeMirror(
     isBenchmark: false,
     createdAt: payload.createdAt,
     updatedAt: remote?.updatedAt ?? payload.updatedAt,
-  })
+    revision,
+  }
+  const saved = await saveResult(mirror)
   return { ...saved, revision }
 }
 

@@ -143,6 +143,9 @@ export function applyDownloadPolicy(
     }
     // Espejos de resultados grupales: el grupo manda por revisión, nunca por
     // `updatedAt`. Una edición local pendiente nunca se descarta al bajar.
+    // Compatibilidad: una fila antigua sin `revision` se trata como rev 0, es
+    // decir, la más vieja; cualquier revisión real la gana. Nunca se escribe
+    // ese 0 en el documento: solo se usa para comparar en memoria.
     if (table === 'cfResults' && String(id).startsWith('gr__')) {
       const remoteRevision = Number(r?.revision ?? 0)
       const localRevision = Number(cur?.revision ?? 0)
