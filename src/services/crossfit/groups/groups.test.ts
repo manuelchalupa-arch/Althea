@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { canRemoveMember, groupRoleFor, memberLabel, validateGroupEdit } from './groupAccess'
+import { canRemoveMember, groupRoleFor, isGroupCoach, isGroupStaff, memberLabel, validateGroupEdit } from './groupAccess'
 import { generateInviteToken, inviteExpiry, inviteIsUsable, inviteLink, isValidInviteToken } from './invite'
 import { clearInviteReturn, consumeInviteReturn, isInvitePath, rememberInviteReturn } from './inviteReturn'
 import type { CfGroup } from './types'
@@ -71,6 +71,40 @@ describe('grupos CrossFit — roles y administración', () => {
   it('usa el nombre visible o un uid corto como respaldo', () => {
     expect(memberLabel(group, 'atleta')).toBe('Ana')
     expect(memberLabel(group, 'desconocido')).toBe('descon…')
+  })
+})
+
+describe('grupos CrossFit — co-entrenadores', () => {
+  const coachDoc = {
+    uid: 'atleta', groupId: 'g1', addedBy: 'owner',
+    addedAt: '2026-01-02T00:00:00.000Z', schemaVersion: 1 as const,
+  }
+
+  it('exige miembro vigente y documento del mismo grupo', () => {
+    expect(isGroupCoach(group, 'atleta', coachDoc)).toBe(true)
+    expect(isGroupCoach(group, 'atleta', { ...coachDoc, groupId: 'otro' })).toBe(false)
+    expect(isGroupCoach(group, 'atleta', { ...coachDoc, uid: 'otro' })).toBe(false)
+    expect(isGroupCoach(group, 'atleta', null)).toBe(false)
+  })
+
+  it('un documento huérfano no autoriza y el propietario nunca es coach', () => {
+    const withoutMembership = { ...group, memberIds: ['owner'] }
+    expect(isGroupCoach(withoutMembership, 'atleta', coachDoc)).toBe(false)
+    expect(isGroupCoach(group, 'owner', { ...coachDoc, uid: 'owner' })).toBe(false)
+  })
+
+  it('staff incluye al dueño y al coach vigente, no al atleta', () => {
+    expect(isGroupStaff(group, 'owner', null)).toBe(true)
+    expect(isGroupStaff(group, 'atleta', coachDoc)).toBe(true)
+    expect(isGroupStaff(group, 'atleta', null)).toBe(false)
+    expect(isGroupStaff(group, 'otro', coachDoc)).toBe(false)
+  })
+
+  it('los roles son independientes por grupo', () => {
+    const other = { ...group, id: 'g2', ownerId: 'atleta' }
+    expect(isGroupStaff(other, 'atleta', null)).toBe(true)
+    expect(isGroupStaff(other, 'owner', null)).toBe(false)
+    expect(isGroupStaff(group, 'owner', null)).toBe(true)
   })
 })
 

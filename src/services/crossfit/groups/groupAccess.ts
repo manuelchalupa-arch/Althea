@@ -1,4 +1,29 @@
-import type { CfGroup, CfGroupRole } from './types'
+import type { CfGroup, CfGroupCoach, CfGroupRole } from './types'
+
+/**
+ * Co-entrenador = miembro vigente CON documento en `coaches/{uid}`.
+ * Un documento huérfano (uid fuera de memberIds) no concede nada.
+ */
+export function isGroupCoach(
+  group: Pick<CfGroup, 'id' | 'ownerId' | 'memberIds'>,
+  uid: string | null | undefined,
+  coach: Pick<CfGroupCoach, 'uid' | 'groupId'> | null | undefined,
+): boolean {
+  return !!uid
+    && uid !== group.ownerId
+    && group.memberIds.includes(uid)
+    && coach?.uid === uid
+    && coach.groupId === group.id
+}
+
+/** Staff = propietario o co-entrenador vigente. Nunca sustituye un check owner-only. */
+export function isGroupStaff(
+  group: Pick<CfGroup, 'id' | 'ownerId' | 'memberIds'>,
+  uid: string | null | undefined,
+  coach: Pick<CfGroupCoach, 'uid' | 'groupId'> | null | undefined,
+): boolean {
+  return groupRoleFor(group, uid) === 'owner' || isGroupCoach(group, uid, coach)
+}
 
 /** Rol efectivo de una cuenta en un grupo. El propietario manda sobre memberIds. */
 export function groupRoleFor(group: Pick<CfGroup, 'ownerId' | 'memberIds'>, uid: string | null | undefined): CfGroupRole | null {
