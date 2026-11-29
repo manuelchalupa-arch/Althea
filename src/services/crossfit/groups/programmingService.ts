@@ -143,6 +143,32 @@ function dayFromDoc(d: Record<string, unknown>, index: number): CfGroupProgramDa
   }
 }
 
+function dayToDoc(day: CfGroupProgramDay): Record<string, unknown> {
+  // Firestore rechaza `undefined`: se omite la clave en días sin sesión.
+  return {
+    dayIndex: day.dayIndex,
+    date: day.date,
+    kind: day.kind,
+    ...(day.session ? {
+      session: {
+        title: day.session.title,
+        objective: day.session.objective,
+        estimatedDurationMin: day.session.estimatedDurationMin,
+        equipment: [...day.session.equipment],
+        instructions: [...day.session.instructions],
+        blocks: day.session.blocks.map((b) => ({
+          id: b.id,
+          type: b.type,
+          title: b.title,
+          content: b.content,
+          order: b.order,
+          ...(b.wodSnapshot ? { wodSnapshot: { ...b.wodSnapshot } } : {}),
+        })),
+      },
+    } : {}),
+  }
+}
+
 function dayKindOf(value: unknown): 'rest' | 'recovery' | 'session' {
   const valid: ('rest' | 'recovery' | 'session')[] = ['rest', 'recovery', 'session']
   const v = typeof value === 'string' ? value : ''
@@ -259,6 +285,7 @@ export async function saveWeekDraft(draft: CfGroupWeekDraft): Promise<void> {
   const now = nowIso()
   await setDoc(doc(firestore(), draftPath(draft.groupId, draft.weekStart)), {
     ...draft,
+    days: draft.days.map(dayToDoc),
     updatedAt: now,
     updatedBy: user.uid,
   })
@@ -300,26 +327,7 @@ export async function publishWeekDraft(
     const versionRef = doc(versionsCol)
     const publishedAt = nowIso()
 
-    const daysForVersion = draft.days.map((day) => ({
-      dayIndex: day.dayIndex,
-      date: day.date,
-      kind: day.kind,
-      session: day.session ? {
-        title: day.session.title,
-        objective: day.session.objective,
-        estimatedDurationMin: day.session.estimatedDurationMin,
-        equipment: [...day.session.equipment],
-        instructions: [...day.session.instructions],
-        blocks: day.session.blocks.map((b) => ({
-          id: b.id,
-          type: b.type,
-          title: b.title,
-          content: b.content,
-          order: b.order,
-          ...(b.wodSnapshot ? { wodSnapshot: { ...b.wodSnapshot } } : {}),
-        })),
-      } : undefined,
-    }))
+    const daysForVersion = draft.days.map(dayToDoc)
 
     tx.set(versionRef, {
       groupId,
