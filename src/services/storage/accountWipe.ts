@@ -76,28 +76,41 @@ export const USER_DATA_PREFIXES = [
 export const ACCOUNT_DELETE_ONLY_PREFIXES = [
   'althea:cfGroupOutbox:v1:',
   'althea:cfGroupPrivate:v1:',
+  'althea:cfGroupExec:v1:',
+  'althea:cfGroupWeek:v1:',
 ] as const
 
-function isUserDataKey(key: string, includeGroupQueue: boolean): boolean {
+/** Solo el sufijo de este uid: `...:{uid}` o `...:{uid}:...`, nunca `...:{uidOtro}`. */
+function isGroupKeyOf(key: string, prefix: string, uid: string): boolean {
+  if (!key.startsWith(prefix + uid)) { return false }
+  const rest = key.slice(prefix.length + uid.length)
+  return rest === '' || rest.startsWith(':')
+}
+
+function isUserDataKey(key: string, includeGroupQueue: boolean, uid?: string): boolean {
   if ((PRESERVED_KEYS as readonly string[]).includes(key)) {
     return false
   }
-  const prefixes: readonly string[] = includeGroupQueue
-    ? [...USER_DATA_PREFIXES, ...ACCOUNT_DELETE_ONLY_PREFIXES]
-    : USER_DATA_PREFIXES
-  return prefixes.some(p => key === p || key.startsWith(p))
+  if ((USER_DATA_PREFIXES as readonly string[]).some(p => key === p || key.startsWith(p))) {
+    return true
+  }
+  // Sin uid conocido no se toca nada grupal: mejor dejar la clave que borrar
+  // la de otra cuenta (§5.4).
+  return includeGroupQueue && !!uid
+    && ACCOUNT_DELETE_ONLY_PREFIXES.some(p => isGroupKeyOf(key, p, uid))
 }
 
 /**
  * Borrado selectivo de datos de usuario (eliminación de cuenta).
  * - Solo elimina claves explícitas de datos de usuario.
  * - Preserva preferencias UI, claves Firebase SDK y cualquier clave ajena.
- * - La cola grupal se incluye solo con `includeGroupQueue` (borrado de cuenta).
+ * - La cola y las cachés grupales se incluyen solo con `includeGroupQueue`
+ *   (borrado de cuenta) y se limitan al uid indicado, nunca a otros uid.
  * - Vacía Dexie (base 'trainPWA') vía API oficial.
  */
 export async function clearUserDataOnAccountDelete(
   storage: Storage = globalThis.localStorage,
-  options: { includeGroupQueue?: boolean } = {},
+  options: { includeGroupQueue?: boolean; uid?: string } = {},
 ): Promise<{ removedKeys: string[]; dexieDeleted: boolean }> {
   const removedKeys: string[] = []
   const keys: string[] = []
@@ -108,9 +121,9 @@ export async function clearUserDataOnAccountDelete(
     }
   }
   for (const k of keys) {
-    if (isUserDataKey(k, options.includeGroupQueue === true)) {
-      storage.removeItem(k)
-      removedKeys.push(k)
+    if (isUserDataKey(k, options.includeGroupQueue === true, options.uid)) {
+      // Un key bloqueado no debe abortar el borrado del resto ni de Dexie.
+      try { storage.removeItem(k); removedKeys.push(k) } catch { /* sigue */ }
     }
   }
   let dexieDeleted = false
