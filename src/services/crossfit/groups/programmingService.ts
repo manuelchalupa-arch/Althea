@@ -19,6 +19,7 @@ import type {
   CfGroupProgramSession,
 } from './programmingTypes'
 import { addDaysToLocalDate, isValidWeekStart, weekDays } from './programmingDates'
+import { getStaffContext } from './coachesService'
 
 /**
  * Servicio de programación semanal compartida.
@@ -281,7 +282,9 @@ export async function saveWeekDraft(draft: CfGroupWeekDraft): Promise<void> {
   const user = requireUser()
   const invalid = validateDraft(draft, draft.weekStart)
   if (invalid) { throw new Error(invalid) }
-  if (draft.ownerId !== user.uid) { throw new Error('Solo el dueño puede editar el borrador.') }
+  const staff = await getStaffContext(draft.groupId)
+  if (!staff?.isStaff) { throw new Error('Solo el staff puede editar el borrador.') }
+  if (draft.ownerId !== staff.ownerId) { throw new Error('El borrador no pertenece al grupo.') }
   const now = nowIso()
   await setDoc(doc(firestore(), draftPath(draft.groupId, draft.weekStart)), {
     ...draft,
@@ -299,6 +302,8 @@ export async function publishWeekDraft(
 ): Promise<CfGroupWeekVersion> {
   const user = requireUser()
   if (!isValidWeekStart(weekStart)) { throw new Error('Semana inválida.') }
+  const staff = await getStaffContext(groupId)
+  if (!staff?.isStaff) { throw new Error('Solo el staff puede publicar.') }
   const db = firestore()
   const groupRef = doc(db, GROUPS, groupId)
   const draftRef = doc(db, draftPath(groupId, weekStart))
@@ -313,11 +318,8 @@ export async function publishWeekDraft(
     ])
     if (!groupSnap.exists()) { throw new Error('El grupo ya no existe.') }
     if (!draftSnap.exists()) { throw new Error('No existe un borrador para publicar.') }
-    const group = groupSnap.data() as Record<string, unknown>
-    if (typeof group.ownerId !== 'string' || group.ownerId !== user.uid) {
-      throw new Error('Solo el propietario puede publicar.')
-    }
     const draft = draftFromDoc(weekStart, draftSnap.data())
+    if (draft.ownerId !== staff.ownerId) { throw new Error('El borrador no pertenece al grupo.') }
     const invalid = validateDraft(draft, weekStart)
     if (invalid) { throw new Error(invalid) }
 
@@ -391,6 +393,13 @@ export async function copyWeekToDraft(input: {
   if (!isValidWeekStart(input.targetWeekStart)) { throw new Error('Semana de destino inválida.') }
   if (!isValidWeekStart(input.sourceWeekStart)) { throw new Error('Semana de origen inválida.') }
 
+  // Staff verificado contra el documento real del grupo, no por
+  // sourceDraft.ownerId ni por publishedBy. Aplica a origen y destino.
+  const sourceStaff = await getStaffContext(input.sourceGroupId)
+  if (!sourceStaff?.isStaff) { throw new Error('No sos staff de la programación de origen.') }
+  const targetStaff = await getStaffContext(input.targetGroupId)
+  if (!targetStaff?.isStaff) { throw new Error('No sos staff del grupo de destino.') }
+
   // Origen: preferir borrador, si no existe usar la última publicación.
   let sourceDraft = await getWeekDraft(input.sourceGroupId, input.sourceWeekStart)
   if (!sourceDraft) {
@@ -398,7 +407,7 @@ export async function copyWeekToDraft(input: {
     if (!published) { throw new Error('No hay programación de origen para copiar.') }
     sourceDraft = {
       groupId: input.sourceGroupId,
-      ownerId: user.uid,
+      ownerId: sourceStaff.ownerId,
       weekStart: input.sourceWeekStart,
       days: published.days.map((d, i) => ({
         dayIndex: i,
@@ -410,20 +419,10 @@ export async function copyWeekToDraft(input: {
       updatedBy: user.uid,
     }
   }
-  // Propietario verificado contra el documento real del grupo, no por
-  // sourceDraft.ownerId. Aplica a origen (borrador o publicación) y destino.
-  const sourceGroup = await getGroupEx(input.sourceGroupId)
-  if (!sourceGroup || sourceGroup.ownerId !== user.uid) {
-    throw new Error('No sos dueño de la programación de origen.')
-  }
-  const targetGroup = await getGroupEx(input.targetGroupId)
-  if (!targetGroup || targetGroup.ownerId !== user.uid) {
-    throw new Error('No sos dueño del grupo de destino.')
-  }
 
   const targetDraft: CfGroupWeekDraft = {
     groupId: input.targetGroupId,
-    ownerId: user.uid,
+    ownerId: targetStaff.ownerId,
     weekStart: input.targetWeekStart,
     days: sourceDraft.days.map((d, i) => ({
       dayIndex: i,
@@ -449,13 +448,6 @@ export async function copyWeekToDraft(input: {
     updatedBy: user.uid,
   }
   await saveWeekDraft(targetDraft)
-}
-
-async function getGroupEx(groupId: string): Promise<{ ownerId: string } | null> {
-  const snap = await getDoc(doc(firestore(), GROUPS, groupId))
-  if (!snap.exists()) { return null }
-  const data = snap.data() as Record<string, unknown>
-  return { ownerId: typeof data.ownerId === 'string' ? data.ownerId : '' }
 }
 
 

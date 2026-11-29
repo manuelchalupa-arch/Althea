@@ -1,17 +1,32 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 const setDocMock = vi.fn()
+const state = vi.hoisted(() => ({
+  uid: 'owner1',
+  coach: null as Record<string, unknown> | null,
+}))
 
 vi.mock('firebase/firestore', () => ({
   collection: (_db: unknown, ...path: string[]) => ({ path: path.join('/') }),
   doc: (_db: unknown, ...path: string[]) => ({ path: path.join('/') }),
-  getDoc: () => Promise.resolve({ exists: () => false, data: () => ({}), id: 'x' }),
+  getDoc: (ref: { path: string }) => {
+    if (ref.path === 'cfGroups/g') {
+      return Promise.resolve({
+        exists: () => true,
+        data: () => ({ ownerId: 'owner1', memberIds: ['owner1', 'coach'] }),
+      })
+    }
+    if (ref.path === 'cfGroups/g/coaches/coach') {
+      return Promise.resolve({ exists: () => state.coach !== null, data: () => state.coach ?? {} })
+    }
+    return Promise.resolve({ exists: () => false, data: () => ({}), id: 'x' })
+  },
   getDocs: () => Promise.resolve({ docs: [] }),
   runTransaction: () => Promise.resolve(),
   setDoc: (...a: unknown[]) => setDocMock(...a),
 }))
 
-vi.mock('@/services/firebase/auth', () => ({ currentUser: () => ({ uid: 'owner1' }) }))
+vi.mock('@/services/firebase/auth', () => ({ currentUser: () => ({ uid: state.uid }) }))
 vi.mock('@/services/firebase/config', () => ({ isFirebaseConfigured: () => true, firebaseDb: () => ({}) }))
 
 const { saveWeekDraft } = await import('@/services/crossfit/groups/programmingService')
@@ -44,7 +59,11 @@ function hasUndefined(value: unknown): boolean {
 }
 
 describe('saveWeekDraft (serialización Firestore)', () => {
-  beforeEach(() => setDocMock.mockReset())
+  beforeEach(() => {
+    setDocMock.mockReset()
+    state.uid = 'owner1'
+    state.coach = null
+  })
 
   it('omite session undefined de los días sin sesión', async () => {
     await saveWeekDraft(draftWithUndefinedSession())
@@ -52,5 +71,20 @@ describe('saveWeekDraft (serialización Firestore)', () => {
     expect(hasUndefined(payload)).toBe(false)
     expect(payload.days[1]).not.toHaveProperty('session')
     expect(payload.days[0]).toHaveProperty('session')
+  })
+
+  it('el coach edita con su uid en updatedBy sin cambiar el ownerId', async () => {
+    state.uid = 'coach'
+    state.coach = { uid: 'coach', groupId: 'g', schemaVersion: 1 }
+    await saveWeekDraft({ ...draftWithUndefinedSession(), ownerId: 'owner1' })
+    const [, payload] = setDocMock.mock.calls[0] as [unknown, { ownerId: string; updatedBy: string }]
+    expect(payload.ownerId).toBe('owner1')
+    expect(payload.updatedBy).toBe('coach')
+  })
+
+  it('un atleta no edita el borrador', async () => {
+    state.uid = 'athlete'
+    await expect(saveWeekDraft(draftWithUndefinedSession())).rejects.toThrow(/staff/)
+    expect(setDocMock).not.toHaveBeenCalled()
   })
 })
