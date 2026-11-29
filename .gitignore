@@ -22,6 +22,7 @@ worker/.wrangler/
 # firebase CLI cache (temp de deploys)
 .firebase/
 firestore-debug.log
+firebase-debug.log
 ui-debug.log
 
 # artefactos de entrega/export: copias de archivos ya versionados en src/ y public/

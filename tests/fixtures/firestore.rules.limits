@@ -1,0 +1,41 @@
+rules_version = '2';
+// Fixture de prueba del presupuesto de accesos a documentos de Firestore.
+// Nunca se despliega: caracteriza el límite de la plataforma en el emulador.
+// probe10 evalúa 10 get(); probe11 evalúa 11 get(). En un batch se suman:
+// 2×probe10 = 20 accesos (permitido); probe10 + probe11 = 21 (denegado).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /limits/{id} {
+      allow read, write: if true;
+    }
+
+    match /probe10/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/0).data.ok == true &&
+        get(/databases/$(database)/documents/limits/1).data.ok == true &&
+        get(/databases/$(database)/documents/limits/2).data.ok == true &&
+        get(/databases/$(database)/documents/limits/3).data.ok == true &&
+        get(/databases/$(database)/documents/limits/4).data.ok == true &&
+        get(/databases/$(database)/documents/limits/5).data.ok == true &&
+        get(/databases/$(database)/documents/limits/6).data.ok == true &&
+        get(/databases/$(database)/documents/limits/7).data.ok == true &&
+        get(/databases/$(database)/documents/limits/8).data.ok == true &&
+        get(/databases/$(database)/documents/limits/9).data.ok == true;
+    }
+
+    match /probe11/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/0).data.ok == true &&
+        get(/databases/$(database)/documents/limits/1).data.ok == true &&
+        get(/databases/$(database)/documents/limits/2).data.ok == true &&
+        get(/databases/$(database)/documents/limits/3).data.ok == true &&
+        get(/databases/$(database)/documents/limits/4).data.ok == true &&
+        get(/databases/$(database)/documents/limits/5).data.ok == true &&
+        get(/databases/$(database)/documents/limits/6).data.ok == true &&
+        get(/databases/$(database)/documents/limits/7).data.ok == true &&
+        get(/databases/$(database)/documents/limits/8).data.ok == true &&
+        get(/databases/$(database)/documents/limits/9).data.ok == true &&
+        get(/databases/$(database)/documents/limits/10).data.ok == true;
+    }
+  }
+}

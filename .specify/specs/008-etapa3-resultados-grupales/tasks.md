@@ -4,8 +4,8 @@
 
 - [x] T1 (§15.1): tipos, ids, payload y helpers de formulario — unitarias 1-6, 20 (commit `0f9506c`).
 - [x] T2 (§15.2): `resultsService` con transacción, `operationId`, `baseRevision`, conflicto e `integrity-mismatch` — unitarias 10-14, 22-23, 27.
-- [ ] T3 (§15.3): reglas Firestore + `firestore-results-e2e.mjs` + fixture de límites — emulador 1-30.
-- [ ] T4 (§15.4): `resultOutbox`, `weekCache`, `executionPin` — unitarias 7-9, 16, 24-26 y §12.6.
+- [x] T3 (§15.3): reglas Firestore + `firestore-results-e2e.mjs` + fixture de límites — emulador 1-30 (47 checks + 5 de límites, 0 fallos).
+- [x] T4 (§15.4): `resultOutbox`, `weekCache`, `executionPin` — unitarias 7-9, 16, 24-26 y §12.6 (23 pruebas).
 - [ ] T5 (§15.5): condición `gr__` en `applyDownloadPolicy` y prefijos en `accountWipe` — unitaria 15.
 - [ ] T6 (§15.6): `CrossfitGrupoEjecucion` y CTA del día — Playwright 1-2.
 - [ ] T7 (§15.7): ver/editar resultado, edición bloqueada en conflicto y resolución — Playwright 5, 10 y §12.6 (6-9).
