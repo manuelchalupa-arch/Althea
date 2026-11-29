@@ -156,7 +156,6 @@ export default function CrossfitGrupoEjecucion({
     setForm((prev) => ({
       ...prev,
       time: isTime ? formatClock(timer.elapsedMs) : prev.time,
-      scoreText: isTime ? formatClock(timer.elapsedMs) : prev.scoreText,
     }))
     setStage('form')
   }, [timer.phase, timer.elapsedMs, isTime, stage])
@@ -215,7 +214,11 @@ export default function CrossfitGrupoEjecucion({
       setError('Tiempo inválido: usá "7:42", "1:05:00" o segundos.')
       return null
     }
-    const scoreText = buildScoreText(form, fallbackSec)
+    // El tiempo escrito gana al del cronómetro: el formulario precarga el
+    // tiempo cronometrado, pero el atleta puede corregirlo antes de guardar.
+    const scoreText = isTime && parsedTime !== null && !form.scoreText.trim()
+      ? formatClock(parsedTime * 1000)
+      : buildScoreText(form, fallbackSec)
     if (!scoreText) {
       setError('Ingresá el resultado: tiempo, rondas o reps.')
       return null
@@ -269,9 +272,19 @@ export default function CrossfitGrupoEjecucion({
         privateFields: built.privateFields,
         baseRevision: correction ? result!.revision : 0,
       })
+      const pending = getEntry(uid, resultId)
+      setEntry(pending)
       timer.cancel()
-      setStage('done')
-      setNotice('Resultado guardado. Se enviará cuando haya conexión.')
+      if (pending?.state === 'conflict') {
+        setStage('conflict')
+        setNotice('Otra versión ganó: elegí qué conservar.')
+      } else if (pending) {
+        setStage('status')
+        setNotice('Resultado guardado en la cola. Se enviará cuando haya conexión.')
+      } else {
+        setStage('done')
+        setNotice('Resultado guardado. Se enviará cuando haya conexión.')
+      }
       onSaved?.()
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar el resultado.')

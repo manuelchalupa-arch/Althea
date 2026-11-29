@@ -364,7 +364,7 @@ export function keepMine(
   if (!current || current.state !== 'conflict') { return null }
   const operationId = newOperationId()
   // El operationId viaja dentro del documento: una resolución es operación nueva.
-  const payload = { ...current.payload, operationId, updatedAt: nowIso() }
+  const payload = { ...current.payload, operationId, revision: remote.revision + 1, updatedAt: nowIso() }
   const entry: ResultOutboxEntry = {
     ...current,
     operationId,

@@ -483,8 +483,10 @@ service cloud.firestore {
     }
 
     match /cfGroups/{groupId}/results/{resultId} {
+      // `resource` es null si el documento no existe: la transacción debe poder
+      // leerlo antes de crear, sin null-deref en la regla.
       allow get: if isGroupOwner(groupId)
-        || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
+        || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
       // La consulta del atleta debe filtrar por athleteId (regla, no cliente).
       allow list: if isGroupOwner(groupId)
         || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
@@ -553,7 +555,7 @@ service cloud.firestore {
 
     match /cfGroups/{groupId}/resultDetails/{resultId} {
       allow get: if isGroupOwner(groupId)
-        || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
+        || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
       allow list: if false;
       // Se crea junto al resumen en el mismo batch: getAfter lo verifica.
       allow create: if isGroupMember(groupId)

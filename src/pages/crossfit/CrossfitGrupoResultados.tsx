@@ -149,19 +149,20 @@ export default function CrossfitGrupoResultados({ group }: { group: CfGroup }) {
                       if (!isCountableDay(day.kind)) {
                         return <td key={`${uid}-${day.date}`} className="p-2 text-center text-on-surface-variant">—</td>
                       }
+                      const hasAbsence = absences.some((a) => a.athleteId === uid && a.date === day.date)
                       const key = buildAttendanceId(uid, day.date)
                       return (
                         <td key={`${uid}-${day.date}`} className="p-2 text-center">
                           <div className="flex flex-col items-center gap-1">
                             <AltheaBadge variant={VARIANT[state]}>{LABEL[state]}</AltheaBadge>
-                            {state !== 'registered' && (
+                            {(state !== 'registered' || hasAbsence) && (
                               <AltheaButton
                                 variant="ghost"
                                 className="min-h-[44px] px-1 text-[10px]"
                                 loading={busy === key}
                                 onClick={() => void toggleAbsence(uid, day)}
                               >
-                                {state === 'absent' ? 'Quitar' : 'Marcar ausencia'}
+                                {hasAbsence ? 'Quitar ausencia' : state === 'absent' ? 'Quitar' : 'Marcar ausencia'}
                               </AltheaButton>
                             )}
                           </div>

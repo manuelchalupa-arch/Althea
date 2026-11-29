@@ -175,6 +175,7 @@ describe('conflicto congelado y resolución segura', () => {
     expect(next.baseRevision).toBe(remote.revision)
     expect(next.revision).toBe(remote.revision + 1)
     expect(next.payload.operationId).toBe(next.operationId)
+    expect(next.payload.revision).toBe(remote.revision + 1)
     expect(next.payload.scoreText).toBe(before.payload.scoreText)
     expect(listEntries(uid)).toHaveLength(1)
   })
