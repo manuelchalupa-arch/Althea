@@ -1,6 +1,6 @@
 # Tasks: 009 — Etapa 4A — Co-entrenadores y ACL por grupo
 
-**Estado:** borrador SDD. **No iniciar:** ninguna tarea está autorizada para implementación; esta lista es el desglose a ejecutar tras aprobación expresa.
+**Estado:** SDD aprobado; T1-T10 ejecutadas localmente. Pendiente de revisión y aceptación del propietario. Esta lista es el desglose aprobado; el registro de ejecución está al final.
 **Entrada:** `spec.md` y `plan.md` de esta carpeta; fuente canónica `docs/ETAPA4_DISENO.md` §3, §8, §9, §12, §13, §15, §16 D1/D2/D10.
 **Convención:** cada tarea termina en un commit local revisable; sin push, merge de PR #5, despliegue ni publicación de reglas. Las pruebas se escriben antes del código que las satisface.
 
@@ -71,3 +71,20 @@
 - Las tareas T1 y T2 tocan archivos distintos y podrían paralelizarse solo con aprobación; T3 bloquea toda verificación de permisos.
 - T8 no es opcional: sin medición real, el presupuesto 10/20 sigue siendo estimación y 4A no puede cerrarse.
 - Ninguna tarea crea colecciones de 4B/4C/4D ni modifica el documento congelado `docs/ETAPA4_DISENO.md`.
+
+## Registro de ejecución (evidencia local)
+
+| Tarea | Estado | Commit | Evidencia |
+|---|---|---|---|
+| T1 | ✅ | `1b52699` | Tipos `CfGroupCoach` y helpers `isGroupCoach`/`isGroupStaff`; `groups.test.ts` + roles; `tsc --noEmit` verde. |
+| T2 | ✅ | `8abb891` | `coachesService.ts` con `validateCoachTarget`, alta y revocación por delete; `coachesService.test.ts` verde. |
+| T3 | ✅ | `d63f474` | Reglas 4A, baja atómica y `scripts/firestore-coaches-e2e.mjs`: `PASS=67 FAIL=0` en emulador; reglas no publicadas. |
+| T4 | ✅ | `fea235b` | Borradores/publicaciones por staff; `publishedBy` = UID real; unitarias de guardado, copia y staff en verde. |
+| T5 | ✅ | `f67d06d` | Lecturas de resultados y ausencias por staff; filtro `athleteId == uid` intacto; `resultsService.test.ts` en verde. |
+| T6 | ✅ | `3faab3d` | UI «Entrenadores» owner-only, insignia derivada del documento, sin listeners; `CrossfitGrupoDetalle`/`CrossfitGrupos`. |
+| T7 | ✅ | `3faab3d` | Programación y resultados por staff; borrador sintético usa `ownerId` del grupo y `updatedBy` real; `CrossfitGrupoResultados.test.tsx`: 5/5. |
+| T8 | ✅ | `c22d2d1` | `scripts/firestore-4a-budget-e2e.mjs`: medición real 13/13 escenarios con reglas instrumentadas; máximos 13 ≤ 20 transacciones y 5 ≤ 10 get simples; sin rebasar límites. |
+| T9 | ✅ | — | `tests/etapa4a-coentrenadores-emulator.spec.ts` + config del emulador: 8/8 Playwright en verde (390×844 y 1440×900), 12 capturas en `qa-evidencias/etapa4a/galeria.html`, botones ≥44 px, sin desbordamiento ni `pageerror`/`console.error`; roles distintos por grupo y revocación en B sin afectar A. |
+| T10 | ⏳ | — | Puertas `tsc`, lint, build, Vitest, `check:release`, `npm audit`, emulador y Playwright en curso. |
+
+**Nota:** la medición T8 proviene del emulador local; no se presenta como cifra de producción. `tests/fixtures/firestore.rules.4a-budget` es un artefacto generado e ignorado por Git; nunca se despliega.

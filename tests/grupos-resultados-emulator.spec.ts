@@ -306,6 +306,10 @@ ${parts.join('\n')}</body></html>`)
 for (const vp of viewports) {
   test(`atleta y entrenador · ${vp.label}`, async ({ page, request, browser }) => {
     await page.setViewportSize({ width: vp.width, height: vp.height })
+    // El splash móvil se descarta por documento: evita abortos del video al recargar.
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>).__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__ = true
+    })
     const obs = observe(page)
     const suffix = vp.name
     const group = `qa-results-${suffix}`
@@ -465,6 +469,9 @@ for (const vp of viewports) {
 test('offline: pendiente sobrevive a recarga y se envía una sola vez', async ({ page, request, browser }) => {
   const vp = viewports[0]!
   await page.setViewportSize({ width: vp.width, height: vp.height })
+  await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__ = true
+  })
   const group = 'qa-results-offline'
   const email = 'qa3-offline@example.test'
   await ensureUser(request, 'qa3-owner-offline@example.test')
