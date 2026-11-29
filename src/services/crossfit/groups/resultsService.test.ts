@@ -84,7 +84,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.uid.value = 'u1'
   mocks.get.mockResolvedValue(missing)
-  mocks.getDoc.mockResolvedValue(missing)
+  mocks.getDoc.mockImplementation((ref: { path: string }) =>
+    ref.path === 'cfGroups/g1'
+      ? Promise.resolve(existing({ ownerId: 'u1', memberIds: ['u1'] }))
+      : Promise.resolve(missing))
   mocks.getDocs.mockResolvedValue({ docs: [] })
 })
 
@@ -204,5 +207,40 @@ describe('lecturas y ausencias', () => {
     await listAbsences('g1', '2026-12-07')
     const queryArg = mocks.getDocs.mock.calls[0][0] as { constraints: { field: string }[] }
     expect(queryArg.constraints.map((c) => c.field)).toEqual(['weekStart', 'absent'])
+  })
+
+  it('un atleta no puede pedir resultados de otro uid aunque lo pase como filtro', async () => {
+    mocks.uid.value = 'athlete'
+    mocks.getDoc.mockImplementation((ref: { path: string }) =>
+      ref.path === 'cfGroups/g1'
+        ? Promise.resolve(existing({ ownerId: 'u1', memberIds: ['u1', 'athlete'] }))
+        : Promise.resolve(missing))
+    await listWeekResults('g1', '2026-12-07', 'otro')
+    const queryArg = mocks.getDocs.mock.calls[0][0] as { constraints: { field: string; value: unknown }[] }
+    expect(queryArg.constraints[1]).toMatchObject({ field: 'athleteId', value: 'athlete' })
+  })
+
+  it('un coach vigente lista la semana y gestiona ausencias; un atleta no', async () => {
+    mocks.uid.value = 'coach'
+    mocks.getDoc.mockImplementation((ref: { path: string }) => {
+      if (ref.path === 'cfGroups/g1') {
+        return Promise.resolve(existing({ ownerId: 'u1', memberIds: ['u1', 'coach', 'athlete'] }))
+      }
+      if (ref.path === 'cfGroups/g1/coaches/coach') {
+        return Promise.resolve(existing({ uid: 'coach', groupId: 'g1', schemaVersion: 1 }))
+      }
+      return Promise.resolve(missing)
+    })
+    await listWeekResults('g1', '2026-12-07')
+    expect((mocks.getDocs.mock.calls[0][0] as { constraints: unknown[] }).constraints).toHaveLength(1)
+    await markAbsence({
+      groupId: 'g1', athleteId: 'athlete', date: '2026-12-07', weekStart: '2026-12-07',
+      absent: true, updatedAt: 't', updatedBy: 'coach',
+    })
+    expect(mocks.setDoc).toHaveBeenCalledTimes(1)
+
+    mocks.uid.value = 'athlete'
+    await expect(listAbsences('g1', '2026-12-07')).rejects.toThrow(/staff/)
+    await expect(clearAbsence('g1', 'athlete', '2026-12-07')).rejects.toThrow(/staff/)
   })
 })

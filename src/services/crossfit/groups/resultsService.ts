@@ -13,6 +13,7 @@ import type { User } from 'firebase/auth'
 import { currentUser } from '@/services/firebase/auth'
 import { firebaseDb, isFirebaseConfigured } from '@/services/firebase/config'
 import { buildAttendanceId } from './resultIds'
+import { getStaffContext } from './coachesService'
 import { resultContentMatches } from './resultPayload'
 import type {
   CfGroupAttendance,
@@ -213,15 +214,18 @@ export async function getResultDetail(groupId: string, resultId: string): Promis
   }
 }
 
-/** `athleteId` es obligatorio para miembros; el propietario lista la semana completa. */
+/** El staff lista la semana completa; un atleta SIEMPRE filtra por su propio uid. */
 export async function listWeekResults(
   groupId: string,
   weekStart: string,
   athleteId?: string,
 ): Promise<CfGroupResult[]> {
+  const staff = await getStaffContext(groupId)
+  const user = requireUser()
+  const effectiveAthleteId = staff?.isStaff ? athleteId : user.uid
   const base = collection(firestore(), resultsPath(groupId))
-  const constraints = athleteId
-    ? [where('weekStart', '==', weekStart), where('athleteId', '==', athleteId)]
+  const constraints = effectiveAthleteId
+    ? [where('weekStart', '==', weekStart), where('athleteId', '==', effectiveAthleteId)]
     : [where('weekStart', '==', weekStart)]
   const snap = await getDocs(query(base, ...constraints))
   return snap.docs
@@ -229,18 +233,26 @@ export async function listWeekResults(
     .sort((a, b) => a.programDate.localeCompare(b.programDate) || a.blockId.localeCompare(b.blockId))
 }
 
+async function requireGroupStaff(groupId: string): Promise<void> {
+  const staff = await getStaffContext(groupId)
+  if (!staff?.isStaff) { throw new Error('Solo el staff puede gestionar ausencias.') }
+}
+
 export async function markAbsence(attendance: CfGroupAttendance): Promise<void> {
   requireUser()
+  await requireGroupStaff(attendance.groupId)
   const id = buildAttendanceId(attendance.athleteId, attendance.date)
   await setDoc(doc(firestore(), attendancePath(attendance.groupId), id), attendance)
 }
 
 export async function clearAbsence(groupId: string, athleteId: string, date: string): Promise<void> {
   requireUser()
+  await requireGroupStaff(groupId)
   await deleteDoc(doc(firestore(), attendancePath(groupId), buildAttendanceId(athleteId, date)))
 }
 
 export async function listAbsences(groupId: string, weekStart: string): Promise<CfGroupAttendance[]> {
+  await requireGroupStaff(groupId)
   const base = collection(firestore(), attendancePath(groupId))
   const snap = await getDocs(query(base, where('weekStart', '==', weekStart), where('absent', '==', true)))
   return snap.docs.map((item) => attendanceFromDoc(item.data() as Record<string, unknown>))
