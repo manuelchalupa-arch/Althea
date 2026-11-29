@@ -48,7 +48,7 @@ jobs:
       - name: Production build
         run: npm run build
       - name: Unit and integration tests
-        run: npx vitest run
+        run: npm run test:ci
       - name: Release bundle checks
         run: npm run check:release
       - name: Install Playwright Chromium

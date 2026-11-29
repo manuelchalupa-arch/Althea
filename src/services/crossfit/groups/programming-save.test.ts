@@ -82,6 +82,15 @@ describe('saveWeekDraft (serialización Firestore)', () => {
     expect(payload.updatedBy).toBe('coach')
   })
 
+  it('ignora un updatedBy heredado y escribe el uid autenticado', async () => {
+    state.uid = 'coach'
+    state.coach = { uid: 'coach', groupId: 'g', schemaVersion: 1 }
+    await saveWeekDraft({ ...draftWithUndefinedSession(), updatedBy: 'otro-publicador' })
+    const [, payload] = setDocMock.mock.calls[0] as [unknown, { updatedBy: string; ownerId: string }]
+    expect(payload.updatedBy).toBe('coach')
+    expect(payload.ownerId).toBe('owner1')
+  })
+
   it('un atleta no edita el borrador', async () => {
     state.uid = 'athlete'
     await expect(saveWeekDraft(draftWithUndefinedSession())).rejects.toThrow(/staff/)

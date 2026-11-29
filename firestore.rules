@@ -450,14 +450,19 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly([
           'groupId', 'ownerId', 'weekStart', 'days', 'updatedAt', 'updatedBy'
         ])
+        && request.resource.data.keys().hasAll([
+          'groupId', 'ownerId', 'weekStart', 'days', 'updatedAt', 'updatedBy'
+        ])
         && request.resource.data.groupId == groupId
         && request.resource.data.ownerId == groupData(groupId).ownerId
         && request.resource.data.weekStart == weekStart
+        && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.days is list
         && request.resource.data.days.size() == 7;
       allow update: if isGroupStaff(groupId)
         && request.resource.data.ownerId == groupData(groupId).ownerId
         && request.resource.data.weekStart == weekStart
+        && request.resource.data.updatedBy == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'days', 'updatedAt', 'updatedBy'
         ]);

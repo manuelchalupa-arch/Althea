@@ -91,6 +91,7 @@ El coach vigente ve programación privada de staff, resultados/snapshot del grup
 - **SR-05**: las listas blancas de `coaches` y de las colecciones tocadas se validan en regla; el servicio no compensa una regla laxa.
 - **SR-06**: el coach no puede escribir `publishedBy` de otro UID; la regla lo iguala a `request.auth.uid`.
 - **SR-07**: se comprueba `get`/`list` directo, consultas con filtro y transacciones después de revocar, con usuarios con roles distintos en dos grupos.
+- **SR-08 [aclaración del cierre 010]**: `coachLinksCleared` admite **0 o 1 baja por actualización**; con 2 o más la operación completa se deniega (fail-closed). La UI hace bajas individuales. No se amplía la regla sin justificación técnica y autorización explícita.
 
 ### 3.3 Requisitos de privacidad
 
@@ -157,6 +158,7 @@ La última fila es recordatorio de alcance: las capacidades `✔*` de §8 del do
 - **SC-03**: cero documentos `coaches` huérfanos tras quitar un miembro en la prueba de baja atómica.
 - **SC-04**: `publishedBy` coincide con el autor real en el 100 % de las publicaciones de propietario y coach.
 - **SC-05**: el presupuesto 10/20 queda **medido** en emulador con reglas y fixtures reales; si se excede, se ajusta el diseño antes de cerrar 4A.
+- **SC-06 [aclaración del cierre 010]**: una actualización con dos bajas se deniega sin cambios parciales: `memberIds`/`memberNames` intactos y ambos documentos `coaches/{uid}` siguen existiendo; la baja individual atómica sigue permitida.
 
 ## 7. Supuestos y dependencias
 

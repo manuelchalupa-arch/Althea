@@ -202,13 +202,25 @@ await check('A nombra a B con addedBy = uid de A', async () => {
 })
 await denied('C (atleta) no nombra a D', () => setDoc(doc(dbC, 'cfGroups', g1, 'coaches', uids.D), coachDoc(uids.D, uids.C)))
 await denied('B (coach) no nombra a C', () => setDoc(doc(dbB, 'cfGroups', g1, 'coaches', uids.C), coachDoc(uids.C, uids.B)))
-await denied('B (coach) no revoca a otro coach', () => deleteDoc(doc(dbB, 'cfGroups', g1, 'coaches', uids.B)))
+await denied('B (coach) no se revoca a sí mismo', () => deleteDoc(doc(dbB, 'cfGroups', g1, 'coaches', uids.B)))
 await denied('A no nombra a un uid ajeno al grupo', () => setDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.D), coachDoc(uids.D, uids.A)))
 await denied('update del documento de coach está prohibido', () => updateDoc(coachRefB, { addedBy: uids.C }))
 await check('A lista coaches; B no puede', async () => {
   const mine = await getDocs(collection(dbA, 'cfGroups', g1, 'coaches'))
   if (mine.size !== 1 || mine.docs[0].id !== uids.B) { throw new Error(`lista=${mine.size}`) }
   await denied('B no lista coaches', () => getDocs(collection(dbB, 'cfGroups', g1, 'coaches')))
+})
+await check('A nombra temporalmente a C como coach', async () => {
+  await setDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.C), coachDoc(uids.C, uids.A))
+  if (!(await getDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.C))).exists()) { throw new Error('no se nombró a C') }
+})
+await denied('B (coach) no revoca a otro coach (C)', async () => {
+  await deleteDoc(doc(dbB, 'cfGroups', g1, 'coaches', uids.C))
+  if (!(await getDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.C))).exists()) { throw new Error('C fue revocado') }
+})
+await check('A limpia el nombramiento temporal de C', async () => {
+  await deleteDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.C))
+  if ((await getDoc(doc(dbA, 'cfGroups', g1, 'coaches', uids.C))).exists()) { throw new Error('quedó coach temporal') }
 })
 
 // ================= [2] Borradores y publicación =================
@@ -227,6 +239,42 @@ await check('B edita borrador y ownerId sigue siendo A', async () => {
   const after = await getDoc(ref)
   if (after.data().ownerId !== uids.A || after.data().updatedBy !== uids.B) { throw new Error('ownerId/updatedBy incorrectos') }
   if (snap.data().days[0].session.title === after.data().days[0].session.title) { throw new Error('no se guardó el cambio') }
+})
+await check('A crea borrador con updatedBy = A', async () => {
+  const ref = doc(dbA, 'cfGroups', g1, 'weekDrafts', '2026-12-28')
+  await setDoc(ref, {
+    groupId: g1, ownerId: uids.A, weekStart: '2026-12-28',
+    days: days(), updatedAt: now, updatedBy: uids.A,
+  })
+  const data = (await getDoc(ref)).data()
+  if (data?.updatedBy !== uids.A || data?.ownerId !== uids.A) { throw new Error('creación legítima alterada') }
+})
+await check('B crea borrador con updatedBy = B', async () => {
+  const ref = doc(dbB, 'cfGroups', g1, 'weekDrafts', '2027-01-04')
+  await setDoc(ref, {
+    groupId: g1, ownerId: uids.A, weekStart: '2027-01-04',
+    days: days(), updatedAt: now, updatedBy: uids.B,
+  })
+  const data = (await getDoc(ref)).data()
+  if (data?.updatedBy !== uids.B || data?.ownerId !== uids.A) { throw new Error('creación de coach alterada') }
+})
+await denied('B no falsifica updatedBy del borrador', async () => {
+  const ref = doc(dbB, 'cfGroups', g1, 'weekDrafts', week)
+  await updateDoc(ref, { updatedBy: uids.A, updatedAt: now })
+  const after = (await getDoc(ref)).data()
+  if (after?.updatedBy !== uids.B) { throw new Error('updatedBy falsificado') }
+})
+await denied('B no crea borrador con updatedBy ajeno', async () => {
+  await setDoc(doc(dbB, 'cfGroups', g1, 'weekDrafts', '2027-01-11'), {
+    groupId: g1, ownerId: uids.A, weekStart: '2027-01-11',
+    days: days(), updatedAt: now, updatedBy: uids.A,
+  })
+})
+await denied('B no crea borrador sin updatedBy', async () => {
+  await setDoc(doc(dbB, 'cfGroups', g1, 'weekDrafts', '2027-01-18'), {
+    groupId: g1, ownerId: uids.A, weekStart: '2027-01-18',
+    days: days(), updatedAt: now,
+  })
 })
 await check('B publica v2 con publishedBy = B', async () => {
   const versionId = await publishAs(dbB, uids.B, g1, week)
@@ -436,8 +484,37 @@ await check('B reingresado lee su resultado propio, no los del grupo', async () 
   await denied('sin filtro de athleteId', () => getDocs(query(collection(dbB, 'cfGroups', g1, 'results'), where('weekStart', '==', week))))
 })
 
-// ================= [9] Anónimo y contrato intacto =================
-console.log('\n[9] Anónimo y preservación del contrato')
+// ================= [9] Doble baja fail-closed =================
+console.log('\n[9] Baja múltiple: la operación completa se deniega')
+const coachRefC = doc(dbA, 'cfGroups', g1, 'coaches', uids.C)
+await check('A nombra temporalmente a B y C como coaches', async () => {
+  await setDoc(coachRefB, coachDoc(uids.B, uids.A))
+  await setDoc(coachRefC, coachDoc(uids.C, uids.A))
+})
+await denied('A no quita dos miembros en una sola actualización', async () => {
+  const group = (await getDoc(groupRef1)).data()
+  const memberIds = group.memberIds.filter((uid) => uid !== uids.B && uid !== uids.C)
+  const memberNames = { ...group.memberNames }
+  delete memberNames[uids.B]
+  delete memberNames[uids.C]
+  await updateDoc(groupRef1, { memberIds, memberNames, updatedAt: new Date().toISOString() })
+})
+await check('la doble baja no deja cambios parciales', async () => {
+  const group = (await getDoc(groupRef1)).data()
+  if (!group.memberIds.includes(uids.B) || !group.memberIds.includes(uids.C)) { throw new Error('memberIds alterado') }
+  if (!group.memberNames[uids.B] || !group.memberNames[uids.C]) { throw new Error('memberNames alterado') }
+  if (!(await getDoc(coachRefB)).exists()) { throw new Error('coach B eliminado') }
+  if (!(await getDoc(coachRefC)).exists()) { throw new Error('coach C eliminado') }
+})
+await check('A limpia los nombramientos temporales de B y C', async () => {
+  await deleteDoc(coachRefB)
+  await deleteDoc(coachRefC)
+  if ((await getDoc(coachRefB)).exists()) { throw new Error('quedó coach B') }
+  if ((await getDoc(coachRefC)).exists()) { throw new Error('quedó coach C') }
+})
+
+// ================= [10] Anónimo y contrato intacto =================
+console.log('\n[10] Anónimo y preservación del contrato')
 await denied('anónimo no lee grupo', () => getDoc(doc(anon.db, 'cfGroups', g1)))
 await denied('anónimo no lista resultados', () => getDocs(collection(anon.db, 'cfGroups', g1, 'results')))
 await denied('anónimo no lee versión publicada', () => getDoc(doc(anon.db, 'cfGroups', g1, 'programWeeks', week)))
