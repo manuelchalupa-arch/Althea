@@ -79,6 +79,24 @@ describe('accountWipe — borrado selectivo al eliminar cuenta', () => {
     expect(await db.trainingSessions.count()).toBe(1)
     expect(localStorage.getItem('althea:theme')).toBe('dark')
   })
+
+  it('la cola grupal sobrevive al cambio de cuenta y solo se borra al eliminarla', async () => {
+    const outbox = 'althea:cfGroupOutbox:v1:u1:gr__g1__u1__2026-12-07__b1'
+    const privateKey = 'althea:cfGroupPrivate:v1:u1:gr__g1__u1__2026-12-07__b1'
+    localStorage.setItem(outbox, '{}')
+    localStorage.setItem(privateKey, '{}')
+
+    // Cambio de cuenta: mismo borrado selectivo que se usa en App.tsx.
+    await clearUserDataOnAccountDelete()
+    expect(localStorage.getItem(outbox)).toBe('{}')
+    expect(localStorage.getItem(privateKey)).toBe('{}')
+
+    // Eliminación de cuenta: Perfil.tsx activa el conjunto adicional.
+    const { removedKeys } = await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true })
+    expect(removedKeys).toContain(outbox)
+    expect(removedKeys).toContain(privateKey)
+    expect(localStorage.getItem(outbox)).toBeNull()
+  })
 })
 
 describe('accountWipe — cambio de cuenta sin contaminación cruzada', () => {

@@ -141,6 +141,17 @@ export function applyDownloadPolicy(
       toPut.push(r)
       return
     }
+    // Espejos de resultados grupales: el grupo manda por revisión, nunca por
+    // `updatedAt`. Una edición local pendiente nunca se descarta al bajar.
+    if (table === 'cfResults' && String(id).startsWith('gr__')) {
+      const remoteRevision = Number(r?.revision ?? 0)
+      const localRevision = Number(cur?.revision ?? 0)
+      if (remoteRevision > localRevision) { toPut.push(r) }
+      else {
+        conflicts.push({ table, id, reason: remoteRevision === localRevision ? 'tie-keep-local' : 'remote-older' })
+      }
+      return
+    }
     if (ADD_ONLY.has(table)) {
       conflicts.push({ table, id, reason: 'history-preserved' })
       return

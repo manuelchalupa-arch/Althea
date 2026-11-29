@@ -453,7 +453,7 @@ export default function Perfil() {
       try { const { signOut } = await import('@/services/firebase/auth'); await signOut() } catch { /* noop */ }
     }
     const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe')
-    await clearUserDataOnAccountDelete()
+    await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true })
     window.location.href = '/login'
   }
 

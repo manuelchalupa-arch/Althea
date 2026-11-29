@@ -68,21 +68,36 @@ export const USER_DATA_PREFIXES = [
   'trainpwa-profile',
 ] as const
 
-function isUserDataKey(key: string): boolean {
+/**
+ * La cola grupal sobrevive al cambio de cuenta (§5.4): no entra en
+ * USER_DATA_PREFIXES. Solo se elimina al borrar la cuenta, que es el único
+ * llamado que activa este conjunto adicional.
+ */
+export const ACCOUNT_DELETE_ONLY_PREFIXES = [
+  'althea:cfGroupOutbox:v1:',
+  'althea:cfGroupPrivate:v1:',
+] as const
+
+function isUserDataKey(key: string, includeGroupQueue: boolean): boolean {
   if ((PRESERVED_KEYS as readonly string[]).includes(key)) {
     return false
   }
-  return (USER_DATA_PREFIXES as readonly string[]).some(p => key === p || key.startsWith(p))
+  const prefixes: readonly string[] = includeGroupQueue
+    ? [...USER_DATA_PREFIXES, ...ACCOUNT_DELETE_ONLY_PREFIXES]
+    : USER_DATA_PREFIXES
+  return prefixes.some(p => key === p || key.startsWith(p))
 }
 
 /**
  * Borrado selectivo de datos de usuario (eliminación de cuenta).
  * - Solo elimina claves explícitas de datos de usuario.
  * - Preserva preferencias UI, claves Firebase SDK y cualquier clave ajena.
+ * - La cola grupal se incluye solo con `includeGroupQueue` (borrado de cuenta).
  * - Vacía Dexie (base 'trainPWA') vía API oficial.
  */
 export async function clearUserDataOnAccountDelete(
-  storage: Storage = globalThis.localStorage
+  storage: Storage = globalThis.localStorage,
+  options: { includeGroupQueue?: boolean } = {},
 ): Promise<{ removedKeys: string[]; dexieDeleted: boolean }> {
   const removedKeys: string[] = []
   const keys: string[] = []
@@ -93,7 +108,7 @@ export async function clearUserDataOnAccountDelete(
     }
   }
   for (const k of keys) {
-    if (isUserDataKey(k)) {
+    if (isUserDataKey(k, options.includeGroupQueue === true)) {
       storage.removeItem(k)
       removedKeys.push(k)
     }
