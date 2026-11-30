@@ -12,6 +12,15 @@
 
 export type CfGroupRole = 'owner' | 'member'
 
+/** Asignación explícita de co-entrenador, por grupo y por cuenta. */
+export interface CfGroupCoach {
+  uid: string
+  groupId: string
+  addedBy: string
+  addedAt: string
+  schemaVersion: 1
+}
+
 export interface CfGroup {
   id: string
   name: string

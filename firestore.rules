@@ -165,6 +165,41 @@ service cloud.firestore {
         && request.auth.uid in groupData(groupId).memberIds;
     }
 
+    function coachPath(groupId, coachUid) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/coaches/$(coachUid);
+    }
+
+    // La pertenencia se comprueba en vivo: un documento huérfano no autoriza.
+    function isGroupCoach(groupId) {
+      return signedIn()
+        && groupExists(groupId)
+        && request.auth.uid in groupData(groupId).memberIds
+        && exists(coachPath(groupId, request.auth.uid));
+    }
+
+    // El propietario SIEMPRE está en memberIds; el coach debe estarlo además
+    // de tener documento. Nunca se usa para decidir propiedad/miembros.
+    function isGroupStaff(groupId) {
+      return signedIn()
+        && groupExists(groupId)
+        && (groupData(groupId).ownerId == request.auth.uid
+          || (request.auth.uid in groupData(groupId).memberIds
+            && exists(coachPath(groupId, request.auth.uid))));
+    }
+
+    function removedUid(groupId) {
+      return resource.data.memberIds.removeAll(request.resource.data.memberIds)[0];
+    }
+
+    // Una baja de miembro debe borrar su rol en la MISMA operación.
+    // shortcut: solo admite una baja por actualización, suficiente para la UI;
+    // ampliar con un barrido por lote si se necesitan bajas múltiples.
+    function coachLinksCleared(groupId) {
+      return resource.data.memberIds.removeAll(request.resource.data.memberIds).size() == 0
+        || (resource.data.memberIds.removeAll(request.resource.data.memberIds).size() == 1
+          && !existsAfter(coachPath(groupId, removedUid(groupId))));
+    }
+
     function invitePath(token) {
       return /databases/$(database)/documents/cfInvites/$(token);
     }
@@ -247,6 +282,7 @@ service cloud.firestore {
         && request.resource.data.ownerId in request.resource.data.memberIds
         && request.resource.data.memberIds.size() == request.resource.data.memberIds.toSet().size()
         && memberAdditionsApproved(groupId)
+        && coachLinksCleared(groupId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'description', 'schedule', 'memberIds', 'memberNames', 'updatedAt'
         ])
@@ -261,6 +297,32 @@ service cloud.firestore {
 
       // El grupo conserva sus datos: no hay borrado desde clientes.
       allow delete: if false;
+
+      // ── Co-entrenadores (Etapa 4A) ───────────────────────────────────
+      // Un documento por cuenta. Solo el propietario nombra y revoca.
+      match /coaches/{coachUid} {
+        allow get: if isGroupOwner(groupId)
+          || (signedIn() && request.auth.uid == coachUid && isGroupMember(groupId));
+        allow list: if isGroupOwner(groupId);
+
+        allow create: if isGroupOwner(groupId)
+          && request.resource.data.keys().hasOnly([
+            'uid', 'groupId', 'addedBy', 'addedAt', 'schemaVersion'
+          ])
+          && request.resource.data.keys().hasAll([
+            'uid', 'groupId', 'addedBy', 'addedAt', 'schemaVersion'
+          ])
+          && coachUid != request.auth.uid
+          && request.resource.data.uid == coachUid
+          && request.resource.data.groupId == groupId
+          && request.resource.data.addedBy == request.auth.uid
+          && coachUid in groupData(groupId).memberIds
+          && request.resource.data.addedAt is string
+          && request.resource.data.schemaVersion == 1;
+        // Revocar es borrar: nunca cambiar la asignación ni su autor.
+        allow update: if false;
+        allow delete: if isGroupOwner(groupId);
+      }
 
       // ── Solicitudes de ingreso ─────────────────────────────────────────
       match /requests/{requestUid} {
@@ -360,6 +422,241 @@ service cloud.firestore {
         && request.resource.data.revoked == true;
 
       allow delete: if false;
+    }
+
+    // ── Programación semanal compartida (Etapa 2) ──────────────────────────
+    // Datos compartidos bajo cada grupo, independientes de users/{uid}.
+    // Borradores: privados del dueño. Publicaciones: legibles por miembros.
+    // Versiones: inmutables; creación atómica con el puntero (servicio) y
+    // referencias válidas (reglas).
+
+    function weekDraftPath(groupId, weekStart) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/weekDrafts/$(weekStart);
+    }
+
+    function weekPath(groupId, weekStart) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/programWeeks/$(weekStart);
+    }
+
+    function versionPath(groupId, weekStart, versionId) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/programWeeks/$(weekStart)/versions/$(versionId);
+    }
+
+    match /cfGroups/{groupId}/weekDrafts/{weekStart} {
+      // Borradores de staff: el dueño sigue siendo el dueño del grupo,
+      // aunque edite o cree un co-entrenador.
+      allow get, list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'ownerId', 'weekStart', 'days', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.keys().hasAll([
+          'groupId', 'ownerId', 'weekStart', 'days', 'updatedAt', 'updatedBy'
+        ])
+        && request.resource.data.groupId == groupId
+        && request.resource.data.ownerId == groupData(groupId).ownerId
+        && request.resource.data.weekStart == weekStart
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.days is list
+        && request.resource.data.days.size() == 7;
+      allow update: if isGroupStaff(groupId)
+        && request.resource.data.ownerId == groupData(groupId).ownerId
+        && request.resource.data.weekStart == weekStart
+        && request.resource.data.updatedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'days', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    match /cfGroups/{groupId}/programWeeks/{weekStart} {
+      // Puntero a la versión vigente: miembros leen, dueño escribe.
+      allow get, list: if isGroupMember(groupId);
+      // Publica el staff; publishedBy es siempre quien ejecuta la operación.
+      allow create: if isGroupStaff(groupId)
+        && request.resource.data.keys().hasOnly([
+          'weekStart', 'currentVersionId', 'currentVersionNumber', 'publishedAt', 'publishedBy'
+        ])
+        && request.resource.data.weekStart == weekStart
+        && request.resource.data.currentVersionId is string
+        && request.resource.data.currentVersionNumber is number
+        && request.resource.data.currentVersionNumber == 1
+        && request.resource.data.publishedBy == request.auth.uid
+        && request.resource.data.publishedAt is string
+        // La versión correspondiente debe crearse en la MISMA transacción.
+        && existsAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId))
+        && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.versionNumber == request.resource.data.currentVersionNumber
+        && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.publishedBy == request.auth.uid;
+      allow update: if isGroupStaff(groupId)
+        && request.resource.data.weekStart == weekStart
+        && request.resource.data.currentVersionId is string
+        && request.resource.data.currentVersionNumber is number
+        && request.resource.data.currentVersionNumber == resource.data.currentVersionNumber + 1
+        && request.resource.data.publishedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'currentVersionId', 'currentVersionNumber', 'publishedAt', 'publishedBy'
+        ])
+        // La nueva versión referenciada debe crearse en la MISMA transacción,
+        // ser del propietario y su versionNumber coincidir con el puntero.
+        && existsAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId))
+        && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.publishedBy == request.auth.uid
+        && getAfter(versionPath(groupId, weekStart, request.resource.data.currentVersionId)).data.versionNumber == request.resource.data.currentVersionNumber;
+      allow delete: if false;
+    }
+
+    match /cfGroups/{groupId}/programWeeks/{weekStart}/versions/{versionId} {
+      // Versiones inmutables: atletas leen solo la vigente; el staff ve todas.
+      allow get: if isGroupStaff(groupId)
+        || (isGroupMember(groupId)
+          && exists(weekPath(groupId, weekStart))
+          && get(weekPath(groupId, weekStart)).data.currentVersionId == versionId);
+      allow list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'weekStart', 'versionId', 'versionNumber', 'publishedAt', 'publishedBy', 'days'
+        ])
+        && request.resource.data.groupId == groupId
+        && request.resource.data.weekStart == weekStart
+        && request.resource.data.versionId == versionId
+        && request.resource.data.versionNumber is number
+        && request.resource.data.versionNumber > 0
+        && request.resource.data.publishedBy == request.auth.uid
+        && request.resource.data.publishedAt is string
+        && request.resource.data.days is list
+        && request.resource.data.days.size() == 7
+        // La versión se crea en la MISMA transacción que fija el puntero:
+        // no se permite una versión huérfana sin puntero correspondiente.
+        && existsAfter(weekPath(groupId, weekStart))
+        && getAfter(weekPath(groupId, weekStart)).data.currentVersionId == versionId
+        && getAfter(weekPath(groupId, weekStart)).data.currentVersionNumber == request.resource.data.versionNumber
+        && getAfter(weekPath(groupId, weekStart)).data.publishedBy == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ── Resultados de ejecución grupal (Etapa 3) ─────────────────────────────
+    // El marcador es del atleta; el entrenador lo lee pero nunca lo escribe.
+    // snapshots son inmutables; no guardan notas ni RPE. Los resultados no se borran.
+
+    function resultIdOk(resultId, groupId, programDate, blockId) {
+      return resultId.split('__').size() == 5
+        && resultId.split('__')[0] == 'gr'
+        && resultId.split('__')[1] == groupId
+        && resultId.split('__')[2] == request.auth.uid
+        && resultId.split('__')[3] == programDate
+        && resultId.split('__')[4] == blockId;
+    }
+
+    function resultPath(groupId, resultId) {
+      return /databases/$(database)/documents/cfGroups/$(groupId)/results/$(resultId);
+    }
+
+    match /cfGroups/{groupId}/results/{resultId} {
+      // `resource` es null si el documento no existe: la transacción debe poder
+      // leerlo antes de crear, sin null-deref en la regla.
+      allow get: if isGroupStaff(groupId)
+        || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
+      // La consulta del atleta debe filtrar por athleteId (regla, no cliente).
+      allow list: if isGroupStaff(groupId)
+        || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
+      allow create: if isGroupMember(groupId)
+        && request.resource.data.keys().hasOnly([
+          'resultId', 'groupId', 'athleteId', 'weekStart', 'programDate', 'dayIndex',
+          'versionId', 'versionNumber', 'blockId', 'resultType', 'wodName', 'format',
+          'status', 'level', 'scoreText', 'timeSec', 'rounds', 'reps', 'loadText',
+          'scalingNotes', 'startedAt', 'finishedAt', 'createdAt', 'updatedAt',
+          'revision', 'operationId', 'schemaVersion'
+        ])
+        && request.resource.data.resultId == resultId
+        && request.resource.data.groupId == groupId
+        && request.resource.data.athleteId == request.auth.uid
+        && resultIdOk(resultId, groupId,
+             request.resource.data.programDate, request.resource.data.blockId)
+        && request.resource.data.resultType in ['wod', 'session']
+        && (request.resource.data.resultType == 'wod'
+            || (request.resource.data.blockId == 'session'
+                && request.resource.data.format == 'none'
+                && !('timeSec' in request.resource.data)
+                && !('rounds' in request.resource.data)
+                && !('reps' in request.resource.data)))
+        && request.resource.data.status in ['completed', 'partial']
+        && request.resource.data.level in ['rx', 'scaled', 'beginner', 'adapted']
+        && request.resource.data.scoreText is string
+        && request.resource.data.scoreText.size() <= 120
+        && request.resource.data.weekStart is string
+        && request.resource.data.programDate is string
+        && request.resource.data.revision == 1
+        && request.resource.data.operationId is string
+        && request.resource.data.operationId.matches('^op_[A-Za-z0-9_-]{8,64}$')
+        // Un solo get cubre existencia, grupo y número de versión.
+        && get(versionPath(groupId, request.resource.data.weekStart,
+             request.resource.data.versionId)).data.groupId == groupId
+        && get(versionPath(groupId, request.resource.data.weekStart,
+             request.resource.data.versionId)).data.versionNumber
+             == request.resource.data.versionNumber;
+
+      // Corrección: identidad y versión inmutables; revisión +1 exacto y
+      // operationId NUEVO. baseRevision es local: lo comprueba la transacción.
+      allow update: if isGroupMember(groupId)
+        && resource.data.athleteId == request.auth.uid
+        && request.resource.data.athleteId == resource.data.athleteId
+        && request.resource.data.groupId == resource.data.groupId
+        && request.resource.data.resultId == resource.data.resultId
+        && request.resource.data.programDate == resource.data.programDate
+        && request.resource.data.blockId == resource.data.blockId
+        && request.resource.data.resultType == resource.data.resultType
+        && request.resource.data.versionId == resource.data.versionId
+        && request.resource.data.versionNumber == resource.data.versionNumber
+        && request.resource.data.revision == resource.data.revision + 1
+        && request.resource.data.operationId is string
+        && request.resource.data.operationId.matches('^op_[A-Za-z0-9_-]{8,64}$')
+        && request.resource.data.operationId != resource.data.operationId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status', 'level', 'scoreText', 'timeSec', 'rounds', 'reps',
+          'loadText', 'scalingNotes', 'startedAt', 'finishedAt', 'updatedAt',
+          'revision', 'operationId'
+        ])
+        && request.resource.data.status in ['completed', 'partial']
+        && request.resource.data.scoreText is string
+        && request.resource.data.scoreText.size() <= 120;
+      allow delete: if false;
+    }
+
+    match /cfGroups/{groupId}/resultDetails/{resultId} {
+      allow get: if isGroupStaff(groupId)
+        || (isGroupMember(groupId) && (resource == null || resource.data.athleteId == request.auth.uid));
+      allow list: if false;
+      // Se crea junto al resumen en el mismo batch: getAfter lo verifica.
+      allow create: if isGroupMember(groupId)
+        && request.resource.data.resultId == resultId
+        && request.resource.data.groupId == groupId
+        && request.resource.data.athleteId == request.auth.uid
+        && request.resource.data.keys().hasOnly([
+          'resultId', 'groupId', 'athleteId', 'programDate', 'blockId',
+          'versionId', 'versionNumber', 'snapshot', 'createdAt'
+        ])
+        && getAfter(resultPath(groupId, resultId)).data.athleteId == request.auth.uid
+        && getAfter(resultPath(groupId, resultId)).data.versionId == request.resource.data.versionId
+        && getAfter(resultPath(groupId, resultId)).data.blockId == request.resource.data.blockId;
+      allow update, delete: if false;
+    }
+
+    // ── Ausencias: una por atleta y fecha, marcador del staff ───────────
+    match /cfGroups/{groupId}/attendance/{attendanceId} {
+      allow get, list: if isGroupStaff(groupId);
+      allow create: if isGroupStaff(groupId)
+        && attendanceId.split('__').size() == 2
+        && attendanceId.split('__')[0] == request.resource.data.athleteId
+        && attendanceId.split('__')[1] == request.resource.data.date
+        && request.resource.data.groupId == groupId
+        && request.resource.data.absent == true
+        && request.resource.data.athleteId in groupData(groupId).memberIds
+        && request.resource.data.athleteId != groupData(groupId).ownerId
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'athleteId', 'date', 'weekStart', 'absent', 'updatedAt', 'updatedBy'
+        ]);
+      allow update: if false;
+      allow delete: if isGroupStaff(groupId);
     }
 
     // Biblioteca compartida: solo el autor puede crear y actualizar su ficha.

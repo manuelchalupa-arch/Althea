@@ -18,6 +18,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,json,css,md}\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:ci": "vitest run --maxWorkers=4",
     "playwright": "playwright test",
     "playwright:headed": "playwright test --headed",
     "playwright:ui": "playwright test --ui",

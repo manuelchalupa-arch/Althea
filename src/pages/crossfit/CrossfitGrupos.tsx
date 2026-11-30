@@ -6,13 +6,18 @@ import { AltheaEmpty } from '@/components/althea/AltheaEmpty'
 import { AltheaInput, AltheaTextarea } from '@/components/althea/AltheaInput'
 import { currentUser } from '@/services/firebase/auth'
 import { createGroup, groupsAvailable, listMyGroups } from '@/services/crossfit/groups/groupsService'
+import { getStaffContext } from '@/services/crossfit/groups/coachesService'
 import { groupRoleFor } from '@/services/crossfit/groups/groupAccess'
+import { flushGroupOutbox } from '@/services/crossfit/groups/groupResultFlow'
+import { listEntries } from '@/services/crossfit/groups/resultOutbox'
 import type { CfGroup } from '@/services/crossfit/groups/types'
 import CrossfitGrupoDetalle from './CrossfitGrupoDetalle'
 
 export default function CrossfitGrupos() {
   const user = currentUser()
+  const uid = user?.uid
   const [groups, setGroups] = useState<CfGroup[] | null>(null)
+  const [coachGroups, setCoachGroups] = useState<Set<string>>(new Set())
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -20,19 +25,38 @@ export default function CrossfitGrupos() {
   const [description, setDescription] = useState('')
   const [schedule, setSchedule] = useState('')
   const [busy, setBusy] = useState(false)
+  const [outboxCount, setOutboxCount] = useState(0)
+
+  const refreshOutbox = useCallback(async () => {
+    setOutboxCount(user ? listEntries(user.uid).filter((e) => e.state !== 'conflict').length : 0)
+  }, [user])
+
+  const retryOutbox = async () => {
+    if (!user) { return }
+    setBusy(true)
+    try {
+      await flushGroupOutbox(user.uid)
+      await refreshOutbox()
+    } finally { setBusy(false) }
+  }
 
   const reload = useCallback(async () => {
-    if (!user) { setGroups([]); return }
+    if (!uid) { setGroups([]); return }
     try {
-      setGroups(await listMyGroups(user.uid))
+      const next = await listMyGroups(uid)
+      const contexts = await Promise.all(next.map((g) => getStaffContext(g.id).catch(() => null)))
+      setGroups(next)
+      setCoachGroups(new Set(next.filter((_g, i) => contexts[i]?.coach?.uid === uid).map((g) => g.id)))
       setError('')
     } catch (e) {
       setGroups([])
+      setCoachGroups(new Set())
       setError(e instanceof Error ? e.message : 'No se pudieron cargar tus grupos.')
     }
-  }, [user])
+  }, [uid])
 
   useEffect(() => { void reload() }, [reload])
+  useEffect(() => { void refreshOutbox() }, [refreshOutbox])
 
   const submit = async () => {
     if (!name.trim()) { setError('El nombre del grupo es obligatorio.'); return }
@@ -89,6 +113,17 @@ export default function CrossfitGrupos() {
       </div>
 
       {error && <p role="alert" className="text-sm text-error">{error}</p>}
+
+      {outboxCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant px-3 py-2">
+          <span className="text-xs text-on-surface-variant">
+            {outboxCount} {outboxCount === 1 ? 'resultado sin enviar' : 'resultados sin enviar'}
+          </span>
+          <AltheaButton variant="secondary" className="min-h-[44px]" loading={busy} onClick={() => void retryOutbox()}>
+            Reintentar
+          </AltheaButton>
+        </div>
+      )}
 
       {creating && (
         <AltheaCard>
@@ -158,7 +193,7 @@ export default function CrossfitGrupos() {
                     <div className="flex items-start justify-between gap-3">
                       <h3 className="font-headline text-lg font-semibold text-on-surface">{group.name}</h3>
                       <AltheaBadge variant={role === 'owner' ? 'primary' : 'secondary'}>
-                        {role === 'owner' ? 'Entrenador' : 'Atleta'}
+                        {role === 'owner' ? 'Entrenador' : coachGroups.has(group.id) ? 'Co-entrenador' : 'Atleta'}
                       </AltheaBadge>
                     </div>
                     {group.description && <p className="text-sm text-on-surface-variant">{group.description}</p>}

@@ -79,6 +79,96 @@ describe('accountWipe — borrado selectivo al eliminar cuenta', () => {
     expect(await db.trainingSessions.count()).toBe(1)
     expect(localStorage.getItem('althea:theme')).toBe('dark')
   })
+
+  it('la cola grupal sobrevive al cambio de cuenta y solo se borra al eliminarla', async () => {
+    const outbox = 'althea:cfGroupOutbox:v1:u1:gr__g1__u1__2026-12-07__b1'
+    const privateKey = 'althea:cfGroupPrivate:v1:u1:gr__g1__u1__2026-12-07__b1'
+    localStorage.setItem(outbox, '{}')
+    localStorage.setItem(privateKey, '{}')
+
+    // Cambio de cuenta: mismo borrado selectivo que se usa en App.tsx.
+    await clearUserDataOnAccountDelete()
+    expect(localStorage.getItem(outbox)).toBe('{}')
+    expect(localStorage.getItem(privateKey)).toBe('{}')
+
+    // Eliminación de cuenta: Perfil.tsx activa el conjunto adicional.
+    const { removedKeys } = await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid: 'u1' })
+    expect(removedKeys).toContain(outbox)
+    expect(removedKeys).toContain(privateKey)
+    expect(localStorage.getItem(outbox)).toBeNull()
+  })
+
+  it('borra exec y week cache solo del uid eliminado, nunca de otro uid', async () => {
+    const ownExec = 'althea:cfGroupExec:v1:u1'
+    const ownWeek = 'althea:cfGroupWeek:v1:u1:g1:2026-12-07'
+    const otherExec = 'althea:cfGroupExec:v1:u2'
+    const otherWeek = 'althea:cfGroupWeek:v1:u2:g1:2026-12-07'
+    const otherOutbox = 'althea:cfGroupOutbox:v1:u2:gr__g1__u2__2026-12-07__b1'
+    for (const key of [ownExec, ownWeek, otherExec, otherWeek, otherOutbox]) {
+      localStorage.setItem(key, '{}')
+    }
+
+    // Cerrar sesión / cambiar de cuenta (App.tsx): nada grupal se toca.
+    await clearUserDataOnAccountDelete()
+    expect(localStorage.getItem(ownExec)).toBe('{}')
+    expect(localStorage.getItem(ownWeek)).toBe('{}')
+
+    // Eliminación definitiva restringida al uid de la cuenta borrada.
+    const { removedKeys } = await clearUserDataOnAccountDelete(globalThis.localStorage, {
+      includeGroupQueue: true, uid: 'u1',
+    })
+    expect(removedKeys).toEqual(expect.arrayContaining([ownExec, ownWeek]))
+    expect(localStorage.getItem(ownExec)).toBeNull()
+    expect(localStorage.getItem(ownWeek)).toBeNull()
+    expect(localStorage.getItem(otherExec)).toBe('{}')
+    expect(localStorage.getItem(otherWeek)).toBe('{}')
+    expect(localStorage.getItem(otherOutbox)).toBe('{}')
+  })
+
+  it('sin uid conocido no borra cachés grupales aunque se pida includeGroupQueue', async () => {
+    const key = 'althea:cfGroupExec:v1:u1'
+    localStorage.setItem(key, '{}')
+    const { removedKeys } = await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true })
+    expect(removedKeys).not.toContain(key)
+    expect(localStorage.getItem(key)).toBe('{}')
+  })
+
+  it('un uid prefijo de otro no borra las claves del segundo', async () => {
+    const own = 'althea:cfGroupWeek:v1:u1:g1:2026-12-07'
+    const other = 'althea:cfGroupWeek:v1:u10:g1:2026-12-07'
+    localStorage.setItem(own, '{}')
+    localStorage.setItem(other, '{}')
+
+    await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid: 'u1' })
+    expect(localStorage.getItem(own)).toBeNull()
+    expect(localStorage.getItem(other)).toBe('{}')
+  })
+
+  it('una clave bloqueada no impide borrar el resto ni vaciar Dexie', async () => {
+    const blocked = 'althea:cfGroupExec:v1:u1'
+    const next = 'althea:cfGroupWeek:v1:u1:g1:2026-12-07'
+    localStorage.setItem(blocked, '{}')
+    localStorage.setItem(next, '{}')
+    let removed = 0
+    const storage = {
+      getItem: (k: string) => localStorage.getItem(k),
+      setItem: (k: string, v: string) => localStorage.setItem(k, v),
+      removeItem: (k: string) => {
+        if (k === blocked) { throw new Error('storage bloqueado') }
+        localStorage.removeItem(k); removed += 1
+      },
+      clear: () => localStorage.clear(),
+      key: (i: number) => localStorage.key(i),
+      get length() { return localStorage.length },
+    } as Storage
+
+    const { removedKeys, dexieDeleted } = await clearUserDataOnAccountDelete(storage, {
+      includeGroupQueue: true, uid: 'u1',
+    })
+    expect(removedKeys).not.toContain(blocked)
+    expect(removed).toBe(1)
+    expect(dexieDeleted).toBe(true)
+  })
 })
 
 describe('accountWipe — cambio de cuenta sin contaminación cruzada', () => {

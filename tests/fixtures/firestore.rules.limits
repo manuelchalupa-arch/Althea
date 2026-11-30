@@ -1,0 +1,72 @@
+rules_version = '2';
+// Fixture de prueba del presupuesto de accesos a documentos de Firestore.
+// Nunca se despliega: caracteriza el límite de la plataforma en el emulador.
+// probe10 evalúa 10 get() distintos; probe11, 11. Para el batch se usan
+// series disjuntas (probe10b / probe11b): el emulador desduplica get()
+// repetidos dentro de una misma solicitud. 10+10 = 20 (permitido);
+// 10+11 = 21 (denegado).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /limits/{id} {
+      allow read, write: if true;
+    }
+
+    match /probe10/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/0).data.ok == true &&
+        get(/databases/$(database)/documents/limits/1).data.ok == true &&
+        get(/databases/$(database)/documents/limits/2).data.ok == true &&
+        get(/databases/$(database)/documents/limits/3).data.ok == true &&
+        get(/databases/$(database)/documents/limits/4).data.ok == true &&
+        get(/databases/$(database)/documents/limits/5).data.ok == true &&
+        get(/databases/$(database)/documents/limits/6).data.ok == true &&
+        get(/databases/$(database)/documents/limits/7).data.ok == true &&
+        get(/databases/$(database)/documents/limits/8).data.ok == true &&
+        get(/databases/$(database)/documents/limits/9).data.ok == true;
+    }
+
+    match /probe11/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/0).data.ok == true &&
+        get(/databases/$(database)/documents/limits/1).data.ok == true &&
+        get(/databases/$(database)/documents/limits/2).data.ok == true &&
+        get(/databases/$(database)/documents/limits/3).data.ok == true &&
+        get(/databases/$(database)/documents/limits/4).data.ok == true &&
+        get(/databases/$(database)/documents/limits/5).data.ok == true &&
+        get(/databases/$(database)/documents/limits/6).data.ok == true &&
+        get(/databases/$(database)/documents/limits/7).data.ok == true &&
+        get(/databases/$(database)/documents/limits/8).data.ok == true &&
+        get(/databases/$(database)/documents/limits/9).data.ok == true &&
+        get(/databases/$(database)/documents/limits/10).data.ok == true;
+    }
+
+    match /probe10b/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/10).data.ok == true &&
+        get(/databases/$(database)/documents/limits/11).data.ok == true &&
+        get(/databases/$(database)/documents/limits/12).data.ok == true &&
+        get(/databases/$(database)/documents/limits/13).data.ok == true &&
+        get(/databases/$(database)/documents/limits/14).data.ok == true &&
+        get(/databases/$(database)/documents/limits/15).data.ok == true &&
+        get(/databases/$(database)/documents/limits/16).data.ok == true &&
+        get(/databases/$(database)/documents/limits/17).data.ok == true &&
+        get(/databases/$(database)/documents/limits/18).data.ok == true &&
+        get(/databases/$(database)/documents/limits/19).data.ok == true;
+    }
+
+    match /probe11b/{id} {
+      allow read, write: if
+        get(/databases/$(database)/documents/limits/11).data.ok == true &&
+        get(/databases/$(database)/documents/limits/12).data.ok == true &&
+        get(/databases/$(database)/documents/limits/13).data.ok == true &&
+        get(/databases/$(database)/documents/limits/14).data.ok == true &&
+        get(/databases/$(database)/documents/limits/15).data.ok == true &&
+        get(/databases/$(database)/documents/limits/16).data.ok == true &&
+        get(/databases/$(database)/documents/limits/17).data.ok == true &&
+        get(/databases/$(database)/documents/limits/18).data.ok == true &&
+        get(/databases/$(database)/documents/limits/19).data.ok == true &&
+        get(/databases/$(database)/documents/limits/20).data.ok == true &&
+        get(/databases/$(database)/documents/limits/21).data.ok == true;
+    }
+  }
+}

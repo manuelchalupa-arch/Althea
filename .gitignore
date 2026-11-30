@@ -21,6 +21,10 @@ skills-lock.json
 worker/.wrangler/
 # firebase CLI cache (temp de deploys)
 .firebase/
+firestore-debug.log
+firebase-debug.log
+ui-debug.log
+tests/fixtures/firestore.rules.4a-budget
 
 # artefactos de entrega/export: copias de archivos ya versionados en src/ y public/
 ALTHEA_VISUAL_SYSTEM_FINAL/
@@ -36,3 +40,4 @@ muscle-atlas-diagnostic.json
 # artefactos de Playwright
 playwright-report/
 test-results/
+qa-evidencias/

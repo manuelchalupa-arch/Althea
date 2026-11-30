@@ -438,9 +438,11 @@ export default function Perfil() {
 
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== 'ELIMINAR') {return}
+    let uid: string | undefined
     try {
       const { currentUser } = await import('@/services/firebase/auth')
       const u = currentUser()
+      uid = u?.uid
       if (u) {
         const { deleteUser } = await import('firebase/auth')
         await deleteUser(u)
@@ -453,7 +455,7 @@ export default function Perfil() {
       try { const { signOut } = await import('@/services/firebase/auth'); await signOut() } catch { /* noop */ }
     }
     const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe')
-    await clearUserDataOnAccountDelete()
+    await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid })
     window.location.href = '/login'
   }
 

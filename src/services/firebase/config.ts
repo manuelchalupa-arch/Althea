@@ -1,6 +1,6 @@
 import { initializeApp, getApps, type FirebaseApp } from 'firebase/app'
-import { getAuth, setPersistence, browserLocalPersistence, type Auth } from 'firebase/auth'
-import { getFirestore, type Firestore } from 'firebase/firestore'
+import { getAuth, setPersistence, browserLocalPersistence, connectAuthEmulator, type Auth } from 'firebase/auth'
+import { getFirestore, connectFirestoreEmulator, type Firestore } from 'firebase/firestore'
 
 // Configuración vía variables VITE_FIREBASE_* (ver .env.example).
 // Si faltan, Firebase queda deshabilitado y la app funciona 100% offline.
@@ -46,17 +46,37 @@ export function isFirebaseConfigured(): boolean {
   return readConfig() !== null
 }
 
+// Firebase Emulator Suite: SOLO desarrollo local, opt-in explícito.
+// Requiere VITE_FIREBASE_EMULATOR=1 + project demo- + host local; sin fallback
+// a producción; prohíbe activarlo en compilaciones de producción.
+const EMULATOR_MODE = import.meta.env.DEV && import.meta.env.VITE_FIREBASE_EMULATOR === '1'
+
 function ensure(): { app: FirebaseApp; auth: Auth; db: Firestore } {
   const cfg = readConfig()
   if (!cfg) {throw new Error('Firebase no configurado: faltan variables VITE_FIREBASE_* (ver .env.example)')}
+  if (import.meta.env.PROD && import.meta.env.VITE_FIREBASE_EMULATOR === '1') {
+    throw new Error('Emulador prohibido en producción.')
+  }
   if (!app) {
     app = getApps().length ? getApps()[0]! : initializeApp(cfg)
     auth = getAuth(app)
-    // Sesión persistente en el dispositivo (funciona offline tras el primer
-    // login). La promesa se expone para esperarla antes de cada login:
-    // sin ella, signIn podría correr antes de aplicar la persistencia.
-    persistenceReady = setPersistence(auth, browserLocalPersistence).catch(() => {})
     firestore = getFirestore(app)
+    if (EMULATOR_MODE) {
+      if (!import.meta.env.DEV) { throw new Error('Emulador solo en desarrollo local.') }
+      if (!cfg.projectId.startsWith('demo-')) { throw new Error('Emulador requiere un project id demo-.') }
+      const host = typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+        ? window.location.hostname
+        : '127.0.0.1'
+      // Conectar Auth y Firestore ANTES de cualquier operación. Sin persistencia ni fallback.
+      connectAuthEmulator(auth, `http://${host}:9099`, { disableWarnings: true })
+      connectFirestoreEmulator(firestore, host, 8080)
+      persistenceReady = Promise.resolve()
+    } else {
+      // Sesión persistente en el dispositivo (funciona offline tras el primer
+      // login). La promesa se expone para esperarla antes de cada login:
+      // sin ella, signIn podría correr antes de aplicar la persistencia.
+      persistenceReady = setPersistence(auth, browserLocalPersistence).catch(() => {})
+    }
   }
   return { app, auth: auth!, db: firestore! }
 }

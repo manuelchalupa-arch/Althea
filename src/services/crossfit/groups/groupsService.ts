@@ -14,6 +14,7 @@ import type { User } from 'firebase/auth'
 import { currentUser } from '@/services/firebase/auth'
 import { firebaseDb, isFirebaseConfigured } from '@/services/firebase/config'
 import { generateInviteToken, inviteExpiry, isValidInviteToken } from './invite'
+import { coachDocPath } from './coachesService'
 import { validateGroupEdit } from './groupAccess'
 import type { CfGroup, CfGroupInvite, CfJoinRequest } from './types'
 
@@ -328,9 +329,12 @@ export async function removeMember(groupId: string, memberUid: string): Promise<
   const db = firestore()
   const groupRef = doc(db, GROUPS, groupId)
   const requestRef = doc(db, GROUPS, groupId, REQUESTS, memberUid)
+  const coachRef = doc(db, coachDocPath(groupId, memberUid))
 
   await runTransaction(db, async (tx) => {
-    const [snap, requestSnap] = await Promise.all([tx.get(groupRef), tx.get(requestRef)])
+    const [snap, requestSnap, coachSnap] = await Promise.all([
+      tx.get(groupRef), tx.get(requestRef), tx.get(coachRef),
+    ])
     if (!snap.exists()) { throw new Error('El grupo ya no existe.') }
     const group = groupFromDoc(snap.id, snap.data())
     if (group.ownerId !== user.uid) { throw new Error('Solo el entrenador puede quitar integrantes.') }
@@ -343,6 +347,9 @@ export async function removeMember(groupId: string, memberUid: string): Promise<
       memberNames,
       updatedAt: now,
     })
+    // La baja del miembro y la de su rol ocurren en la misma transacción:
+    // la regla del grupo exige que el coach ya no exista al finalizar.
+    if (coachSnap.exists()) { tx.delete(coachRef) }
     // La solicitud queda rechazada: si la persona recibe una invitación nueva
     // puede volver a pedir ingreso, y su enlace ya no dice "aprobado".
     if (requestSnap.exists()) {

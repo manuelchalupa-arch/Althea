@@ -6,6 +6,7 @@ import { AltheaEmpty } from '@/components/althea/AltheaEmpty'
 import { AltheaInput, AltheaSelect, AltheaTextarea } from '@/components/althea/AltheaInput'
 import { getScheduleByDate, listWods, newResult } from '@/services/crossfit/cfStore'
 import { formatClock, defaultDurationSec, type WodFormatConfig } from '@/services/crossfit/wodTimer'
+import { buildScoreText, EMPTY_FORM, positiveInt as num, type ResultForm } from '@/services/crossfit/resultForm'
 import type { CfFormat, CfLevel, CfScheduleEntry, CfWod } from '@/services/crossfit/types'
 import { useWodTimer } from '@/hooks/useWodTimer'
 import { todayKey } from '@/utils/dates'
@@ -57,40 +58,6 @@ export function parseTimeInput(raw: string): number | null {
   }
   const n = Number(t)
   return Number.isFinite(n) && n >= 0 ? Math.round(n) : null
-}
-
-interface ResultForm {
-  scoreText: string
-  time: string
-  rounds: string
-  reps: string
-  rpe: string
-  level: CfLevel
-  scalingNotes: string
-  notes: string
-  standardModified: boolean
-}
-
-const EMPTY_FORM: ResultForm = {
-  scoreText: '', time: '', rounds: '', reps: '', rpe: '', level: 'rx',
-  scalingNotes: '', notes: '', standardModified: false,
-}
-
-const num = (v: string): number | undefined => {
-  const n = Number(v)
-  return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined
-}
-
-function buildScoreText(f: ResultForm, fallbackSec: number | null): string {
-  const trimmed = f.scoreText.trim()
-  if (trimmed) { return trimmed }
-  const rounds = num(f.rounds)
-  const reps = num(f.reps)
-  if (rounds || reps) {
-    return [rounds ? `${rounds} rondas` : '', reps ? `${reps} reps` : ''].filter(Boolean).join(' + ')
-  }
-  if (fallbackSec !== null) { return formatClock(fallbackSec * 1000) }
-  return ''
 }
 
 export default function CrossfitWod({ onNavigate }: { onNavigate?: (id: CrossfitSectionId) => void }) {
