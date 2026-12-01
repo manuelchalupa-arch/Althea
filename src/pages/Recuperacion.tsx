@@ -305,7 +305,7 @@ export default function Recuperacion() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 sm:px-5 xl:px-10 2xl:px-12 pb-24 w-full mx-auto space-y-4">
+    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 sm:px-5 xl:px-6 2xl:px-8 pb-24 w-full mx-auto space-y-4">
       <div className="flex items-center gap-2">
         <SemanticIcon name="bedtime" size={22} className="text-tertiary shrink-0" ariaHidden />
         <h1 className="font-headline-lg text-lg font-semibold text-on-surface">Recuperación</h1>

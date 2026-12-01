@@ -719,7 +719,7 @@ export default function Progresos() {
   }
 
   return (
-    <div className="min-h-screen bg-transparent p-4 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 w-full mx-auto space-y-6">
+    <div className="min-h-screen bg-transparent p-4 sm:px-5 lg:px-8 xl:px-6 2xl:px-8 w-full mx-auto space-y-6">
       {/* ─── Hero Sub-Header ─── */}
       <section className="flex flex-col md:flex-row md:items-end justify-between pb-3 border-b border-outline-variant/40 gap-4">
         <div>

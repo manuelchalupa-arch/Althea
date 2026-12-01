@@ -152,9 +152,9 @@ h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; text-transf
 ::placeholder { color: var(--c-on-surface-variant); opacity: 1; }
 
 /* Escala de texto global (accesibilidad) */
-html[data-textscale="s"] { font-size: 87.5%; }
-html[data-textscale="m"] { font-size: 100%; }
-html[data-textscale="l"] { font-size: 112.5%; }
+html[data-textscale="s"] { font-size: 81.25%; }
+html[data-textscale="m"] { font-size: 93.75%; }
+html[data-textscale="l"] { font-size: 106.25%; }
 
 /* Enfoque visible — anillo dorado */
 :focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
@@ -488,7 +488,7 @@ input[type="time"]::-webkit-calendar-picker-indicator {
 /* ============================ AJUSTE AL VIEWPORT ============================
    Nada se sale del borde: sin scroll horizontal, medios y campos contenidos,
    y las tarjetas pueden encogerse dentro de grids/flex (min-width: 0). */
-html, body { overflow-x: clip; }
+html, body { overflow-x: auto; }
 img, svg, video, canvas { max-width: 100%; }
 input, select, textarea { max-width: 100%; }
 .althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel {
@@ -943,6 +943,8 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 @media (max-width: 1023px) {
   .w-16 .althea-nav-item__label { display: none; }
   .w-16 .althea-nav-item { justify-content: center; }
+  [data-collapsed="true"] .althea-nav-item__label { display: none; }
+  [data-collapsed="true"] .althea-nav-item { justify-content: center; }
 }
 
 /* Color para estiramientos/calentamiento (amarillo patito oscuro) */

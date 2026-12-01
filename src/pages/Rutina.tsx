@@ -596,7 +596,7 @@ export default function RutinaPage(){
 
   if(!active){
     return (
-      <div className="min-h-screen bg-transparent pb-24 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 w-full mx-auto pt-2 md:py-6 space-y-6">
+      <div className="min-h-screen bg-transparent pb-24 sm:px-5 lg:px-8 xl:px-6 2xl:px-8 w-full mx-auto pt-2 md:py-6 space-y-6">
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-2xl bg-accent/10 border border-accent/30 flex items-center justify-center shrink-0">
             <Dumbbell size={24} className="text-accent" />
@@ -711,7 +711,7 @@ export default function RutinaPage(){
   const estado = daysElapsed >= active.rotationDays ? 'Revisar' : daysElapsed >= active.rotationDays*0.8 ? 'Próximo a revisar' : 'Activa'
 
   return (
-    <div className="min-h-screen bg-transparent px-0 pt-2 pb-24 md:px-6 md:pt-6 md:pb-6 lg:px-8 lg:pt-8 lg:pb-8 sm:px-5 xl:px-10 2xl:px-12 w-full mx-auto space-y-4">
+    <div className="min-h-screen bg-transparent px-0 pt-2 pb-24 md:px-6 md:pt-6 md:pb-6 lg:px-8 lg:pt-8 lg:pb-8 sm:px-5 xl:px-6 2xl:px-8 w-full mx-auto space-y-4">
       {new URLSearchParams(window.location.search).get('first') === '1' && (
         <div className="rounded-2xl border border-primary/40 bg-primary-container/15 p-4">
           <h1 className="font-headline-lg text-lg font-semibold text-on-surface">Tu perfil está listo</h1>

@@ -2,7 +2,8 @@ import { useEffect, useState, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { NAV_ITEMS, MAS_GROUPS, type NavItem } from '@/components/brand/icons'
 import { AltheaNav, type AltheaNavEntry } from '@/components/navigation/AltheaNav'
-import { AltheaIcon, type AltheaIconName } from '@/components/brand/AltheaIconRegistry'
+import { type AltheaIconName } from '@/components/brand/AltheaIconRegistry'
+import SemanticIcon from '@/components/ui/SemanticIcon'
 import { useVisibleSections } from '@/hooks/useVisibleSections'
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession'
 import { accentSectionForPath } from '@/components/navigation/sections'
@@ -142,35 +143,27 @@ export default function AppNav() {
         aria-label="Menú lateral"
         className="hidden md:flex fixed left-0 top-16 h-[calc(100vh-64px)] z-30 bg-surface/90 backdrop-blur-xl border-r border-outline-variant/40 transition-colors"
       >
-        <div className="hidden lg:flex flex-col justify-between w-[var(--navw)] transition-[width] duration-200 py-5 px-3">
+        <div data-collapsed={collapsed ? 'true' : undefined} className="hidden lg:flex flex-col justify-between w-[var(--navw)] transition-[width] duration-200 py-5 px-3">
           <div className="flex flex-col gap-5">
-            <div className={`flex items-center gap-3 px-2 pb-4 mb-2 border-b border-outline-variant/40 ${collapsed ? 'justify-center' : ''}`}>
-              <span className="temple-mark" aria-hidden="true">Α</span>
-              {!collapsed && (
-                <div className="min-w-0">
-                  <h2 className="font-headline text-[15px] font-semibold tracking-[0.22em] text-on-surface leading-none">ALTHEA</h2>
-                </div>
-              )}
-            </div>
             <AltheaNav
               items={primaryEntries}
               activeId={pathname}
               variant="sidebar"
+              hideLabels={collapsed}
               renderLink={renderNavLink}
               className="flex flex-col gap-1.5"
             />
-            {!collapsed && (
-              <div className="pt-4 border-t border-outline-variant/40 flex flex-col gap-1.5">
-                <p className="text-aux px-3 mb-1">Módulos</p>
-                <AltheaNav
-                  items={moduleEntries}
-                  activeId={pathname}
-                  variant="sidebar"
-                  renderLink={renderNavLink}
-                  className="flex flex-col gap-1.5"
-                />
-              </div>
-            )}
+            <div className="pt-4 border-t border-outline-variant/40 flex flex-col gap-1.5">
+              {!collapsed && <p className="text-aux px-3 mb-1">Módulos</p>}
+              <AltheaNav
+                items={moduleEntries}
+                activeId={pathname}
+                variant="sidebar"
+                hideLabels={collapsed}
+                renderLink={renderNavLink}
+                className="flex flex-col gap-1.5"
+              />
+            </div>
           </div>
           <div className="pt-4 border-t border-outline-variant/40">
             <button
@@ -178,7 +171,7 @@ export default function AppNav() {
               aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
               className="tpress w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors font-medium min-h-[44px]"
             >
-              <AltheaIcon name="mas" size={18} />
+              <SemanticIcon name="menu" size={18} className="text-[18px]" />
               {!collapsed && <span className="font-label-md text-label-md tracking-wide">Contraer</span>}
             </button>
           </div>

@@ -21,6 +21,7 @@ export interface AltheaNavProps {
     entry: AltheaNavEntry,
     props: { className: string; 'aria-current'?: 'page'; children: React.ReactNode },
   ) => React.ReactNode;
+  hideLabels?: boolean;
   className?: string;
   'aria-label'?: string;
 }
@@ -30,7 +31,7 @@ export interface AltheaNavProps {
  * (aria-current="page", fondo verde), disabled. El cambio de estado es color
  * + una presión de 0.98 (120 ms, ease-out); nada más se mueve.
  */
-export function AltheaNav({ items, activeId, onSelect, variant = 'sidebar', renderLink, className, ...rest }: AltheaNavProps) {
+export function AltheaNav({ items, activeId, onSelect, variant = 'sidebar', renderLink, hideLabels = false, className, ...rest }: AltheaNavProps) {
   return (
     <nav
       className={`althea-nav althea-nav--${variant}${className ? ` ${className}` : ''}`}
@@ -42,7 +43,7 @@ export function AltheaNav({ items, activeId, onSelect, variant = 'sidebar', rend
         const inner = (
           <>
             <AltheaIcon name={entry.icon} size={variant === 'bar' ? 22 : 20} />
-            <span className="althea-nav-item__label">{entry.label}</span>
+            {!hideLabels && <span className="althea-nav-item__label">{entry.label}</span>}
           </>
         );
         if (renderLink && !entry.disabled) {

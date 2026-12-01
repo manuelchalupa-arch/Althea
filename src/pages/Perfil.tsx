@@ -471,7 +471,7 @@ export default function Perfil() {
   })
 
   return (
-    <div className="min-h-screen bg-transparent pb-24 sm:px-5 lg:px-8 xl:px-10 2xl:px-12 w-full mx-auto pt-2 md:py-6 space-y-6">
+    <div className="min-h-screen bg-transparent pb-24 sm:px-5 lg:px-8 xl:px-6 2xl:px-8 w-full mx-auto pt-2 md:py-6 space-y-6">
 
       {/* ═══ HEADER ═══ */}
       <AltheaPanel className="relative overflow-hidden">

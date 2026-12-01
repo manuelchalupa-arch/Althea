@@ -90,7 +90,7 @@ export function AppHeader({ onRequestUpdate }: { onRequestUpdate: () => void }) 
         <span className="font-headline block text-[26px] sm:text-[30px] md:text-[34px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] md:tracking-[0.2em] leading-none text-[rgb(var(--althea-accent-rgb))]">
           ALTHEA
         </span>
-        <span className="label-olymp hidden md:block truncate text-on-surface-variant">{SECTION_TITLES[section]}</span>
+        {section !== 'default' && <span className="label-olymp hidden md:block truncate text-on-surface-variant">{SECTION_TITLES[section]}</span>}
       </div>
       {/* Centro: spacer de layout (antes ocupaba un buscador sin functionality) */}
       <div className="hidden md:flex flex-1 max-w-[420px]">

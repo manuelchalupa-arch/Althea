@@ -1504,7 +1504,7 @@ const exercises: SessionEx[] = seList.map((se) => {
   }
 
   if(exs.length===0) {return (
-    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 pb-24 w-full mx-auto sm:px-5 xl:px-10 2xl:px-12 space-y-4">
+    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 pb-24 w-full mx-auto sm:px-5 xl:px-6 2xl:px-8 space-y-4">
       <p className="font-body-md text-[15px] text-on-surface">No se pudieron cargar los ejercicios de la sesión.</p>
       {session? <button onClick={()=>{ void openAddExtra() }} className="px-4 py-2 rounded bg-primary text-on-primary">Agregar o crear ejercicio</button> : null}
       <AddExtraModal show={showAddEx} onClose={()=>setShowAddEx(false)} options={addExOptions} reason={addExReason} setReason={setAddExReason} comment={addExComment} setComment={setAddExComment} onAdd={(opt)=>{ void confirmAddExtra(opt) }} onCreate={createCustomForSession} />

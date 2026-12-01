@@ -248,25 +248,27 @@ export default function Calendario(){
             </div>
           }
         />
-        <div className="grid grid-cols-7 gap-0.5 font-label-md text-[8px] font-medium uppercase tracking-wider text-on-surface-variant text-center">
-          {['D','L','M','M','J','V','S'].map((d,i)=> <div key={'wd'+i} className="text-on-surface-variant py-1">{d}</div>)}
-          {Array.from({length:first}).map((_,i)=> <div key={'e'+i}/>)}
-          {Array.from({length:dim}).map((_,i)=>{
-            const d=i+1; const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
-            const has=map[key]
-            const override=monthOverrides[key]
-            const isToday=key===todayStr
-            const load = cycle ? getLoadForDate(key, cycle) : 'NORMAL'
-            const highlight = isToday || override ? `ring-2 ${override ? 'ring-tertiary' : 'ring-on-surface'}` : ''
-            const loadLabelCls = has ? 'text-on-primary/70' : (LOAD_LABEL_COLOR[load] ?? 'text-primary/60')
-            return (
-              <button key={d} data-date={key} aria-label={key} onClick={()=>openDay(key)} className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-lg font-label-md text-[10px] font-semibold tracking-widest border transition-colors ${highlight} ${has?'bg-primary text-on-surface border-primary':'bg-surface-container-low/90 backdrop-blur-sm border-outline-variant text-on-surface'}`}>
-                <span>{d}</span>
-                <span className={`block text-[7px] font-label-caps uppercase tracking-wider leading-none ${loadLabelCls}`}>{LOAD_STATE_LABEL[load].slice(0,3)}</span>
-                {has ? <span className="block text-[8px] leading-none">✓${override?'↻':''}</span> : null}
-              </button>
-            )
-          })}
+        <div className="overflow-x-auto pb-1">
+          <div className="grid grid-cols-7 gap-0.5 font-label-md text-[8px] font-medium uppercase tracking-wider text-on-surface-variant text-center min-w-[308px]">
+            {['D','L','M','M','J','V','S'].map((d,i)=> <div key={'wd'+i} className="text-on-surface-variant py-1">{d}</div>)}
+            {Array.from({length:first}).map((_,i)=> <div key={'e'+i}/>)}
+            {Array.from({length:dim}).map((_,i)=>{
+              const d=i+1; const key=`${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`
+              const has=map[key]
+              const override=monthOverrides[key]
+              const isToday=key===todayStr
+              const load = cycle ? getLoadForDate(key, cycle) : 'NORMAL'
+              const highlight = isToday || override ? `ring-2 ${override ? 'ring-tertiary' : 'ring-on-surface'}` : ''
+              const loadLabelCls = has ? 'text-on-primary/70' : (LOAD_LABEL_COLOR[load] ?? 'text-primary/60')
+              return (
+                <button key={d} data-date={key} aria-label={key} onClick={()=>openDay(key)} className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[48px] rounded-lg font-label-md text-[10px] font-semibold tracking-widest border transition-colors ${highlight} ${has?'bg-primary text-on-surface border-primary':'bg-surface-container-low/90 backdrop-blur-sm border-outline-variant text-on-surface'}`}>
+                  <span>{d}</span>
+                  <span className={`block text-[7px] font-label-caps uppercase tracking-wider leading-none ${loadLabelCls}`}>{LOAD_STATE_LABEL[load].slice(0,3)}</span>
+                  {has ? <span className="block text-[8px] leading-none">✓${override?'↻':''}</span> : null}
+                </button>
+              )
+            })}
+          </div>
         </div>
         <div className="font-label-md text-[9px] font-semibold uppercase tracking-widest text-on-surface-variant flex items-center gap-1 mt-1">
           <span className="flex items-center gap-1.5"><span className="w-2 h-2 bg-primary rounded-full inline-block"></span> completado</span>
@@ -385,11 +387,11 @@ export default function Calendario(){
   }
 
   return (
-    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 sm:px-5 xl:px-10 2xl:px-12 pb-24 w-full mx-auto space-y-4">
+    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 sm:px-5 xl:px-6 2xl:px-8 pb-24 w-full mx-auto space-y-4">
       {headerCard}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 space-y-3">{monthCard}</div>
-        <div className="lg:col-span-4 space-y-3">{sideCards}</div>
+        <div className="lg:col-span-8 space-y-3 min-w-0">{monthCard}</div>
+        <div className="lg:col-span-4 space-y-3 min-w-0">{sideCards}</div>
       </div>
       {detailSheet}
     </div>
