@@ -224,7 +224,7 @@ export default function ChatWidget() {
       </button>}
 
       {openChat && !modalOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-end p-2 pb-[calc(var(--mobile-nav-offset)+0.75rem)] md:p-8 md:pb-8 pointer-events-none">
+        <div className="fixed inset-0 z-40 flex items-end justify-end p-2 pb-[calc(var(--mobile-nav-total-height,0)+0.75rem)] md:p-8 md:pb-8 pointer-events-none">
           <div className="relative flex w-full max-w-md max-h-[82dvh] mx-2 md:mx-4 flex-col bg-surface rounded-3xl border border-outline-variant shadow-xl overflow-hidden pointer-events-auto">
             <div className="flex shrink-0 items-center justify-between px-4 py-3 border-b border-outline-variant bg-surface">
               <div className="flex items-center gap-2">

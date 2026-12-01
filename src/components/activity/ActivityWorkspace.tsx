@@ -373,8 +373,7 @@ export default function ActivityWorkspace({ onSaved }: ActivityWorkspaceProps) {
                     aria-label={`Esfuerzo ${l.value}: ${l.description}`}
                     onClick={() => setRpe(l.value)}
                     className={`${l.color} rounded-lg min-h-[44px] font-mono text-sm font-bold flex items-center justify-center transition
-                      ${l.value >= 2 ? 'text-black' : 'text-white'}
-                      ${selected ? 'ring-2 ring-offset-2 ring-primary ring-offset-surface scale-105' : 'opacity-80 hover:opacity-100'}`}
+                      ${selected ? 'ring-2 ring-offset-2 ring-primary ring-offset-surface scale-105' : 'hover:opacity-100'}`}
                   >
                     {l.value}
                   </button>

@@ -1,0 +1,93 @@
+import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+
+interface OverlayProps {
+  open: boolean
+  onClose: () => void
+  title: string
+  description?: string
+  closeLabel?: string
+  primaryAction?: {
+    label: string
+    onClick: () => void
+  }
+  secondaryAction?: {
+    label: string
+    onClick: () => void
+  }
+  /** Contenido opcional en el body (formularios, etc.) */
+  children?: React.ReactNode
+}
+
+/**
+ * Componente overlay global con portal, basado en la identidad visual de UpdateConfirmDialog.
+ * Estructura: backdrop (fondo, cierra con clic) > sheet (role=dialog) > panel.
+ * El sheet lleva h-[100dvh] para acompañar el viewport dinámico y centrar el panel.
+ */
+export default function AltheaOverlay({ open, onClose, title, description, closeLabel = 'Cerrar', primaryAction, secondaryAction, children }: OverlayProps) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) { return }
+    // Bloqueo de scroll de fondo mientras el overlay está abierto
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const dialog = dialogRef.current
+    // No roba el foco si el contenido ya lo tomó (inputs con autoFocus).
+    if (dialog && !dialog.contains(document.activeElement)) { dialog.focus() }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { onClose() }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open, onClose])
+
+  if (!open) { return null }
+
+  const hasActions = Boolean(primaryAction || secondaryAction)
+
+  return createPortal(
+    <div
+      className="althea-overlay h-[100dvh]"
+      onClick={event => { if (event.target === event.currentTarget) { onClose() } }}
+    >
+      <div
+        className="h-[100dvh] max-h-full w-full flex items-center justify-center min-h-0"
+        role="dialog"
+        aria-modal="true"
+        ref={dialogRef}
+        tabIndex={-1}
+      >
+        <div className="althea-overlay__panel">
+          <div className="althea-overlay__header">
+            <h2 className="althea-overlay__title">{title}</h2>
+            {description && <p className="althea-overlay__description">{description}</p>}
+            <button
+              type="button"
+              className="althea-overlay__close absolute top-2 right-2 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-outline-variant bg-surface-container p-1.5 hover:bg-surface-container/50"
+              aria-label={closeLabel}
+              onClick={onClose}
+            >
+              <svg viewBox="0 0 24 24" className="w-5 h-5" role="presentation">
+                <path fill="currentColor" d="M13.5 2.5l-5.5 5.5 5.5 5.5 1.4-1.4L12 10.7l-3.1-3.1L2.5 2.5z"/>
+              </svg>
+            </button>
+          </div>
+          <div className="althea-overlay__body overflow-y-auto">
+            {children}
+          </div>
+          {hasActions && (
+            <div className="althea-overlay__actions">
+              {primaryAction && <button type="button" className="althea-overlay__action althea-overlay__action--primary" onClick={primaryAction.onClick}>{primaryAction.label}</button>}
+              {secondaryAction && <button type="button" className="althea-overlay__action althea-overlay__action--secondary" onClick={secondaryAction.onClick}>{secondaryAction.label}</button>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}

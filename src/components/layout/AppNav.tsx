@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { NAV_ITEMS, MAS_GROUPS, type NavItem } from '@/components/brand/icons'
 import { AltheaNav, type AltheaNavEntry } from '@/components/navigation/AltheaNav'
@@ -53,6 +53,30 @@ export default function AppNav() {
   // (ChatWidget) u otros elementos flotantes lo consuman sin duplicar el valor.
   useEffect(() => {
     try { document.documentElement.style.setProperty('--mobile-nav-offset', MOBILE_NAV_OFFSET) } catch { /* noop */ }
+  }, [])
+
+  // Publica la altura total de la navegación móvil mediante ResizeObserver,
+  // para que el contenido y los FAB puedan reservar ese espacio exacto.
+  const navRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const nav = navRef.current
+    // jsdom y navegadores viejos no exponen ResizeObserver: la altura publicada
+    // queda en el fallback CSS (--mobile-nav-total-height, 76px).
+    if (!nav || typeof ResizeObserver === 'undefined') {return}
+    const root = document.documentElement
+    const updateHeight = () => {
+      root.style.setProperty(
+        '--mobile-nav-total-height',
+        `${nav.getBoundingClientRect().height}px`
+      )
+    }
+    const observer = new ResizeObserver(updateHeight)
+    observer.observe(nav)
+    updateHeight()
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--mobile-nav-total-height')
+    }
   }, [])
 
   // Los cinco destinos principales son permanentes en móvil y escritorio.
@@ -179,6 +203,7 @@ export default function AppNav() {
 
       <div
         className="app-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-50 min-h-16 bg-surface/90 backdrop-blur-xl border-t border-primary/20 py-1.5 px-2 shadow-al-md pb-safe"
+        ref={navRef}
       >
         <div className="max-w-[480px] mx-auto flex items-center justify-around gap-1">
           <AltheaNav

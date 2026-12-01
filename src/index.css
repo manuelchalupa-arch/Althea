@@ -67,6 +67,20 @@
   --althea-shadow-md: 0 2px 4px rgba(24, 20, 14, 0.05), 0 10px 24px -14px rgba(24, 20, 14, 0.35);
   --althea-shadow-lg: 0 4px 8px rgba(24, 20, 14, 0.05), 0 24px 56px -24px rgba(24, 20, 14, 0.45);
 
+  /* ---- Capas y superposiciones ---- */
+  --z-content: 1;
+  --z-sticky: 20;
+  --z-fab: 30;
+  --z-navigation: 40;
+  --z-overlay: 1000;
+  --z-popover: 1100;
+  --z-toast: 1200;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   /* ---- Botón principal: rojo Komi, idéntico en claro y oscuro ---- */
 
   /* ---- Botón secundario/neutro: SIEMPRE tinta (neo-brutalista) con texto
@@ -355,6 +369,12 @@ label[class*="bg-tertiary"] {
    quedan fuera: conservan su text-primary del JSX, que contrasta. */
 button[class*="bg-primary"]:not([class*="bg-primary-container"]):not([class*="bg-primary/"]) { color: var(--c-on-primary) !important; }
 button[class*="bg-secondary"]:not([class*="bg-secondary-container"]):not([class*="bg-secondary/"]) { color: var(--c-on-secondary) !important; }
+/* Botones con tintes primarios/secundarios: texto contrastado via color-mix
+   cubre bg-primary/15, bg-primary/10, bg-secondary/15 etc. */
+button[class*="bg-primary/"] { color: color-mix(in srgb, var(--c-on-primary) 80%, var(--c-surface)) !important; }
+button[class*="bg-secondary/"] { color: color-mix(in srgb, var(--c-on-secondary) 80%, var(--c-surface)) !important; }
+/* CTA rojo sobre tinte primary/15: asegurar legibilidad del borde */
+button[class*="bg-primary/"]:not(:disabled) { border-color: var(--c-on-primary) !important; }
 @media (hover: hover) and (pointer: fine) {
   button[class*="bg-surface"]:hover:not(:disabled),
   button[class*="bg-white"]:hover:not(:disabled),
@@ -1429,6 +1449,92 @@ input[type="month"], input[type="week"], select) {
   .althea-nav--bar .althea-nav-item__label { letter-spacing: -.01em; }
 }
 
+/* ----- Capa de overlay principal ----- */
+.althea-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  display: grid;
+  place-items: center;
+  padding:
+    max(16px, var(--safe-top))
+    max(16px, var(--safe-right))
+    max(16px, var(--safe-bottom))
+    max(16px, var(--safe-left));
+  overflow-y: auto;
+  background: rgb(12 10 8 / 68%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+}
+
+.althea-overlay__panel {
+  width: min(100%, 30rem);
+  max-height: 100%;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
+  color: var(--c-on-surface);
+  background: var(--c-surface);
+  border: 2px solid var(--c-outline);
+  border-radius: 18px;
+  box-shadow: 0 12px 0 rgb(23 21 18 / 16%),
+    0 24px 64px rgb(0 0 0 / 32%);
+}
+
+.althea-overlay__body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+.althea-overlay__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 16px;
+  border-top: 1px solid var(--c-outline);
+}
+
+.althea-overlay__actions > * {
+  flex: 1 1 9rem;
+  min-width: 0;
+  min-height: 48px;
+}
+
+/* ----- Responsive: una columna en pantallas pequeñas ----- */
+@media (max-width: 430px) {
+  .althea-overlay__actions {
+    padding: 12px;
+  }
+  .althea-overlay__actions > * {
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}
+
+/* ----- Estructura interna del overlay ----- */
+.althea-overlay__header {
+  position: relative;
+  padding: 16px;
+  border-bottom: 1px solid var(--c-outline);
+}
+
+.althea-overlay__title {
+  font-size: clamp(.875rem, 4vw, 1.25rem);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0;
+}
+
+.althea-overlay__description {
+  font-size: .875rem;
+  color: var(--c-on-surface-variant);
+  line-height: 1.5;
+  margin: .5rem 0 0;
+}
+
 /* Botones largos: permiten dos líneas equilibradas sin agrandar la tarjeta
    ni cortar el texto. */
 @media (max-width: 380px) {
@@ -1437,3 +1543,21 @@ input[type="month"], input[type="week"], select) {
   .althea-dialog__actions { grid-template-columns: 1fr 1fr; }
   .althea-dialog__button { padding-inline: 8px; }
 }
+
+/* ----- Espacio para navegación móvil ----- */
+.app-main-content {
+  padding-bottom: 16px;
+  scroll-padding-bottom: 16px;
+}
+
+@media (max-width: 768px) {
+  .app-main-content {
+    padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 16px);
+    scroll-padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 16px);
+  }
+}
+
+.app-mobile-nav {
+  padding-bottom: calc(6px + var(--safe-bottom));
+}
+

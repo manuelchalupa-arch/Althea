@@ -33,6 +33,10 @@ ALTHEA_VISUAL_SYSTEM_FINAL/
 final-test-results*.txt
 test-output.txt
 test-run-results.txt
+test-results.txt
+tsc-out.txt
+tsc-output.txt
+vitest-full.txt
 muscle-atlas-diagnostic.json
 # estado local de Netlify CLI
 .netlify/
