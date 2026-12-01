@@ -245,6 +245,13 @@ const [isOfflineMode, setIsOfflineMode] = useState(false)
         const { currentUser } = await import('@/services/firebase/auth')
         const u = currentUser()
         if (!u) { return }
+        const { autoRestore, localUserDataEmpty } = await import('@/services/firebase/sync')
+        // Local vacío al volver la conexión (wipe o cambio de cuenta):
+        // restaurar YA con force, sin esperar el throttle del próximo arranque.
+        if (await localUserDataEmpty()) {
+          await autoRestore(u.uid, true)
+          return
+        }
         const { pendingCount } = await import('@/services/sync/opQueue')
         if ((await pendingCount()) === 0) { return }
         const { processQueue } = await import('@/services/sync/engine')
@@ -280,7 +287,8 @@ const [isOfflineMode, setIsOfflineMode] = useState(false)
     // y mandaba al usuario a reconfigurar un perfil que ya existe en la nube.
     if (authChecked) {
       import('@/services/firebase/auth').then(({ currentUser }) => {
-        resolveOnboardingGate(currentUser()?.email).then(needsOnboarding => {
+        const u = currentUser()
+        resolveOnboardingGate(u?.email, u?.uid).then(needsOnboarding => {
           // El onboarding ya no se salta en la invitación: se recuerda el
           // destino y Onboarding vuelve a él al guardar el perfil.
           if (needsOnboarding && loc.pathname !== '/onboarding') {
@@ -307,7 +315,10 @@ const [isOfflineMode, setIsOfflineMode] = useState(false)
       <TempleBackdrop />
       {!hideNav && <AppHeader onRequestUpdate={() => setUpdateDialogOpen(true)} />}
       {!hideNav && <MeanderFrieze height={3} color="rgb(var(--c-gold-rgb) / 0.4)" className="shell-content-nudge" />}
-      <div data-section={accentSectionForPath(loc.pathname)} className="shell-content app-main-content relative z-10 mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 pt-4 pb-24 md:pb-10 transition-[margin-left] duration-200">
+      {/* Sin z-10: crea un stacking context que atrapa los modales fixed de las
+          páginas por debajo de la nav móvil (z-50, hermana posterior) y tapa sus
+          botones. Los overlays (.althea-modal, z-10000) compiten en la raíz. */}
+      <div data-section={accentSectionForPath(loc.pathname)} className="shell-content app-main-content relative mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 pt-4 pb-24 md:pb-10 transition-[margin-left] duration-200">
       <Routes>
         <Route path="/login" element={<LazyPage><Login onDone={() => navigate(consumeInviteReturn() ?? '/', { replace: true })} /></LazyPage>} />
         <Route path="/feedback" element={<LazyPage><FeedbackEntry /></LazyPage>} />

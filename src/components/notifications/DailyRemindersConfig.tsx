@@ -66,8 +66,6 @@ export function DailyRemindersConfig() {
 
   return (
     <div className="space-y-3">
-      <div className="font-label-caps text-[11px] uppercase text-outline tracking-wider">Recordatorios diarios — comer, agua, recuperación, entrenar</div>
-      <p className="font-body-sm text-xs text-on-surface-variant">Horario, título (definido por vos), activo/inactivo, recurrencia. Simples, sin textos largos.</p>
       {configs.map(c => (
         <div key={c.id} className="rounded border border-outline-variant/40 bg-surface-container p-3 space-y-2">
           <div className="flex items-center gap-2 justify-between">

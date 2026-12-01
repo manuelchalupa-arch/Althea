@@ -723,7 +723,10 @@ export default function Inicio(){
 
           {/* Entrenamiento / sesión del día — ancho completo en lg.
               Tras completar se oculta la configuración (tabla de ejercicios),
-              pero el card conserva el badge "SESIÓN COMPLETADA". */}
+              pero el card conserva el badge "SESIÓN COMPLETADA".
+              Día de descanso: se oculta la tarjeta completa (puntos 5-7),
+              salvo que haya una sesión completada que deba seguir visible. */}
+          {(!isRest || todayCompleted) && (
           <div className="domain-training lg:col-span-2 border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
             <div className="flex items-center justify-between">
               <div className="min-w-0">
@@ -792,9 +795,11 @@ export default function Inicio(){
               </>
             ))}
           </div>
+          )}
 
-          {/* Actividad libre — acceso rápido al registro de movimiento no fuerza */}
-          <div className="lg:col-span-1 space-y-6">
+          {/* Actividad libre — acceso rápido al registro de movimiento no fuerza.
+              En día de descanso ocupa las 3 columnas (no dejamos hueco). */}
+          <div className={`space-y-6 ${isRest && !todayCompleted ? 'lg:col-span-3' : 'lg:col-span-1'}`}>
             {/* Actividad libre */}
             <div className="domain-training border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
               <div className="flex items-center justify-between">
@@ -826,7 +831,7 @@ export default function Inicio(){
 
       {/* Day Change Modal */}
       {showChangeDay && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={()=>setShowChangeDay(false)}>
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal" onClick={()=>setShowChangeDay(false)}>
           <div onClick={e=>e.stopPropagation()} data-testid="inicio-change-day-modal" className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-xl w-full max-w-lg lg:max-w-2xl p-4 space-y-3 max-h-[85vh] overflow-auto">
             <h3 className="font-headline-md text-headline-sm font-semibold text-on-surface">Cambiar entrenamiento de hoy</h3>
             {rawAgenda.isRest ? (
@@ -880,7 +885,7 @@ export default function Inicio(){
 
       {/* Calendar Popover */}
       {showCalendarPopover && (
-        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={()=>setShowCalendarPopover(false)}>
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal" onClick={()=>setShowCalendarPopover(false)}>
           <div onClick={e=>e.stopPropagation()} className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-xl w-full max-w-md p-4 space-y-3 max-h-[85vh] overflow-auto">
             <h3 className="font-headline-md text-headline-sm font-semibold text-on-surface">Vista semanal</h3>
             <div className="space-y-1.5">

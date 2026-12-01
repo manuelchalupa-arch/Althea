@@ -428,7 +428,7 @@ export default function CrossfitGrupoProgramacion({
               </div>
             )}
             {wodTarget && (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+              <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 althea-modal" role="dialog" aria-modal="true">
                 <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="font-headline text-lg font-semibold text-on-surface">Crear WOD nuevo</h3>
@@ -453,7 +453,7 @@ export default function CrossfitGrupoProgramacion({
       </AltheaCard>
 
       {executing && publishedVersion && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true">
+        <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 althea-modal" role="dialog" aria-modal="true">
           <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4">
             <CrossfitGrupoEjecucion
               groupId={groupId}

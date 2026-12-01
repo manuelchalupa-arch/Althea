@@ -371,7 +371,7 @@ describe('Render de páginas no muta datos (Etapa 9)', () => {
     render(<MemoryRouter><Mas /></MemoryRouter>)
 
     const openButton = await screen.findByRole('button', { name: /notificaciones y recordatorios/i })
-    expect(openButton.className).toContain('min-h-[48px]')
+    expect(openButton.className).toContain('min-h-[56px]')
 
     fireEvent.click(openButton)
     const dialog = await screen.findByRole('dialog', { name: 'Notificaciones y recordatorios' })

@@ -227,10 +227,9 @@ html[data-textscale="l"] { font-size: 112.5%; }
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   /* Altura reservada por la barra de navegación móvil. Fuente única de verdad:
-     AppNav la define con MOBILE_NAV_OFFSET; este fallback solo evita el "salto"
-     antes de que el JS la escriba. Los FAB (ChatWidget) la consumen para no
-     tapar contenido ni quedar debajo de la barra. */
-  --mobile-nav-offset: calc(env(safe-area-inset-bottom, 0px) + 74px);
+     AppNav publica la medida real en --mobile-nav-total-height; este fallback
+     solo evita el "salto" antes de la primera medición. */
+  --mobile-nav-offset: var(--mobile-nav-total-height, calc(env(safe-area-inset-bottom, 0px) + 76px));
 }
 
 /* Único botón flotante: Coach abajo, separado de la barra móvil. Feedback vive
@@ -1559,5 +1558,20 @@ input[type="month"], input[type="week"], select) {
 
 .app-mobile-nav {
   padding-bottom: calc(6px + var(--safe-bottom));
+}
+
+/* Móvil: el pie de un modal (botón rojo Siguiente/Finalizar) debe quedar
+   visible POR ENCIMA de la barra. Se reserva la altura real de la barra
+   (la publica AppNav; ya incluye safe-area) + respiro, y el panel se acota al
+   área restante para que su scroll interno llegue hasta el último botón. */
+@media (max-width: 767.98px) {
+  body:has(.app-mobile-nav) .althea-modal,
+  body:has(.app-mobile-nav) .althea-overlay {
+    padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 16px);
+  }
+  body:has(.app-mobile-nav) .althea-modal > :is(div, section, article),
+  body:has(.app-mobile-nav) .althea-overlay__panel {
+    max-height: 100%;
+  }
 }
 

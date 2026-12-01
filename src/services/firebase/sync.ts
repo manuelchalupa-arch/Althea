@@ -188,6 +188,8 @@ export interface SyncResult {
   tables: string[]
   at: string
   conflicts: SyncConflict[]
+  /** Tablas cuyo upload falló: no abortan el sync, solo se reportan. */
+  uploadFailed: string[]
 }
 
 export async function syncAll(
@@ -199,6 +201,7 @@ export async function syncAll(
   let downloaded = 0
   const tables: string[] = []
   const conflicts: SyncConflict[] = []
+  const uploadFailed: string[] = []
 
   for (const table of TABLES) {
     if (!(await tableExists(table))) {continue}
@@ -235,19 +238,45 @@ export async function syncAll(
         uploaded += Math.min(450, rows.length - i)
       }
       tables.push(table)
-    } catch (e) {
-      throw new Error(`Falló la subida de ${table}. Revisá conexión y reglas de Firestore.`)
+    } catch {
+      // Upload NO fatal: si un throw acá cortaba el loop se perdían las
+      // descargas de las tablas siguientes (userProfile → gate de onboarding
+      // → re-onboarding forzado). Se reporta y se sigue con el resto.
+      uploadFailed.push(table)
     }
   }
 
-  // Rutinas (viven en routineStore) -> meta/routines
+  // Rutinas (viven en routineStore) <-> meta/routines. Antes solo se subían:
+  // tras un wipe o cambio de cuenta NUNCA volvían (pérdida de datos).
   try {
     onProgress?.('Sincronizando rutinas…')
-    const { getAllRoutines, getActiveRoutineId } = await import('@/services/storage/routineStore')
+    const { getAllRoutines, getActiveRoutineId, saveAllRoutines } = await import('@/services/storage/routineStore')
+    const ref = doc(fsdb, 'users', uid, 'meta', 'routines')
+    // --- download: solo si el local quedó vacío (restore post-wipe/cambio de
+    // cuenta). Nunca se pisa una rutina local existente: así una eliminación
+    // local no resucita y una subida no se pierde. ---
+    try {
+      const snap = await getDocs(collection(fsdb, 'users', uid, 'meta'))
+      let remoteList: any[] = []
+      let remoteActive: string | null = null
+      snap.forEach((d) => {
+        if (d.id !== 'routines') { return }
+        const data = d.data() as { list?: unknown; activeId?: unknown }
+        remoteList = (Array.isArray(data.list) ? data.list : []).filter((r: any) => typeof r?.id === 'string')
+        if (typeof data.activeId === 'string') { remoteActive = data.activeId }
+      })
+      if (remoteList.length > 0 && (await getAllRoutines()).length === 0) {
+        const ids = new Set(remoteList.map((r: any) => r.id))
+        const activeId = remoteActive && ids.has(remoteActive) ? remoteActive : remoteList[0].id
+        await saveAllRoutines(remoteList, activeId)
+        downloaded += remoteList.length
+        tables.push('meta/routines')
+      }
+    } catch { /* sin conexión o sin permiso */ }
+    // --- upload: local -> nube ---
     const list = await getAllRoutines()
-    const activeId = await getActiveRoutineId()
     if (list.length > 0) {
-      const ref = doc(fsdb, 'users', uid, 'meta', 'routines')
+      const activeId = await getActiveRoutineId()
       await setDoc(ref, { list, activeId, updatedAt: new Date().toISOString() }, { merge: true })
       uploaded += 1
       tables.push('meta/routines')
@@ -278,7 +307,7 @@ export async function syncAll(
   try {
     localStorage.setItem(LAST_SYNC_KEY, at)
   } catch {}
-  return { uploaded, downloaded, deleted, tables, at, conflicts: conflicts.slice(0, 50) }
+  return { uploaded, downloaded, deleted, tables, at, conflicts: conflicts.slice(0, 50), uploadFailed }
 }
 
 // ¿Hay datos locales que mostrar? Decide si el arranque debe ESPERAR el

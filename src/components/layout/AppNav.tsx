@@ -6,7 +6,10 @@ import { AltheaIcon, type AltheaIconName } from '@/components/brand/AltheaIconRe
 import { useVisibleSections } from '@/hooks/useVisibleSections'
 import { accentSectionForPath } from '@/components/navigation/sections'
 
-export const MOBILE_NAV_OFFSET = 'calc(env(safe-area-inset-bottom, 0px) + 74px)'
+// Altura reservada por la barra móvil: usa la medida real publicada por
+// ResizeObserver (--mobile-nav-total-height) y cae al fallback estático solo
+// antes de la primera medición.
+export const MOBILE_NAV_OFFSET = 'var(--mobile-nav-total-height, calc(env(safe-area-inset-bottom, 0px) + 76px))'
 
 const ICON_MAP: Record<string, AltheaIconName> = {
   home: 'inicio',

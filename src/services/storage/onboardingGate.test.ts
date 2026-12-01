@@ -52,4 +52,24 @@ describe('onboardingGate — no reinicializa perfiles existentes', () => {
     expect(p?.email).toBe('nico@mail.com')
     expect(p?.updatedAt).toBe(stamp)
   })
+
+  it('sello por uid: con perfil completado queda marcado en localStorage', async () => {
+    await db.userProfile.put({ id: 'me', onboardingDone: true, email: 'nico@mail.com' } as never)
+    expect(await resolveOnboardingGate('nico@mail.com', 'uid-1')).toBe(false)
+    expect(localStorage.getItem('althea:profileDone:uid-1')).toBe('1')
+    // Otro uid no hereda el sello.
+    expect(localStorage.getItem('althea:profileDone:uid-2')).toBeNull()
+  })
+
+  it('perfil perdido (wipe/cambio de cuenta) con sello: NO repite onboarding', async () => {
+    // Simula el sello que quedó de una sesión anterior con el perfil completo.
+    localStorage.setItem('althea:profileDone:uid-1', '1')
+    expect(await db.userProfile.get('me')).toBeUndefined()
+    expect(await resolveOnboardingGate('nico@mail.com', 'uid-1')).toBe(false)
+  })
+
+  it('perfil perdido sin sello (dispositivo nuevo): sigue pidiendo onboarding', async () => {
+    expect(await resolveOnboardingGate('nico@mail.com', 'uid-nuevo')).toBe(true)
+    expect(localStorage.getItem('althea:profileDone:uid-nuevo')).toBeNull()
+  })
 })

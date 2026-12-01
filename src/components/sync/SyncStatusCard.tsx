@@ -84,6 +84,7 @@ export function SyncStatusCard() {
         `Listo: ${summary.done.length + full.uploaded} subidos, ${full.downloaded} bajados` +
         (conflicts > 0 ? `, ${conflicts} conflicto(s) preservados sin sobrescribir` : '') +
         (summary.failed.length > 0 ? `, ${summary.failed.length} con error (reintentables)` : '') +
+        (full.uploadFailed.length > 0 ? `, ${full.uploadFailed.length} tabla(s) sin subir (se reintenta)` : '') +
         '.'
       )
     } catch (e) {

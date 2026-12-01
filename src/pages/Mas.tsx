@@ -191,36 +191,37 @@ export default function Mas(){
                         </AltheaCard>
                       </Link>
                     ))}
+                    {/* Card-boton (no enlace): abre el modal de notificaciones
+                        sin entrar en MAS_GROUPS ni en el sidebar. */}
+                    {g.title === 'Persona' && (
+                      <button
+                        type="button"
+                        ref={notificationButtonRef}
+                        onClick={() => setShowNotifModal(true)}
+                        className="w-full min-h-[56px] text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 rounded-xl"
+                      >
+                        <AltheaCard level={2} padding="sm" hover className="h-full">
+                          <div className="flex items-center gap-3">
+                            <SemanticIcon name="notifications_active" size={20} className="text-[20px] text-accent shrink-0" />
+                            <p className="font-body-md text-[15px] leading-snug text-on-surface font-medium flex-1 min-w-0 whitespace-normal break-words">Notificaciones y recordatorios</p>
+                            <SemanticIcon name="chevron_right" size={20} className="text-[20px] text-on-surface-variant shrink-0" />
+                          </div>
+                        </AltheaCard>
+                      </button>
+                    )}
                   </div>
                 </div>
               )
             })}
           </section>
 
-      {/* ═══ CONFIGURACIÓN GENERAL ═══ */}
-      <section aria-label="Configuración general">
-            <AltheaCardHeader title="Configuración" subtitle="Recordatorios y avisos" icon="notifications_active" />
-            <AltheaCard level={2} padding="md">
-              <button
-                type="button"
-                ref={notificationButtonRef}
-                onClick={() => setShowNotifModal(true)}
-                className="w-full min-h-[48px] flex items-center justify-between gap-2 px-4 py-3 rounded-xl bg-surface-container-high border border-outline-variant hover:border-primary/50 transition-colors text-left"
-              >
-                <span className="flex items-center gap-2">
-                  <SemanticIcon name="notifications_active" size={20} className="text-primary" />
-                  <span className="font-body-md text-[15px] text-on-surface font-medium">Notificaciones y recordatorios</span>
-                </span>
-                <SemanticIcon name="chevron_right" size={20} className="text-on-surface-variant shrink-0" />
-              </button>
-              <p className="font-body-sm text-xs text-on-surface-variant mt-2">Configurá horarios, títulos y activación de recordatorios diarios.</p>
-            </AltheaCard>
-      </section>
-
       {showNotifModal && (
+        /* althea-modal va en el WRAPPER (overlay): es la clase que lo saca del
+           stacking context de .shell-content (z-10) para que la nav móvil
+           (z-50) no tape el pie del panel. */
         <div
           data-modal-open="true"
-          className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/60 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
+          className="althea-modal fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-black/60 px-3 pt-[max(12px,env(safe-area-inset-top))] pb-[max(12px,env(safe-area-inset-bottom))] sm:items-center sm:p-4"
           onClick={() => setShowNotifModal(false)}
         >
           <div
@@ -229,7 +230,7 @@ export default function Mas(){
             aria-labelledby="mas-notif-title"
             onKeyDown={handleNotificationDialogKeyDown}
             tabIndex={-1}
-            className="althea-modal w-full max-w-lg max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain rounded-2xl bg-surface-container border border-outline-variant p-3 sm:p-5 space-y-4"
+            className="w-full max-w-lg max-h-full overflow-y-auto overscroll-contain rounded-2xl bg-surface-container border border-outline-variant p-3 sm:p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-2">
