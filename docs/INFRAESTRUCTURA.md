@@ -43,6 +43,8 @@ Firebase Hosting no es el frontend de producción. Su configuración de staging 
   1. request.auth.token.email_verified == true.
   2. El UID figura en el documento privado admins/uids, campo uids (array).
 - Los clientes no pueden leer ni modificar admins/uids.
+- El workflow `.github/workflows/deploy-firestore-production.yml` valida las reglas con la suite completa de emuladores y luego publica únicamente `firestore.rules` en `althea-4b1d0`. No despliega Hosting, Functions ni datos.
+- La publicación requiere el secreto de GitHub `FIREBASE_SERVICE_ACCOUNT_JSON`, correspondiente a una cuenta de servicio con el rol mínimo `Firebase Rules Admin (roles/firebaserules.admin)`. No guardar credenciales en el repositorio ni compartirlas por chat.
 - Antes de desplegar las reglas en producción, el propietario debe provisionar los UID autorizados desde Firebase Console o Admin SDK. La guía está en docs/CIERRE_PROYECTO.md.
 
 ## 5. Datos locales y compatibilidad
@@ -80,7 +82,7 @@ No integrar si alguna comprobación falla.
 
 1. Aprobar CI y revisión del diff.
 2. Provisionar el UID administrativo en Firebase si aún no existe.
-3. Desplegar firestore.rules mediante Firebase CLI o la integración autorizada.
+3. Ejecutar el workflow `Deploy Firestore production rules` desde `main`, con confirmación `DEPLOY-FIRESTORE-RULES`; exige el secreto `FIREBASE_SERVICE_ACCOUNT_JSON` y publica solo las reglas Firestore.
 4. Integrar a main; Cloudflare Pages publica el frontend.
 5. Verificar inicio, navegación, búsqueda, datos locales, login y Coach IA en producción.
 6. Si falla el frontend, revertir el commit y volver a publicar la versión anterior de Pages. Si falla una regla, restaurar la versión anterior de firestore.rules y desplegarla.

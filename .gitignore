@@ -45,3 +45,5 @@ muscle-atlas-diagnostic.json
 playwright-report/
 test-results/
 qa-evidencias/
+# Credenciales temporales generadas por google-github-actions/auth
+gha-creds-*.json

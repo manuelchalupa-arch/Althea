@@ -1,0 +1,100 @@
+name: Deploy Firestore production rules
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: 'Escribí DEPLOY-FIRESTORE-RULES para publicar únicamente las reglas de Firestore'
+        required: true
+        type: choice
+        options:
+          - NO
+          - DEPLOY-FIRESTORE-RULES
+        default: 'NO'
+
+concurrency:
+  group: althea-firestore-rules-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-firestore-rules:
+    name: Validate and deploy production Firestore rules
+    if: >-
+      github.event_name == 'workflow_dispatch'
+      && github.ref == 'refs/heads/main'
+      && inputs.confirm_production == 'DEPLOY-FIRESTORE-RULES'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Verify explicit production authorization on main
+        env:
+          CONFIRM: ${{ inputs.confirm_production }}
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main" || { echo "::error::Solo se puede publicar desde main."; exit 1; }
+          test "$CONFIRM" = "DEPLOY-FIRESTORE-RULES" || { echo "::error::Falta confirmación explícita."; exit 1; }
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Set up Java for Firebase emulators
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate Firestore rules against the complete emulator suite
+        env:
+          E2E_EMULATOR: '1'
+          VITE_FIREBASE_PROJECT_ID: demo-althea
+          VITE_FIREBASE_API_KEY: demo-api-key
+          FIREBASE_STAGING_PROJECT_ID: demo-althea
+          FIREBASE_PRODUCTION_PROJECT_ID: demo-althea-production
+        run: >-
+          npx --yes firebase-tools@15.37.0 emulators:exec
+          --project demo-althea
+          --only auth,firestore
+          "node scripts/firestore-isolation-e2e.mjs
+          && node scripts/firestore-groups-e2e.mjs
+          && node scripts/firestore-groups-transaction-e2e.mjs
+          && node scripts/firestore-programming-e2e.mjs
+          && node scripts/firestore-results-e2e.mjs
+          && node scripts/firestore-coaches-e2e.mjs"
+
+      - name: Require Firebase production rules credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::error::Falta el secreto FIREBASE_SERVICE_ACCOUNT_JSON. Configurá una cuenta de servicio de althea-4b1d0 con el rol Firebase Rules Admin (roles/firebaserules.admin) y guardá su JSON como secreto del repositorio."
+            exit 1
+          fi
+
+      - name: Authenticate to Google Cloud with the restricted service account
+        uses: google-github-actions/auth@v3
+        with:
+          project_id: althea-4b1d0
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
+          create_credentials_file: true
+          export_environment_variables: true
+
+      - name: Verify Firebase credentials are available
+        run: |
+          test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" || { echo "::error::Google ADC no quedó configurado."; exit 1; }
+          test -s "$GOOGLE_APPLICATION_CREDENTIALS" || { echo "::error::No se encontró el archivo temporal de credenciales."; exit 1; }
+
+      - name: Deploy ONLY Firestore security rules to production
+        run: >-
+          npx --yes firebase-tools@15.37.0 deploy
+          --only firestore:rules
+          --project althea-4b1d0
+          --non-interactive
