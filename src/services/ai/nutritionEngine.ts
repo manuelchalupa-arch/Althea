@@ -333,6 +333,7 @@ export interface MacroSuggestion {
 }
 
 type MealSlot = 'morning' | 'midday' | 'afternoon' | 'night'
+export type MacroTempPreference = 'hot' | 'cold'
 
 function mealSlotForHour(hour: number): MealSlot {
   if (hour >= 5 && hour <= 10) { return 'morning' }
@@ -341,40 +342,68 @@ function mealSlotForHour(hour: number): MealSlot {
   return 'night'
 }
 
-// Opciones por macro y franja horaria (la hora decide la franja internamente;
-// el texto solo muestra el alimento, nunca la franja).
-const MACRO_OPTIONS: Record<MealSlot, Record<MacroSuggestion['key'], string[]>> = {
+// Opciones por franja, preferencia térmica y macro (solo alimento, sin texto de momento).
+const MACRO_OPTIONS: Record<MealSlot, Record<MacroTempPreference, Record<MacroSuggestion['key'], string[]>>> = {
   morning: {
-    protein: ['Yogur griego', 'Huevos revueltos', 'Ricota fresca', 'Leche con proteína'],
-    carbs: ['Avena con fruta', 'Tostadas integrales', 'Banana', 'Pan integral'],
-    fat: ['Frutos secos', 'Mantequilla de maní', 'Palta', 'Semillas de chía'],
+    hot: {
+      protein: ['Huevos revueltos', 'Omelette de queso', 'Leche tibia con cacao', 'Yogur tibio con granola'],
+      carbs: ['Avena caliente', 'Tostadas integrales', 'Pan integral tostado', 'Porridge de avena'],
+      fat: ['Mantequilla de maní', 'Frutos secos', 'Semillas de chía', 'Aceite de oliva'],
+    },
+    cold: {
+      protein: ['Yogur griego', 'Ricota fresca', 'Batido de proteína', 'Queso fresco'],
+      carbs: ['Fruta de estación', 'Granola con yogur', 'Tostadas integrales', 'Banana'],
+      fat: ['Palta', 'Frutos secos', 'Semillas de chía', 'Mantequilla de maní'],
+    },
   },
   midday: {
-    protein: ['Pechuga de pollo', 'Atún al natural', 'Carne magra', 'Lentejas'],
-    carbs: ['Arroz integral', 'Papa al horno', 'Quinoa', 'Fideos integrales'],
-    fat: ['Aceite de oliva', 'Palta', 'Olivas', 'Frutos secos'],
+    hot: {
+      protein: ['Pechuga de pollo a la plancha', 'Carne magra salteada', 'Lentejas guisadas', 'Pescado al horno'],
+      carbs: ['Arroz integral', 'Papa al horno', 'Fideos integrales', 'Quinoa tibia'],
+      fat: ['Aceite de oliva', 'Palta', 'Frutos secos', 'Semillas de girasol'],
+    },
+    cold: {
+      protein: ['Atún al natural', 'Pollo frío en ensalada', 'Huevo duro', 'Queso fresco'],
+      carbs: ['Ensalada de quinoa', 'Ensalada de arroz', 'Papa fría en ensalada', 'Tostadas integrales'],
+      fat: ['Palta', 'Aceite de oliva', 'Olivas', 'Frutos secos'],
+    },
   },
   afternoon: {
-    protein: ['Yogur griego', 'Queso fresco', 'Batido de proteína', 'Huevo duro'],
-    carbs: ['Fruta de estación', 'Tostadas de arroz', 'Avena', 'Barrita de cereal'],
-    fat: ['Almendras', 'Nueces', 'Mantequilla de maní', 'Semillas'],
+    hot: {
+      protein: ['Leche tibia con proteína', 'Yogur tibio', 'Huevo revuelto', 'Queso fundido light'],
+      carbs: ['Avena caliente', 'Tostadas integrales', 'Pan integral tostado', 'Torta de arroz tibia'],
+      fat: ['Mantequilla de maní', 'Frutos secos', 'Semillas', 'Almendras'],
+    },
+    cold: {
+      protein: ['Yogur griego', 'Queso fresco', 'Batido de proteína', 'Huevo duro'],
+      carbs: ['Fruta de estación', 'Tostadas de arroz', 'Barrita de cereal', 'Banana'],
+      fat: ['Almendras', 'Nueces', 'Mantequilla de maní', 'Semillas'],
+    },
   },
   night: {
-    protein: ['Pescado al horno', 'Pollo a la plancha', 'Tofu', 'Huevos'],
-    carbs: ['Verduras asadas', 'Batata', 'Arroz', 'Ensalada con legumbres'],
-    fat: ['Aceite de oliva', 'Palta', 'Frutos secos', 'Semillas de girasol'],
+    hot: {
+      protein: ['Pollo a la plancha', 'Pescado al horno', 'Tofu salteado', 'Huevos revueltos'],
+      carbs: ['Verduras asadas', 'Batata al horno', 'Sopa de verduras', 'Arroz integral'],
+      fat: ['Aceite de oliva', 'Palta', 'Frutos secos', 'Semillas de girasol'],
+    },
+    cold: {
+      protein: ['Atún al natural', 'Yogur griego', 'Queso fresco', 'Huevo duro'],
+      carbs: ['Ensalada con legumbres', 'Ensalada de verduras', 'Tostadas integrales', 'Fruta de estación'],
+      fat: ['Aceite de oliva', 'Palta', 'Frutos secos', 'Olivas'],
+    },
   },
 }
 
 function pickMacroFood(
   key: MacroSuggestion['key'],
   slot: MealSlot,
+  pref: MacroTempPreference,
   tick: number,
   allergies: string[],
   disliked: string[],
 ): string {
-  const pool = MACRO_OPTIONS[slot][key].filter(f => passesRestrictions(f, allergies, disliked))
-  const safe = pool.length > 0 ? pool : MACRO_OPTIONS[slot][key]
+  const pool = MACRO_OPTIONS[slot][pref][key].filter(f => passesRestrictions(f, allergies, disliked))
+  const safe = pool.length > 0 ? pool : MACRO_OPTIONS[slot][pref][key]
   return safe[tick % safe.length]
 }
 
@@ -387,15 +416,18 @@ export function buildMacroSuggestions(input: {
   hour?: number
   /** Contador de refresh: cicla opciones dentro de la franja. */
   tick?: number
+  /** Preferencia térmica: caliente o frío/ambiente. */
+  tempPreference?: MacroTempPreference
 }): MacroSuggestion[] | null {
   const { goals } = input
   if (!goals) { return null }
   const slot = mealSlotForHour(input.hour ?? new Date().getHours())
   const tick = Math.max(0, Math.floor(input.tick ?? 0))
+  const pref: MacroTempPreference = input.tempPreference === 'hot' ? 'hot' : 'cold'
   const allergies = input.allergies ?? []
   const disliked = input.dislikedFoods ?? []
 
-  const pick = (key: MacroSuggestion['key']) => pickMacroFood(key, slot, tick, allergies, disliked)
+  const pick = (key: MacroSuggestion['key']) => pickMacroFood(key, slot, pref, tick, allergies, disliked)
   return [
     { key: 'protein', title: 'Proteínas', detail: pick('protein'), color: MACRO_SUGGESTION_COLORS.protein },
     { key: 'carbs', title: 'Carbohidratos', detail: pick('carbs'), color: MACRO_SUGGESTION_COLORS.carbs },

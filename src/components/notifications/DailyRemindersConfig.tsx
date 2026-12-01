@@ -67,7 +67,7 @@ export function DailyRemindersConfig() {
   return (
     <div className="space-y-3">
       {configs.map(c => (
-        <div key={c.id} className="rounded border border-outline-variant/40 bg-surface-container p-3 space-y-2">
+        <div key={c.id} className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 space-y-2 shadow-al-sm">
           <div className="flex items-center gap-2 justify-between">
             <span className="font-label-caps text-[10px] uppercase text-secondary">{c.type}</span>
             <label className="flex items-center gap-1 font-body-sm text-xs">
@@ -128,7 +128,7 @@ export function DailyRemindersConfig() {
       ))}
       <div className="flex gap-2 flex-wrap">
         {TYPES.map(t => (
-          <button key={t} onClick={() => handleCreate(t)} className="px-3 py-1.5 rounded border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">
+          <button key={t} onClick={() => handleCreate(t)} className="px-3 py-1.5 rounded-lg border border-outline-variant/40 bg-surface-container-low font-label-caps text-[10px] uppercase text-on-surface-variant shadow-al-sm">
             + {t}
           </button>
         ))}

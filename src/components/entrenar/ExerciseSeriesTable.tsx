@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 import SemanticIcon from '../ui/SemanticIcon';
 import { toDateKey } from '@/utils/dates'
 import { parseLoad, toKg, fromKg, formatLoad, roundLoad } from '@/services/training/loadModel'
+import { exercisePurpose } from '@/utils/stretching'
 
 const EX_STATE_KEY = (today:string, exId:string) => `exstate:${today}:${exId}`
 
@@ -45,6 +46,9 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
   const [loaded,setLoaded]=useState(false)
   const [lastSession,setLastSession]=useState<{date:string; sets:{setNumber:number;weight:number;reps:number}[]} | null>(null)
   const [prevSessions,setPrevSessions]=useState<{date:string; totalVolume:number; setsCount:number}[]>([])
+  const purpose = exercisePurpose({ ...(exInfo || {}), id: exerciseId, name: exInfo?.name || '' })
+  const isCardio = /cardio/i.test(String(exInfo?.muscle || exInfo?.category || exInfo?.name || exerciseId))
+  const yellowTone = purpose === 'stretch' || purpose === 'mobility' || purpose === 'warmup' || isCardio
 
   const migrateDraftOnce = useCallback(()=>{
     try{
@@ -284,22 +288,27 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
                   isDone
                     ? 'bg-primary-container/5'
                     : isActive
-                      ? 'bg-secondary/5'
+                      ? (yellowTone ? 'bg-[var(--althea-stretch)]/15 ring-1 ring-inset ring-[var(--althea-stretch)]/30' : 'bg-secondary/15 ring-1 ring-inset ring-secondary/30')
                       : ''
                 }`}>
-                  <td className={`py-2.5 px-1 font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? 'text-secondary' : 'text-outline'}`}>
+                  <td className={`py-2.5 px-1 font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? (yellowTone ? 'text-[var(--althea-stretch)] font-bold' : 'text-secondary font-bold') : 'text-outline'}`}>
                     {roman}
                     {planFor.setType && planFor.setType !== 'NORMAL' && (
                       <span className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90" title={`Tipo de serie: ${planFor.setType}`}>{String(planFor.setType).replace(/_/g,' ')}</span>
                     )}
+                    {(prevSet || (ref && !ref.isSeed)) && (
+                      <span className="block sm:hidden mt-0.5 text-[10px] italic text-on-surface-variant/60 font-normal leading-tight whitespace-nowrap">
+                        {prevSet ? `${prevSet.weight}kg × ${prevSet.reps}` : `${ref.weight}kg × ${ref.reps}`}
+                      </span>
+                    )}
                   </td>
-                  <td className="py-2.5 px-2 text-[12px] text-on-surface-variant whitespace-nowrap hidden sm:table-cell">
+                  <td className="py-2.5 px-2 text-[12px] italic text-on-surface-variant/60 whitespace-nowrap hidden sm:table-cell">
                     {prevSet ? (
                       <span>{prevSet.weight}kg × {prevSet.reps}</span>
                     ) : ref && !ref.isSeed ? (
                       <span>{ref.weight}kg × {ref.reps}</span>
                     ) : (
-                      <span className="text-outline">sin datos</span>
+                      <span className="text-outline/60 not-italic">sin datos</span>
                     )}
                   </td>
                   <td className="py-2.5 px-2">
@@ -316,7 +325,7 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
                             dirtyRef.current.r.add(si)
                             setReps({...reps, [si]: v === '' ? null : Number(v)})
                           }}
-                          className={`w-full min-w-[48px] py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] text-on-surface text-center ${rModes[si] ? 'pl-5 pr-2' : 'px-2'}`}
+                          className={`w-full min-w-[48px] py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] font-semibold text-on-surface text-center ${rModes[si] ? 'pl-5 pr-2' : 'px-2'}`}
                           inputMode="numeric"
                           aria-label={`repeticiones serie ${si+1}`}
                         />
@@ -369,7 +378,7 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
                           setWeights((prev)=>({...prev, [si]: rounded}))
                         }}
                         onBlur={()=>{ setWeightText((prev)=>{ const n={...prev}; delete n[si]; return n }) }}
-                        className="w-full min-w-[48px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] text-on-surface text-center"
+                        className="w-full min-w-[48px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] font-semibold text-on-surface text-center"
                         inputMode="decimal"
                         aria-label={`kilogramos serie ${si+1}`}
                       />
@@ -392,7 +401,7 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
                           type="checkbox"
                           checked={!!rModes[si]}
                           onChange={e=>setRModes({...rModes, [si]: e.target.checked})}
-                          className="w-4 h-4 accent-secondary"
+                          className={`w-4 h-4 ${yellowTone ? 'accent-[var(--althea-stretch)]' : 'accent-secondary'}`}
                           aria-label={`modo R serie ${si+1}`}
                         />
                         R
@@ -409,7 +418,7 @@ export default function ExerciseSeriesTable({ exerciseId, today, sets, plannedRe
                           // Color de éxito SOLO si el guardado confirmó (false = no guardó).
                           if(res !== false) { setOkSets(prev=> ({ ...prev, [si]: true })) }
                         }catch{ /* guardado falló: el color no cambia y se puede reintentar */ }
-                      }} aria-label={`Confirmar serie ${si+1}`} title="Registrar serie" className={`px-2 py-3 min-h-[48px] rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 ${okSets[si] ? 'bg-primary text-on-primary' : 'bg-secondary text-on-secondary-fixed'}`}>
+                      }} aria-label={`Confirmar serie ${si+1}`} title="Registrar serie" className={`px-2 py-3 min-h-[48px] rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}>
                         OK
                       </button>
                     </div>

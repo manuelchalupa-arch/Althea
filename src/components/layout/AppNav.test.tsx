@@ -16,7 +16,7 @@ describe('AppNav — móvil: cinco destinos permanentes', () => {
     localStorage.clear()
   })
 
-  it('sin sesión mantiene los cinco destinos permanentes', async () => {
+  it('sin sesión oculta Entrenar y mantiene los demás destinos', async () => {
     render(
       <MemoryRouter>
         <AppNav />
@@ -25,17 +25,14 @@ describe('AppNav — móvil: cinco destinos permanentes', () => {
     await waitFor(() => {
       expect(screen.getAllByLabelText('Inicio').length).toBeGreaterThan(0)
     }, { timeout: 8000 })
-    // La barra móvil conserva los cinco destinos, incluso sin sesión activa.
     const mobileBar = document.querySelector('.app-mobile-nav')
     expect(mobileBar).not.toBeNull()
     const labels = Array.from(mobileBar!.querySelectorAll('.althea-nav--bar a')).map(a => a.getAttribute('aria-label'))
-    expect(labels).toEqual(['Inicio', 'Entrenar', 'Nutrición', 'CrossFit', 'Más'])
-    // Un único nav semántico evita dos barras fijas superpuestas.
+    expect(labels).toEqual(['Inicio', 'Nutrición', 'CrossFit', 'Más'])
     expect(mobileBar!.querySelectorAll('nav')).toHaveLength(1)
-    // Escritorio usa el mismo grupo principal y orden; Progreso queda en módulos.
     const desktopNav = document.querySelector('aside[aria-label="Menú lateral"] nav[aria-label="Navegación principal"]')
     expect(Array.from(desktopNav!.querySelectorAll('.althea-nav-item__label')).map(el => el.textContent)).toEqual([
-      'Inicio', 'Entrenar', 'Nutrición', 'CrossFit', 'Más',
+      'Inicio', 'Nutrición', 'CrossFit', 'Más',
     ])
     expect(screen.getAllByLabelText('Progreso').length).toBeGreaterThan(0)
   })

@@ -203,7 +203,7 @@ export default function Mas(){
                         <AltheaCard level={2} padding="sm" hover className="h-full">
                           <div className="flex items-center gap-3">
                             <SemanticIcon name="notifications_active" size={20} className="text-[20px] text-accent shrink-0" />
-                            <p className="font-body-md text-[15px] leading-snug text-on-surface font-medium flex-1 min-w-0 whitespace-normal break-words">Notificaciones y recordatorios</p>
+                            <p className="font-body-md text-[15px] leading-snug text-on-surface font-medium flex-1 min-w-0 whitespace-normal break-words">Notificación y recordatorio</p>
                             <SemanticIcon name="chevron_right" size={20} className="text-[20px] text-on-surface-variant shrink-0" />
                           </div>
                         </AltheaCard>
@@ -230,17 +230,17 @@ export default function Mas(){
             aria-labelledby="mas-notif-title"
             onKeyDown={handleNotificationDialogKeyDown}
             tabIndex={-1}
-            className="w-full max-w-lg max-h-full overflow-y-auto overscroll-contain rounded-2xl bg-surface-container border border-outline-variant p-3 sm:p-5 space-y-4"
+            className="w-full max-w-lg max-h-full overflow-y-auto overscroll-contain rounded-2xl bg-surface/90 backdrop-blur-md border border-outline-variant p-4 sm:p-5 space-y-3 shadow-al-md"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-2">
-              <h2 id="mas-notif-title" className="min-w-0 font-headline-lg text-lg text-on-surface font-semibold">Notificaciones y recordatorios</h2>
+            <div className="relative flex items-center justify-center min-h-[44px]">
+              <h2 id="mas-notif-title" className="font-headline-lg text-base font-semibold text-on-surface text-center px-10">Notificación y recordatorio</h2>
               <button
                 type="button"
                 ref={notificationCloseRef}
                 onClick={() => setShowNotifModal(false)}
-                aria-label="Cerrar notificaciones y recordatorios"
-                className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-colors shrink-0"
+                aria-label="Cerrar notificación y recordatorio"
+                className="absolute right-0 min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-surface-container-high transition-colors"
               >
                 <SemanticIcon name="close" size={18} />
               </button>

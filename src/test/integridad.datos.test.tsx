@@ -370,14 +370,14 @@ describe('Render de páginas no muta datos (Etapa 9)', () => {
   it('Más mantiene accesibles sus accesos y abre un diálogo de notificaciones usable en móvil', async () => {
     render(<MemoryRouter><Mas /></MemoryRouter>)
 
-    const openButton = await screen.findByRole('button', { name: /notificaciones y recordatorios/i })
+    const openButton = await screen.findByRole('button', { name: /notificación y recordatorio/i })
     expect(openButton.className).toContain('min-h-[56px]')
 
     fireEvent.click(openButton)
-    const dialog = await screen.findByRole('dialog', { name: 'Notificaciones y recordatorios' })
+    const dialog = await screen.findByRole('dialog', { name: 'Notificación y recordatorio' })
     expect(dialog.getAttribute('aria-modal')).toBe('true')
 
-    const closeButton = screen.getByRole('button', { name: 'Cerrar notificaciones y recordatorios' })
+    const closeButton = screen.getByRole('button', { name: 'Cerrar notificación y recordatorio' })
     expect(closeButton.className).toContain('min-h-[44px]')
 
     const focusable = dialog.querySelectorAll<HTMLElement>(
@@ -393,7 +393,7 @@ describe('Render de páginas no muta datos (Etapa 9)', () => {
 
     fireEvent.keyDown(window, { key: 'Escape' })
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Notificaciones y recordatorios' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('dialog', { name: 'Notificación y recordatorio' })).not.toBeInTheDocument()
     })
   }, 30000)
 

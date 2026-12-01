@@ -4,6 +4,7 @@ import { NAV_ITEMS, MAS_GROUPS, type NavItem } from '@/components/brand/icons'
 import { AltheaNav, type AltheaNavEntry } from '@/components/navigation/AltheaNav'
 import { AltheaIcon, type AltheaIconName } from '@/components/brand/AltheaIconRegistry'
 import { useVisibleSections } from '@/hooks/useVisibleSections'
+import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession'
 import { accentSectionForPath } from '@/components/navigation/sections'
 
 // Altura reservada por la barra móvil: usa la medida real publicada por
@@ -50,6 +51,7 @@ export default function AppNav() {
     } catch { return false }
   })
   const { isVisible } = useVisibleSections()
+  const { hasActiveSession } = useActiveTrainingSession()
   const { pathname } = useLocation()
 
   // Publica el offset de la barra móvil como variable CSS para que los FAB
@@ -82,13 +84,12 @@ export default function AppNav() {
     }
   }, [])
 
-  // Los cinco destinos principales son permanentes en móvil y escritorio.
-  // La pantalla Entrenar muestra su estado vacío cuando no existe sesión activa;
-  // el acceso no desaparece de la navegación.
+  // Entrenar solo aparece cuando hay sesión activa; al finalizar desaparece.
   const primaryOrder = ['home', 'training', 'nutrition', 'crossfit', 'more']
   const primaryItems = primaryOrder
     .map(icon => NAV_ITEMS.find(item => item.icon === icon))
     .filter((item): item is NavItem => Boolean(item))
+    .filter(item => item.to !== '/entrenar' || hasActiveSession)
   // Deduplicar por ICONO, no por ruta: '/progreso' y '/progresos' son dos
   // strings que renderizan la misma pagina (Progreso.tsx). Comparar por icono
   // cubre ese caso y cualquier alias futuro.
@@ -100,12 +101,12 @@ export default function AppNav() {
 
   const primaryEntries = primaryItems.map(toAltheaEntry)
   const moduleEntries = modules.map(toAltheaEntry)
-  // Móvil: 5 destinos fijos. CrossFit va inmediatamente después de Nutrición;
-  // Progreso/Calendario/etc. se alcanzan desde Más.
+  // Móvil: destinos fijos; Entrenar solo con sesión activa.
   const mobileOrder = ['home', 'training', 'nutrition', 'crossfit', 'more']
   const mobileEntries = mobileOrder
     .map(icon => NAV_ITEMS.find(item => item.icon === icon))
     .filter((item): item is NavItem => Boolean(item))
+    .filter(item => item.to !== '/entrenar' || hasActiveSession)
     .map(toAltheaEntry)
 
   const toggle = () => {

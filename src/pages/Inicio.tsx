@@ -13,7 +13,7 @@ import { WaterBottle } from '@/components/recovery/WaterBottle'
 import GymPaymentCard from '@/components/gym/GymPaymentCard'
 import ScienceTip from '@/components/home/ScienceTip'
 import { AltheaPanel } from '@/components/althea'
-import { getOverrideDay, getChangedData, setOverride, removeOverride, migrateSessionOverridesFromLocalStorage, getDayNotDone, setDayNotDone } from '@/services/storage/sessionOverrideStore'
+import { getOverrideDay, getChangedData, setOverride, removeOverride, migrateSessionOverridesFromLocalStorage, getDayNotDone } from '@/services/storage/sessionOverrideStore'
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession'
 import { useVisibleSections } from '@/hooks/useVisibleSections'
 import { todayKey, daysBetween, parseLocalDateKey, toLocalDateKey, weekdayOfKey, addDaysToKey, toDateKey, isDateKey, weekStartKey } from '@/utils/dates'
@@ -452,16 +452,6 @@ export default function Inicio(){
     }catch{ /* el usuario permanece en Inicio y puede reintentar */ }
     finally{ startingRef.current = false }
   }
-  // Día no entrenado: se marca en calendario sin crear sesión ficticia ni
-  // calorías. Es reversible y el próximo entreno sigue siendo el siguiente día.
-  const markNotDone = async (notDone: boolean) => {
-    try {
-      await setDayNotDone(todayStr, notDone)
-      setDayStatus(prev => ({ ...prev, [todayStr]: { ...prev[todayStr], notDone } }))
-      window.dispatchEvent(new Event('routineChange'))
-    } catch { /* noop */ }
-  }
-
   const ratifyRoutine = async () => {
     try {
       const { getAllRoutines, getActiveRoutineId, saveAllRoutines } = await import('@/services/storage/routineStore')
@@ -727,73 +717,28 @@ export default function Inicio(){
               Día de descanso: se oculta la tarjeta completa (puntos 5-7),
               salvo que haya una sesión completada que deba seguir visible. */}
           {(!isRest || todayCompleted) && (
-          <div className="domain-training lg:col-span-2 border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 mb-1">
-                  <span className="px-2 py-0.5 rounded bg-primary-container/30 text-primary border border-primary/30 font-label-caps text-[10px]">Sesión principal</span>
-                  {!isRest && <span className="text-[12px] text-on-surface-variant">{activeMethodName || agenda.name}</span>}
-                </div>
-                <h2 className="font-headline-md text-headline-sm font-semibold text-on-surface">
-                  {isRest ? 'Día de Recuperación Sacra' : `Sesión N.º ${agenda.n}: ${agenda.name}`}
-                </h2>
-                <p className="text-body-sm text-on-surface-variant">
-                  {isRest ? 'Descanso activo — sauna, movilidad y reflexión' : `${exNames.length} ejercicios · ${exNames.reduce((a,e)=>a+e.sets,0)} series · ${activeMethodName || 'Enfoque hipertrofia clásica'}`}
-                </p>
-                {isOverridden && <p className="font-label-caps text-[10px] text-secondary mt-1">Cambiado: original N.º {rawAgenda.n} {rawAgenda.name}</p>}
+          <div className="domain-training lg:col-span-2 border border-outline-variant/40 rounded-2xl p-4 sm:p-5 min-w-0 shadow-al-sm bg-surface-container">
+            {todayCompleted ? (
+              <div data-testid="inicio-start-done" className="flex items-center justify-center gap-2 py-1">
+                <SemanticIcon name="check_circle" size={18} className="text-primary" />
+                <span className="font-label-md text-[12px] font-semibold uppercase tracking-wider text-primary">Sesión completada</span>
               </div>
-              <div className="shrink-0 flex flex-col gap-2">
-                {todayCompleted && (
-                  <span data-testid="inicio-start-done" className="flex items-center gap-2 px-4 py-2 rounded-xl bg-primary-container/40 border border-primary/40 text-primary font-label-md font-semibold">
-                    <SemanticIcon name="check_circle" size={16} />
-                    <span className="uppercase tracking-wider text-[12px] font-semibold">SESIÓN COMPLETADA</span>
-                  </span>
-                )}
-                {/* Acciones Continuar/Cambiar día: solo en el hero (sticky), no duplicar acá. */}
-              </div>
-            </div>
-
-            {!todayCompleted && (isRest ? (
-              <p className="text-[11px] text-on-surface-variant border-t border-surface-bright pt-3 italic">
-                «Descansa con propósito.»
-              </p>
             ) : (
-              <>
-                {/* Lista compacta: solo lo necesario para saber qué toca hoy.
-                    El detalle completo (series, descansos, edición) vive en /rutina. */}
+              <div className="space-y-2">
+                <h2 className="font-headline-md text-headline-sm font-semibold text-on-surface">Sesión del día</h2>
                 <ul className="divide-y divide-surface-bright">
-                  {exNames.map((ex, i)=>{
-                    return (
-                      <li key={ex.id} className="flex items-center gap-2.5 py-2.5">
-                        <span className="w-5 h-5 rounded bg-surface-container border border-secondary/30 flex items-center justify-center font-headline-sm text-[11px] text-secondary shrink-0">{ROMAN[i] || i+1}</span>
-                        <p className="flex-1 min-w-0 text-on-surface font-medium text-body-sm whitespace-normal break-words">{ex.name}</p>
-                        <span className="shrink-0 font-mono text-[12px] text-on-surface-variant">
-                          {ex.sets}×{ex.reps || '—'}{(ex.weight ?? 0) > 0 ? ` · ${ex.weight} kg` : ''}
-                        </span>
-                      </li>
-                    )
-                  })}
+                  {exNames.map((ex, i) => (
+                    <li key={ex.id} className="flex items-center gap-2.5 py-2">
+                      <span className="w-5 h-5 rounded bg-surface-container border border-secondary/30 flex items-center justify-center font-headline-sm text-[11px] text-secondary shrink-0">{ROMAN[i] || i + 1}</span>
+                      <p className="flex-1 min-w-0 text-on-surface font-medium text-body-sm whitespace-normal break-words">{ex.name}</p>
+                    </li>
+                  ))}
                   {exNames.length === 0 && (
-                    <li className="py-8 text-center text-on-surface-variant text-sm">Sin ejercicios programados. <Link to="/rutina" className="text-primary underline">Configurar rutina</Link></li>
+                    <li className="py-4 text-center text-on-surface-variant text-sm">Sin ejercicios programados.</li>
                   )}
                 </ul>
-                <div className="pt-2 flex flex-wrap items-center gap-2">
-                  <Link to="/rutina" className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-outline-variant/60 bg-surface-container-high/60 font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface hover:text-primary">
-                    <SemanticIcon name="edit" size={14} /> Editar en Rutinas
-                  </Link>
-                  {!todayNotDone && !hasActiveSession && (
-                    <button type="button" data-testid="inicio-mark-not-done" onClick={()=>markNotDone(true)} className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-outline-variant/60 bg-surface-container font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant hover:text-on-surface">
-                      <SemanticIcon name="block" size={14} /> No realizado
-                    </button>
-                  )}
-                  {todayNotDone && (
-                    <button type="button" onClick={()=>markNotDone(false)} className="min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-lg border border-outline-variant/60 bg-surface-container font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant hover:text-on-surface">
-                      Deshacer No realizado
-                    </button>
-                  )}
-                </div>
-              </>
-            ))}
+              </div>
+            )}
           </div>
           )}
 

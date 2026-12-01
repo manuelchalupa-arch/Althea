@@ -22,7 +22,7 @@ import { getNutritionMethod } from '@/services/ai/nutritionMethodsDB'
 import type { NutritionMethodId } from '@/services/ai/nutritionMethods'
 import type { UserProfile, BodyMeasurement } from '@/types'
 import { checkNutritionSafety, type NutritionSafetyAlert } from '@/services/ai/nutritionSafety'
-import { buildMacroSuggestions, type MacroSuggestion } from '@/services/ai/nutritionEngine'
+import { buildMacroSuggestions, type MacroSuggestion, type MacroTempPreference } from '@/services/ai/nutritionEngine'
 import { recordAdherence, getAdherenceTrend, type AdherenceRecord } from '@/services/ai/adherenceTracker'
 import { AlertTriangle, Trash2 } from 'lucide-react'
 import { AltheaCard, AltheaBadge, AltheaProgress, AltheaButton, AltheaSection, AltheaEmpty, AltheaLoading } from '@/components/althea'
@@ -79,6 +79,16 @@ export default function Nutricion() {
   const [macroDraft, setMacroDraft] = useState<Record<DirectMacroKey, string>>({ proteins: '', carbs: '', fats: '' })
   const [macroNotice, setMacroNotice] = useState<string | null>(null)
   const [macroTick, setMacroTick] = useState(0)
+  const [macroTempPref, setMacroTempPref] = useState<MacroTempPreference>(() => {
+    try { return localStorage.getItem('althea:nutrition:tempPref') === 'hot' ? 'hot' : 'cold' } catch { return 'cold' }
+  })
+  const toggleMacroTempPref = () => {
+    setMacroTempPref(prev => {
+      const next: MacroTempPreference = prev === 'hot' ? 'cold' : 'hot'
+      try { localStorage.setItem('althea:nutrition:tempPref', next) } catch { /* noop */ }
+      return next
+    })
+  }
 
   const isMobile = useIsMobile()
 
@@ -291,6 +301,7 @@ export default function Nutricion() {
     allergies: perfil?.nutritionPrefs?.allergies ?? [],
     dislikedFoods: perfil?.nutritionPrefs?.dislikedFoods ?? [],
     tick: macroTick,
+    tempPreference: macroTempPref,
   })
 
   const dateText = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -556,14 +567,25 @@ export default function Nutricion() {
           subtitle="Una por macro, con tus datos"
           icon="lightbulb"
           action={(
-            <button
-              type="button"
-              onClick={() => setMacroTick(t => t + 1)}
-              aria-label="Actualizar sugerencias"
-              className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
-            >
-              <SemanticIcon name="refresh" size={18} className="text-[18px]" />
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={toggleMacroTempPref}
+                aria-label={macroTempPref === 'hot' ? 'Sugerencias calientes (cambiar a frías)' : 'Sugerencias frías o ambiente (cambiar a calientes)'}
+                title={macroTempPref === 'hot' ? 'Caliente' : 'Frío / ambiente'}
+                className={`w-9 h-9 rounded-full border flex items-center justify-center text-[18px] leading-none transition-colors ${macroTempPref === 'hot' ? 'bg-orange-500/15 border-orange-400/50 hover:bg-orange-500/25' : 'bg-sky-500/15 border-sky-400/50 hover:bg-sky-500/25'}`}
+              >
+                <span aria-hidden="true">{macroTempPref === 'hot' ? '🍲' : '🥗'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setMacroTick(t => t + 1)}
+                aria-label="Actualizar sugerencias"
+                className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
+              >
+                <SemanticIcon name="refresh" size={18} className="text-[18px]" />
+              </button>
+            </div>
           )}
         >
           {macroSuggestionList}
@@ -853,14 +875,25 @@ export default function Nutricion() {
         subtitle="Una por macro, con tus datos"
         icon="lightbulb"
         action={(
-          <button
-            type="button"
-            onClick={() => setMacroTick(t => t + 1)}
-            aria-label="Actualizar sugerencias"
-            className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
-          >
-            <SemanticIcon name="refresh" size={18} className="text-[18px]" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={toggleMacroTempPref}
+              aria-label={macroTempPref === 'hot' ? 'Sugerencias calientes (cambiar a frías)' : 'Sugerencias frías o ambiente (cambiar a calientes)'}
+              title={macroTempPref === 'hot' ? 'Caliente' : 'Frío / ambiente'}
+              className={`w-9 h-9 rounded-full border flex items-center justify-center text-[18px] leading-none transition-colors ${macroTempPref === 'hot' ? 'bg-orange-500/15 border-orange-400/50 hover:bg-orange-500/25' : 'bg-sky-500/15 border-sky-400/50 hover:bg-sky-500/25'}`}
+            >
+              <span aria-hidden="true">{macroTempPref === 'hot' ? '🍲' : '🥗'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMacroTick(t => t + 1)}
+              aria-label="Actualizar sugerencias"
+              className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
+            >
+              <SemanticIcon name="refresh" size={18} className="text-[18px]" />
+            </button>
+          </div>
         )}
       >
         {macroSuggestionList}
