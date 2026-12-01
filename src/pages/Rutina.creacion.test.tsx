@@ -17,8 +17,12 @@ import Rutina from './Rutina'
 
 /** Crea una rutina desde el estado vacío con la modalidad elegida. */
 async function createRoutine(mode: 'asistida' | 'simplificada', name: string) {
-  fireEvent.click(await screen.findByText(/Nueva rutina/, undefined, { timeout: 10000 }))
-  fireEvent.click(await screen.findByRole('button', { name: mode === 'simplificada' ? 'Rutina simplificada' : 'Rutina asistida' }))
+  // El modal se abre solo cuando no hay rutinas; si no, abrirlo.
+  const openBtn = screen.queryByRole('button', { name: /Nueva rutina/i })
+  if (openBtn && !screen.queryByRole('button', { name: mode === 'simplificada' ? 'Simplificada' : 'Asistida' })) {
+    fireEvent.click(openBtn)
+  }
+  fireEvent.click(await screen.findByRole('button', { name: mode === 'simplificada' ? 'Simplificada' : 'Asistida' }, { timeout: 10000 }))
   fireEvent.change(screen.getByPlaceholderText(/Rutina de verano/), { target: { value: name } })
   fireEvent.click(screen.getByRole('button', { name: 'Crear rutina' }))
 }

@@ -332,47 +332,73 @@ export interface MacroSuggestion {
   color: string
 }
 
+type MealSlot = 'morning' | 'midday' | 'afternoon' | 'night'
+
+function mealSlotForHour(hour: number): MealSlot {
+  if (hour >= 5 && hour <= 10) { return 'morning' }
+  if (hour >= 11 && hour <= 14) { return 'midday' }
+  if (hour >= 15 && hour <= 18) { return 'afternoon' }
+  return 'night'
+}
+
+// Opciones por macro y franja horaria (la hora decide la franja internamente;
+// el texto solo muestra el alimento, nunca la franja).
+const MACRO_OPTIONS: Record<MealSlot, Record<MacroSuggestion['key'], string[]>> = {
+  morning: {
+    protein: ['Yogur griego', 'Huevos revueltos', 'Ricota fresca', 'Leche con proteína'],
+    carbs: ['Avena con fruta', 'Tostadas integrales', 'Banana', 'Pan integral'],
+    fat: ['Frutos secos', 'Mantequilla de maní', 'Palta', 'Semillas de chía'],
+  },
+  midday: {
+    protein: ['Pechuga de pollo', 'Atún al natural', 'Carne magra', 'Lentejas'],
+    carbs: ['Arroz integral', 'Papa al horno', 'Quinoa', 'Fideos integrales'],
+    fat: ['Aceite de oliva', 'Palta', 'Olivas', 'Frutos secos'],
+  },
+  afternoon: {
+    protein: ['Yogur griego', 'Queso fresco', 'Batido de proteína', 'Huevo duro'],
+    carbs: ['Fruta de estación', 'Tostadas de arroz', 'Avena', 'Barrita de cereal'],
+    fat: ['Almendras', 'Nueces', 'Mantequilla de maní', 'Semillas'],
+  },
+  night: {
+    protein: ['Pescado al horno', 'Pollo a la plancha', 'Tofu', 'Huevos'],
+    carbs: ['Verduras asadas', 'Batata', 'Arroz', 'Ensalada con legumbres'],
+    fat: ['Aceite de oliva', 'Palta', 'Frutos secos', 'Semillas de girasol'],
+  },
+}
+
+function pickMacroFood(
+  key: MacroSuggestion['key'],
+  slot: MealSlot,
+  tick: number,
+  allergies: string[],
+  disliked: string[],
+): string {
+  const pool = MACRO_OPTIONS[slot][key].filter(f => passesRestrictions(f, allergies, disliked))
+  const safe = pool.length > 0 ? pool : MACRO_OPTIONS[slot][key]
+  return safe[tick % safe.length]
+}
+
 export function buildMacroSuggestions(input: {
   goals: { protein: number; carbs: number; fat: number } | null
   totals: { protein: number; carbs: number; fat: number }
   allergies?: string[]
   dislikedFoods?: string[]
+  /** Hora 0-23 para elegir la franja (por defecto, la hora actual). */
+  hour?: number
+  /** Contador de refresh: cicla opciones dentro de la franja. */
+  tick?: number
 }): MacroSuggestion[] | null {
-  const { goals, totals } = input
+  const { goals } = input
   if (!goals) { return null }
+  const slot = mealSlotForHour(input.hour ?? new Date().getHours())
+  const tick = Math.max(0, Math.floor(input.tick ?? 0))
+  const allergies = input.allergies ?? []
+  const disliked = input.dislikedFoods ?? []
 
-  const gap = (goal: number, got: number) => Math.max(0, Math.round(goal - got))
-  const proteinGap = gap(goals.protein, totals.protein)
-  const carbsGap = gap(goals.carbs, totals.carbs)
-  const fatGap = gap(goals.fat, totals.fat)
-  const options = PROTEIN_FOODS
-    .filter(f => passesRestrictions(f, input.allergies ?? [], input.dislikedFoods ?? []))
-    .slice(0, 2)
-
+  const pick = (key: MacroSuggestion['key']) => pickMacroFood(key, slot, tick, allergies, disliked)
   return [
-    {
-      key: 'protein',
-      title: 'Proteínas',
-      detail: proteinGap > 5
-        ? `Faltan ${proteinGap} g. Sumá ${options.length > 0 ? options.join(' o ') : 'huevos, pollo o legumbres'}.`
-        : 'Objetivo proteico cubierto; mantené porciones similares.',
-      color: MACRO_SUGGESTION_COLORS.protein,
-    },
-    {
-      key: 'carbs',
-      title: 'Carbohidratos',
-      detail: carbsGap > 8
-        ? `Faltan ${carbsGap} g. Elegí arroz, avena, papa o fruta.`
-        : 'Carbohidratos en rango; reservá la próxima porción para después de entrenar.',
-      color: MACRO_SUGGESTION_COLORS.carbs,
-    },
-    {
-      key: 'fat',
-      title: 'Grasas',
-      detail: fatGap > 5
-        ? `Faltan ${fatGap} g. Sumá palta, frutos secos o aceite de oliva.`
-        : 'Grasas en rango; evitá sumar más frituras hoy.',
-      color: MACRO_SUGGESTION_COLORS.fat,
-    },
+    { key: 'protein', title: 'Proteínas', detail: pick('protein'), color: MACRO_SUGGESTION_COLORS.protein },
+    { key: 'carbs', title: 'Carbohidratos', detail: pick('carbs'), color: MACRO_SUGGESTION_COLORS.carbs },
+    { key: 'fat', title: 'Grasas', detail: pick('fat'), color: MACRO_SUGGESTION_COLORS.fat },
   ]
 }

@@ -147,17 +147,10 @@ async function loadRoutines(): Promise<{ list: RutinaData[]; activeId: string | 
     const list = await getAllRoutines()
     const activeId = await getActiveRoutineId()
     if (list.length > 0) {
-      // Sin meta activa (o con id huérfano) la activa es la primera — el mismo
-      // fallback que usa el render al deriving `active`. `updateActive` exige un
-      // id concreto: con null hacía fn(undefined) y TODA edición reventaba.
       return { list, activeId: list.some(r=> r.id===activeId) ? activeId : list[0].id }
     }
   } catch {}
-  const def: RutinaData = {
-    id: 'r1', name: 'Rutina 1', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
-    rotationDays: 30, cycle: DEFAULT_CYCLE, dayExercises: {}
-  }
-  return { list: [def], activeId: def.id }
+  return { list: [], activeId: null }
 }
 
 async function saveRoutines(list: RutinaData[], activeId: string | null){
@@ -178,8 +171,8 @@ export default function RutinaPage(){
   const [pickerFor,setPickerFor]=useState<number|null>(null)
   const [addingStretch,setAddingStretch]=useState(false)
   const [showNew,setShowNew]=useState(false)
-  // Modalidad al crear: asistida (selector inteligente) o simplificada (manual).
-  const [newMode,setNewMode]=useState<'asistida'|'simplificada'>('asistida')
+  // Modalidad al crear: asistida, simplificada o generada por IA.
+  const [newMode,setNewMode]=useState<'asistida'|'simplificada'|'ia'>('asistida')
   // Formulario "Rutina simplificada" abierto para un día (null = cerrado).
   const [manualFor,setManualFor]=useState<number|null>(null)
   // Borrador de selección para crear un bloque de superserie en un día.
@@ -240,6 +233,7 @@ export default function RutinaPage(){
       const { list, activeId: aid } = await loadRoutines()
       if (!alive) { return }
       setRoutines(list); setActiveId(aid); setRoutinesLoaded(true); loadVersions(aid)
+      if (list.length === 0) { setShowNew(true) }
       // si active no tiene cycle, intenta cargar de userProfile
       const p = await db.userProfile.get('me')
       if (!alive) { return }
@@ -377,6 +371,11 @@ export default function RutinaPage(){
       alert(`Tenés ${MAX_ROUTINES} rutinas guardadas.\nPara crear otra rutina, modificá o eliminá una de las existentes.`)
       return
     }
+    if(newMode==='ia'){
+      setShowNew(false)
+      setShowQuestionnaire(true)
+      return
+    }
     if(!newName.trim()){ alert('Ingresá un nombre'); return }
     const createdISO = new Date().toISOString()
     const data: RutinaData = {
@@ -385,7 +384,6 @@ export default function RutinaPage(){
     }
     const next = [...routines, data]
     setRoutines(next); setActiveId(data.id); saveRoutines(next, data.id); setNewName(''); setShowNew(false); setNewReviewDate(addDaysToKey(todayKey(),30))
-    // Cada modalidad abre su forma de carga en el primer día: manual o selector.
     if(newMode==='simplificada'){ setManualFor(data.cycle.trainingDays[0]?.n ?? 1) }
     else { setPickerFor(data.cycle.trainingDays[0]?.n ?? 1) }
   }
@@ -621,24 +619,90 @@ export default function RutinaPage(){
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal" onClick={()=>setShowNew(false)}>
             <div onClick={e=>e.stopPropagation()} className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-4 space-y-3">
               <h3 className="font-headline-lg text-base font-semibold text-on-surface">Crear nueva rutina</h3>
-              <div className="flex gap-2" role="group" aria-label="Modalidad de rutina">
-                <button type="button" aria-pressed={newMode==='asistida'} onClick={()=>setNewMode('asistida')} className={`flex-1 min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='asistida' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Rutina asistida</button>
-                <button type="button" aria-pressed={newMode==='simplificada'} onClick={()=>setNewMode('simplificada')} className={`flex-1 min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='simplificada' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Rutina simplificada</button>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Modalidad de rutina">
+                <button type="button" aria-pressed={newMode==='asistida'} onClick={()=>setNewMode('asistida')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='asistida' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Asistida</button>
+                <button type="button" aria-pressed={newMode==='simplificada'} onClick={()=>setNewMode('simplificada')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='simplificada' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Simplificada</button>
+                <button type="button" aria-pressed={newMode==='ia'} onClick={()=>setNewMode('ia')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='ia' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Con IA</button>
               </div>
-              <p className="font-body-sm text-[12px] text-on-surface-variant">{newMode==='asistida' ? 'Armás la rutina con el selector inteligente de ejercicios.' : 'Ejercicios manuales: nombre, series, reps, peso, descanso y músculo.'}</p>
-              <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Nombre: Rutina de verano" className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"/>
-              <div className="block space-y-1">
-                <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Fecha de revisión</span>
-                <AltheaDatePicker ariaLabel="Fecha de revisión al crear" value={newReviewDate} onChange={setNewReviewDate} className="w-full" />
-                <span className="block font-body-sm text-[12px] text-on-surface-variant">El aviso se muestra en Inicio; nunca bloquea el entrenamiento.</span>
-              </div>
+              <p className="font-body-sm text-[12px] text-on-surface-variant">
+                {newMode==='asistida' ? 'Armás la rutina con el selector inteligente de ejercicios.' : newMode==='simplificada' ? 'Ejercicios manuales: nombre, series, reps, peso, descanso y músculo.' : 'La IA genera la rutina según tus objetivos y preferencias.'}
+              </p>
+              {newMode!=='ia' && <>
+                <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Nombre: Rutina de verano" className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"/>
+                <div className="block space-y-1">
+                  <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Fecha de revisión</span>
+                  <AltheaDatePicker ariaLabel="Fecha de revisión al crear" value={newReviewDate} onChange={setNewReviewDate} className="w-full" />
+                  <span className="block font-body-sm text-[12px] text-on-surface-variant">El aviso se muestra en Inicio; nunca bloquea el entrenamiento.</span>
+                </div>
+              </>}
               <div className="flex gap-2">
                 <AltheaButton variant="secondary" fullWidth onClick={()=>setShowNew(false)}>Cancelar</AltheaButton>
-                <AltheaButton fullWidth onClick={createNew}>Crear rutina</AltheaButton>
+                <AltheaButton fullWidth onClick={createNew}>{newMode==='ia' ? 'Continuar con IA' : 'Crear rutina'}</AltheaButton>
               </div>
             </div>
           </div>
         )}
+
+      {aiLoading && !aiPreview && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
+          <div onClick={e=>e.stopPropagation()} className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-6 space-y-4 text-center">
+            <div className="w-16 h-16 mx-auto rounded-full bg-gradient-to-br from-primary to-secondary flex items-center justify-center">
+              <Sparkles size={32} className="text-on-primary animate-pulse"/>
+            </div>
+            <h3 className="font-headline-lg text-base font-semibold text-on-surface">Coach IA está pensando…</h3>
+            <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Analizando tu perfil, historial y estilo de coaching para generar una rutina personalizada.</p>
+            <div className="w-full bg-surface rounded-full h-2 overflow-hidden">
+              <div className="h-full bg-gradient-to-r from-primary to-secondary rounded-full animate-pulse" style={{width:'60%'}}/>
+            </div>
+          </div>
+        </div>
+      )}
+      {aiError && !aiLoading && !aiPreview && (
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal" onClick={()=>setAiError(null)}>
+          <div onClick={e=>e.stopPropagation()} className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-4 space-y-3">
+            <h3 className="font-headline-lg text-base font-semibold text-on-surface text-error">Error al generar</h3>
+            <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">{aiError}</p>
+            <div className="flex gap-2">
+              <AltheaButton variant="secondary" fullWidth onClick={()=>setAiError(null)}>Cerrar</AltheaButton>
+              <AltheaButton fullWidth onClick={()=>{ setAiError(null); setShowQuestionnaire(true) }}>Reintentar</AltheaButton>
+            </div>
+          </div>
+        </div>
+      )}
+      {aiPreview && (
+        <RoutineAIPreview
+          routine={aiPreview}
+          onConfirm={(name)=>{
+            if(routines.length>=MAX_ROUTINES){ alert(`Tenés ${MAX_ROUTINES} rutinas guardadas.`); return }
+            const createdISO3 = new Date().toISOString()
+            const data: RutinaData = {
+              id: uuid(), name: name || aiPreview.name,
+              createdAt: createdISO3, updatedAt: createdISO3,
+              rotationDays: 30,
+              reviewDate: defaultReviewDate(createdISO3, 30),
+              cycle: { ...aiPreview.cycle, startDate: todayKey() },
+              dayExercises: aiPreview.dayExercises
+            }
+            const next = [...routines, data]
+            setRoutines(next); setActiveId(data.id); saveRoutines(next, data.id)
+            setAiPreview(null)
+          }}
+          onRegenerate={()=>{ setAiPreview(null); setShowQuestionnaire(true) }}
+          onClose={()=>setAiPreview(null)}
+        />
+      )}
+      {showQuestionnaire && (
+        <RoutineAIQuestionnaire
+          onGenerate={async(wants: UserWants)=>{
+            setShowQuestionnaire(false)
+            setAiLoading(true); setAiError(null)
+            try{ const r = await generateRoutineWithAI(wants); setAiPreview(r) }
+            catch(e:any){ setAiError(e.message) }
+            finally{ setAiLoading(false) }
+          }}
+          onClose={()=>setShowQuestionnaire(false)}
+        />
+      )}
       </div>
     )
   }
@@ -963,29 +1027,26 @@ export default function RutinaPage(){
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal" onClick={()=>setShowNew(false)}>
           <div onClick={e=>e.stopPropagation()} className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-4 space-y-3">
             <h3 className="font-headline-lg text-base font-semibold text-on-surface">Crear nueva rutina</h3>
-            <div className="flex gap-2" role="group" aria-label="Modalidad de rutina">
-              <button type="button" aria-pressed={newMode==='asistida'} onClick={()=>setNewMode('asistida')} className={`flex-1 min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='asistida' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Rutina asistida</button>
-              <button type="button" aria-pressed={newMode==='simplificada'} onClick={()=>setNewMode('simplificada')} className={`flex-1 min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='simplificada' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Rutina simplificada</button>
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label="Modalidad de rutina">
+              <button type="button" aria-pressed={newMode==='asistida'} onClick={()=>setNewMode('asistida')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='asistida' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Asistida</button>
+              <button type="button" aria-pressed={newMode==='simplificada'} onClick={()=>setNewMode('simplificada')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='simplificada' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Simplificada</button>
+              <button type="button" aria-pressed={newMode==='ia'} onClick={()=>setNewMode('ia')} className={`min-h-[48px] rounded border font-label-caps text-[10px] uppercase font-bold ${newMode==='ia' ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}>Con IA</button>
             </div>
-            <p className="font-body-sm text-[12px] text-on-surface-variant">{newMode==='asistida' ? 'Armás la rutina con el selector inteligente de ejercicios.' : 'Ejercicios manuales: nombre, series, reps, peso, descanso y músculo.'}</p>
-            <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Nombre:</p>
-            <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Rutina de verano" className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"/>
-            <div className="block space-y-1">
-              <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Fecha de revisión</span>
-              <AltheaDatePicker ariaLabel="Fecha de revisión al crear" value={newReviewDate} onChange={setNewReviewDate} className="w-full" />
-              <span className="block font-body-sm text-[12px] text-on-surface-variant">El aviso se muestra en Inicio; nunca bloquea el entrenamiento.</span>
-            </div>
+            <p className="font-body-sm text-[12px] text-on-surface-variant">
+              {newMode==='asistida' ? 'Armás la rutina con el selector inteligente de ejercicios.' : newMode==='simplificada' ? 'Ejercicios manuales: nombre, series, reps, peso, descanso y músculo.' : 'La IA genera la rutina según tus objetivos y preferencias.'}
+            </p>
+            {newMode!=='ia' && <>
+              <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Nombre:</p>
+              <input value={newName} onChange={e=>setNewName(e.target.value)} placeholder="Rutina de verano" className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"/>
+              <div className="block space-y-1">
+                <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">Fecha de revisión</span>
+                <AltheaDatePicker ariaLabel="Fecha de revisión al crear" value={newReviewDate} onChange={setNewReviewDate} className="w-full" />
+                <span className="block font-body-sm text-[12px] text-on-surface-variant">El aviso se muestra en Inicio; nunca bloquea el entrenamiento.</span>
+              </div>
+            </>}
             <div className="flex gap-2">
               <AltheaButton variant="secondary" fullWidth onClick={()=>setShowNew(false)}>Cancelar</AltheaButton>
-              <AltheaButton fullWidth onClick={()=>{
-                if(routines.length>=MAX_ROUTINES){ alert(`Tenés ${MAX_ROUTINES} rutinas guardadas.\nPara crear otra rutina, modificá o eliminá una de las existentes.`); return}
-                if(!newName.trim()){ alert('Ingresá un nombre'); return}
-                const createdISO2 = new Date().toISOString()
-                const data: RutinaData = { id: uuid(), name: newName.trim(), createdAt: createdISO2, updatedAt: createdISO2, rotationDays:30, reviewDate: newReviewDate || defaultReviewDate(createdISO2, 30), cycle: DEFAULT_CYCLE, dayExercises:{}}
-                const next=[...routines,data]; setRoutines(next); setActiveId(data.id); saveRoutines(next,data.id); setNewName(''); setShowNew(false); setNewReviewDate(addDaysToKey(todayKey(),30))
-                if(newMode==='simplificada'){ setManualFor(data.cycle.trainingDays[0]?.n ?? 1) }
-                else { setPickerFor(data.cycle.trainingDays[0]?.n ?? 1) }
-              }}>Crear rutina</AltheaButton>
+              <AltheaButton fullWidth onClick={createNew}>{newMode==='ia' ? 'Continuar con IA' : 'Crear rutina'}</AltheaButton>
             </div>
             {routines.length>=MAX_ROUTINES && <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant text-error">Tenés {MAX_ROUTINES} rutinas guardadas. Para crear otra, eliminá una.</p>}
           </div>

@@ -13,7 +13,7 @@ import { MuscleAtlas } from '@/components/progress/MuscleAtlas'
 import { AltheaDatePicker } from '@/components/althea/AltheaDatePicker'
 import { buildAtlasMuscleData } from '@/components/progress/muscleAtlasData'
 import { buildRegionContributions, type SportItem } from '@/components/progress/muscleContributions'
-import { sportsAttribution } from '@/services/training/activityMuscleMap'
+import { sportsAttribution, crossfitSportItem } from '@/services/training/activityMuscleMap'
 import { getActivityHistory, type ActivitySessionRecord } from '@/services/activity/activityService'
 import {
   ATLAS_METRICS,
@@ -233,6 +233,9 @@ export default function Progresos() {
   const [resolver, setResolver] = useState<MuscleResolver | null>(null)
   // Sesiones deportivas (Actividad): capa separada del volumen de fuerza.
   const [sportSessions, setSportSessions] = useState<ActivitySessionRecord[]>([])
+  // CrossFit: resultados reales conectados al mapa como exposición muscular.
+  const [cfResults, setCfResults] = useState<Array<{ id: string; date: string; wodId?: string; wodName: string; timeSec?: number }>>([])
+  const [cfWods, setCfWods] = useState<Array<{ id: string; name: string; durationSec?: number; timeCapSec?: number; movements: Array<{ catalogId?: string; name: string }> }>>([])
   // Sexo del perfil, normalizado a canónico ('M' | 'F' | 'X'). Sólo define
   // qué figura dibuja el atlas; no interviene en ningún cálculo.
   const [atlasSex, setAtlasSex] = useState<SexCode>('X')
@@ -259,8 +262,10 @@ export default function Progresos() {
       getAllRoutines().catch(() => [] as RoutineData[]),
       getActiveRoutineId().catch(() => null as string | null),
       getActivityHistory().catch(() => [] as ActivitySessionRecord[]),
+      db.cfResults.toArray().catch(() => []),
+      db.cfWods.toArray().catch(() => []),
     ])
-      .then(async ([unifiedLogs, officialSessions, bodyRows, recRows, baseMap, profileRows, routineRows, activeRid, sports]) => {
+      .then(async ([unifiedLogs, officialSessions, bodyRows, recRows, baseMap, profileRows, routineRows, activeRid, sports, cfRes, cfWodRows]) => {
         const { overlayCustomParts } = await import('@/services/training/customExercises')
         const partMap = await overlayCustomParts({ ...(baseMap as Record<string, string>) })
         const res = await buildMuscleResolver(partMap as Record<string, string>).catch(() => null)
@@ -273,6 +278,8 @@ export default function Progresos() {
         setActiveRoutineId(activeRid)
         setTrainingSessions(allOfficial)
         setSportSessions(sports as ActivitySessionRecord[])
+        setCfResults((cfRes as any[]).map(r => ({ id: String(r.id), date: String(r.date || ''), wodId: r.wodId, wodName: String(r.wodName || ''), timeSec: r.timeSec })))
+        setCfWods((cfWodRows as any[]).map(w => ({ id: String(w.id), name: String(w.name || ''), durationSec: w.durationSec, timeCapSec: w.timeCapSec, movements: Array.isArray(w.movements) ? w.movements : [] })))
         setBodies(bodyRows.slice().sort((a, b) => String(a.localDate || '').localeCompare(String(b.localDate || ''))))
         setRecovery(recRows.slice().sort((a, b) => String(a.localDate || '').localeCompare(String(b.localDate || ''))))
         setAtlasSex(normalizeSex(profile?.sex))
@@ -448,18 +455,26 @@ export default function Progresos() {
         })),
       })
     }
+    // CrossFit: resultados reales como exposición muscular (sin kg inventados).
+    const wodById = new Map(cfWods.map(w => [w.id, w]))
+    for (const r of cfResults) {
+      const date = String(r.date || '')
+      if (!date || date < from || date > to) { continue }
+      const item = crossfitSportItem({ result: r, wod: r.wodId ? wodById.get(r.wodId) : null })
+      if (item) { out.push(item) }
+    }
     return out
   }
 
   const windowSports = useMemo(
     () => (win ? toSportItems(win.start, win.end) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sportSessions, win?.start, win?.end],
+    [sportSessions, cfResults, cfWods, win?.start, win?.end],
   )
   const prevSports = useMemo(
     () => (win ? toSportItems(win.prevStart, win.prevEnd) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [sportSessions, win?.prevStart, win?.prevEnd],
+    [sportSessions, cfResults, cfWods, win?.prevStart, win?.prevEnd],
   )
 
   const compliance = useMemo(() => {

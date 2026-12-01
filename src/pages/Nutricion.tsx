@@ -78,6 +78,7 @@ export default function Nutricion() {
   // Carga directa de macros (gramos): una entrada por macro y día.
   const [macroDraft, setMacroDraft] = useState<Record<DirectMacroKey, string>>({ proteins: '', carbs: '', fats: '' })
   const [macroNotice, setMacroNotice] = useState<string | null>(null)
+  const [macroTick, setMacroTick] = useState(0)
 
   const isMobile = useIsMobile()
 
@@ -289,6 +290,7 @@ export default function Nutricion() {
     totals: { protein: totals.protein, carbs: totals.carbs, fat: totals.fat },
     allergies: perfil?.nutritionPrefs?.allergies ?? [],
     dislikedFoods: perfil?.nutritionPrefs?.dislikedFoods ?? [],
+    tick: macroTick,
   })
 
   const dateText = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' })
@@ -549,7 +551,21 @@ export default function Nutricion() {
           </div>
         </AltheaCard>
 
-        <AltheaSection title="Sugerencias del día" subtitle="Una por macro, con tus datos" icon="lightbulb">
+        <AltheaSection
+          title="Sugerencias del día"
+          subtitle="Una por macro, con tus datos"
+          icon="lightbulb"
+          action={(
+            <button
+              type="button"
+              onClick={() => setMacroTick(t => t + 1)}
+              aria-label="Actualizar sugerencias"
+              className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
+            >
+              <SemanticIcon name="refresh" size={18} className="text-[18px]" />
+            </button>
+          )}
+        >
           {macroSuggestionList}
         </AltheaSection>
 
@@ -832,7 +848,21 @@ export default function Nutricion() {
         </section>
       </div>
 
-      <AltheaSection title="Sugerencias del día" subtitle="Una por macro, con tus datos" icon="lightbulb">
+      <AltheaSection
+        title="Sugerencias del día"
+        subtitle="Una por macro, con tus datos"
+        icon="lightbulb"
+        action={(
+          <button
+            type="button"
+            onClick={() => setMacroTick(t => t + 1)}
+            aria-label="Actualizar sugerencias"
+            className="w-9 h-9 rounded-full border border-outline-variant/60 bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary hover:border-primary/40 transition-colors"
+          >
+            <SemanticIcon name="refresh" size={18} className="text-[18px]" />
+          </button>
+        )}
+      >
         {macroSuggestionList}
       </AltheaSection>
 

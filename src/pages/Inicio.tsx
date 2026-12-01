@@ -34,18 +34,18 @@ function GastoRow({ label, res, testId, hideEmptyNote = false }: { label: string
   const sinDatos = res.totalKcal === null && res.motivo !== 'SIN_SESIONES'
   if (sinDatos) {
     return (
-      <div data-testid={testId} className="flex items-center justify-between gap-3 rounded bg-surface-container px-2.5 py-2">
-        <span className="font-label-caps text-[9px] text-on-surface-variant uppercase">{label}</span>
-        <span data-testid={`${testId}-sin-datos`} className="text-[11px] text-on-surface-variant italic text-right">Sin datos suficientes para estimar</span>
+      <div data-testid={testId} className="flex items-center justify-between gap-3 rounded bg-surface-container px-2.5 py-1.5 leading-tight">
+        <span className="font-label-caps text-[9px] text-on-surface-variant uppercase leading-tight">{label}</span>
+        <span data-testid={`${testId}-sin-datos`} className="text-[11px] text-on-surface-variant italic text-right leading-snug">Sin datos suficientes para estimar</span>
       </div>
     )
   }
   return (
-    <div data-testid={testId} className="flex items-center justify-between gap-3 rounded bg-surface-container px-2.5 py-2">
-      <span className="font-label-caps text-[9px] text-on-surface-variant uppercase">{label}</span>
-      <span className="text-right">
-        <span data-testid={`${testId}-kcal`} className="font-headline-sm text-on-surface font-semibold">{Math.round(res.totalKcal ?? 0)} <span className="text-[11px] text-primary font-normal">kcal</span></span>
-        <span data-testid={`${testId}-min`} className="block text-[10px] text-on-surface-variant">
+    <div data-testid={testId} className="flex items-center justify-between gap-3 rounded bg-surface-container px-2.5 py-1.5 leading-tight">
+      <span className="font-label-caps text-[9px] text-on-surface-variant uppercase leading-tight">{label}</span>
+      <span className="text-right leading-tight">
+        <span data-testid={`${testId}-kcal`} className="font-headline-sm text-on-surface font-semibold leading-tight">{Math.round(res.totalKcal ?? 0)} <span className="text-[11px] text-primary font-normal">kcal</span></span>
+        <span data-testid={`${testId}-min`} className="block text-[10px] text-on-surface-variant leading-tight">
           {res.totalMinutes !== null ? `${Math.round(res.totalMinutes)} min de sesión` : hideEmptyNote ? '' : 'Sin sesiones registradas'}
         </span>
       </span>
@@ -662,7 +662,7 @@ export default function Inicio(){
              Nutrición queda en segundo plano (MacroSummary vive en /nutricion). */}
         <section className="dashboard-top-grid grid grid-cols-1 gap-6 sm:grid-cols-2">
           {/* Hidratación — tarjeta grande y destacada */}
-          <div className="domain-hydration border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
+          <div className="domain-hydration border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-secondary-container/40 border border-secondary/40 flex items-center justify-center shrink-0">
@@ -677,7 +677,7 @@ export default function Inicio(){
           </div>
 
           {isVisible('training') && (
-          <div data-testid="inicio-gasto-calorico" className="domain-training border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
+          <div data-testid="inicio-gasto-calorico" className="domain-training border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <div className="w-10 h-10 rounded-xl bg-primary-container/40 border border-primary/40 flex items-center justify-center shrink-0">
@@ -687,25 +687,25 @@ export default function Inicio(){
               </div>
               {isVisible('calendar') && <Link to="/calendario" className="shrink-0 inline-flex items-center min-h-[44px] text-[10px] text-on-surface-variant font-label-caps hover:text-primary transition-colors">Historial →</Link>}
             </div>
-            <p className="text-[11px] text-on-surface-variant border-t border-surface-bright pt-3">
+            <p className="text-[11px] text-on-surface-variant border-t border-surface-bright pt-2 leading-snug">
               Estimación MET: duración × peso corporal.
             </p>
             {gasto === null ? (
-              <p className="text-[12px] text-on-surface-variant">Cargando…</p>
+              <p className="text-[12px] text-on-surface-variant leading-snug">Cargando…</p>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-1.5">
                 <GastoRow label="Gimnasio (base)" res={gasto.hoy} testId="inicio-gasto-hoy" />
                 <GastoRow label="Semana (lun → hoy)" res={gasto.semana} testId="inicio-gasto-semana" hideEmptyNote={sinSesiones(gasto.hoy)} />
-                <div className="flex items-center justify-between py-2" data-testid="inicio-activas-hoy">
-                  <span className="text-[12px] text-on-surface-variant">Activas: CrossFit + libre</span>
-                  <span className="font-mono text-sm text-secondary font-semibold">
+                <div className="flex items-center justify-between py-1.5 leading-tight" data-testid="inicio-activas-hoy">
+                  <span className="text-[12px] text-on-surface-variant leading-snug">Activas: CrossFit + libre</span>
+                  <span className="font-mono text-sm text-secondary font-semibold leading-tight">
                     {activasHoy !== null ? `${Math.round(activasHoy)} kcal` : 'sin datos'}
                   </span>
                 </div>
                 {totalDiaKcal !== null && totalDiaKcal > 0 && (
-                  <div className="flex items-center justify-between border-t border-outline-variant/30 pt-2" data-testid="inicio-gasto-total">
-                    <span className="text-[12px] text-on-surface font-medium">Total del día (base + activas)</span>
-                    <span className="font-mono text-sm text-on-surface font-semibold">{Math.round(totalDiaKcal)} kcal</span>
+                  <div className="flex items-center justify-between border-t border-outline-variant/30 pt-1.5 leading-tight" data-testid="inicio-gasto-total">
+                    <span className="text-[12px] text-on-surface font-medium leading-snug">Total del día (base + activas)</span>
+                    <span className="font-mono text-sm text-on-surface font-semibold leading-tight">{Math.round(totalDiaKcal)} kcal</span>
                   </div>
                 )}
               </div>
@@ -727,7 +727,7 @@ export default function Inicio(){
               Día de descanso: se oculta la tarjeta completa (puntos 5-7),
               salvo que haya una sesión completada que deba seguir visible. */}
           {(!isRest || todayCompleted) && (
-          <div className="domain-training lg:col-span-2 border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
+          <div className="domain-training lg:col-span-2 border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
             <div className="flex items-center justify-between">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 mb-1">
@@ -801,7 +801,7 @@ export default function Inicio(){
               En día de descanso ocupa las 3 columnas (no dejamos hueco). */}
           <div className={`space-y-6 ${isRest && !todayCompleted ? 'lg:col-span-3' : 'lg:col-span-1'}`}>
             {/* Actividad libre */}
-            <div className="domain-training border border-outline-variant/40 rounded-2xl p-5 sm:p-6 space-y-4 min-w-0 shadow-al-sm bg-surface-container">
+            <div className="domain-training border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-xl bg-teal-700/20 border border-teal-700/30 flex items-center justify-center shrink-0">

@@ -1,3 +1,6 @@
+import { CF_MOVEMENTS } from '@/services/crossfit/cfMovementCatalog'
+import { resolveMuscleIds } from '@/components/progress/muscleVocabulary'
+
 /**
  * ATRIBUCIÓN MUSCULAR DE ACTIVIDADES DEPORTIVAS
  *
@@ -283,5 +286,56 @@ export function sportsExposureMinutes(input: {
     attributed: true,
     precision: attr.regions.some((r) => r.precision === 'musculo') ? 'musculo' : 'grupo',
     reason: attr.limitation,
+  }
+}
+
+// ── CrossFit → exposición muscular (capa deportiva, sin kg inventados) ──────
+const CF_MOVEMENT_BY_ID = new Map(CF_MOVEMENTS.map(m => [m.id, m]))
+
+export interface CrossfitSportItem {
+  date: string
+  activityId: string
+  activityName: string
+  durationMinutes: number | null
+  regions: { regionId: string; precision: AttributionPrecision; resistedFactor: number }[]
+}
+
+export function crossfitSportItem(input: {
+  result: { id: string; date: string; wodId?: string; wodName: string; timeSec?: number }
+  wod?: { id: string; name: string; durationSec?: number; timeCapSec?: number; movements: Array<{ catalogId?: string; name: string }> } | null
+}): CrossfitSportItem | null {
+  const { result, wod } = input
+  const date = (result.date || '').trim()
+  if (!date) { return null }
+
+  const durationMinutes = result.timeSec && result.timeSec > 0
+    ? Math.round((result.timeSec / 60) * 10) / 10
+    : wod?.durationSec && wod.durationSec > 0
+      ? Math.round((wod.durationSec / 60) * 10) / 10
+      : wod?.timeCapSec && wod.timeCapSec > 0
+        ? Math.round((wod.timeCapSec / 60) * 10) / 10
+        : null
+
+  const regions = new Map<string, AttributionPrecision>()
+  for (const mv of wod?.movements ?? []) {
+    const def = mv.catalogId ? CF_MOVEMENT_BY_ID.get(mv.catalogId) : undefined
+    const muscles = def?.muscles ?? []
+    for (const m of muscles) {
+      for (const rid of resolveMuscleIds(m)) {
+        if (!regions.has(rid)) { regions.set(rid, 'grupo') }
+      }
+    }
+  }
+
+  return {
+    date,
+    activityId: `cf:${result.wodId || result.id}`,
+    activityName: `${result.wodName || wod?.name || 'CrossFit'} (CrossFit)`,
+    durationMinutes,
+    regions: [...regions.entries()].map(([regionId, precision]) => ({
+      regionId,
+      precision,
+      resistedFactor: 0.85,
+    })),
   }
 }
