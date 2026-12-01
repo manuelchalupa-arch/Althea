@@ -170,6 +170,7 @@ export default function GlobalSearchDialog({ onClose }: { onClose: () => void })
       onClose={close}
       title="Búsqueda general de Althea"
       description="Buscá en un solo lugar los ejercicios de la biblioteca, alimentos del catálogo y tus rutinas guardadas."
+      closeLabel="Cerrar búsqueda"
     >
       <div className="flex flex-col items-start gap-4">
         <div className="w-full">
@@ -183,16 +184,6 @@ export default function GlobalSearchDialog({ onClose }: { onClose: () => void })
               aria-label="Buscar ejercicios, alimentos o rutinas"
               className="w-full min-h-14 rounded-lg border border-outline-variant bg-surface px-3 text-base text-on-surface placeholder:text-on-surface-variant outline-none"
             />
-            <button
-              type="button"
-              onClick={close}
-              aria-label="Cerrar búsqueda"
-              className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg bg-surface-container p-1.5 text-on-surface-variant hover:bg-surface-container/50"
-            >
-              <svg viewBox="0 0 24 24" role="presentation">
-                <path fill="currentColor" d="M18.7 13.7L15.1 10.3 12 15.8 8.6 10.3 5.1 13.7M12 3L2 12h3v9L12 21l9-3v-9H12V3zm-6 9 6 6L18 12L12 6l-6 6zm6-6v6h2V6h-2z"/>
-              </svg>
-            </button>
           </div>
           <div className="p-3 sm:p-4 space-y-4">
             {!term && (

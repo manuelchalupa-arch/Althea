@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 
 interface OverlayProps {
@@ -49,6 +49,26 @@ export default function AltheaOverlay({ open, onClose, title, description, close
 
   const hasActions = Boolean(primaryAction || secondaryAction)
 
+  // Trap de foco: Tab y Shift+Tab ciclan dentro del diálogo (WCAG 2.4.3).
+  const trapFocus = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'Tab') { return }
+    const root = dialogRef.current
+    if (!root) { return }
+    const focusable = root.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+    )
+    if (!focusable.length) { return }
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault()
+      last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   return createPortal(
     <div
       className="althea-overlay h-[100dvh]"
@@ -58,8 +78,10 @@ export default function AltheaOverlay({ open, onClose, title, description, close
         className="h-[100dvh] max-h-full w-full flex items-center justify-center min-h-0"
         role="dialog"
         aria-modal="true"
+        aria-label={title}
         ref={dialogRef}
         tabIndex={-1}
+        onKeyDown={trapFocus}
       >
         <div className="althea-overlay__panel">
           <div className="althea-overlay__header">
