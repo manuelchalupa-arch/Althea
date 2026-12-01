@@ -117,7 +117,7 @@ export default function Mas(){
   }, [])
 
   return (
-    <div className="min-h-screen bg-transparent pb-24 sm:px-5 lg:px-8 xl:px-10 w-full mx-auto pt-2 md:py-6 space-y-5">
+    <div className="w-full bg-transparent pt-2 space-y-4 md:space-y-5">
 
       {/* ═══ HEADER ═══ */}
       <header className="flex items-center gap-4">

@@ -1545,14 +1545,16 @@ input[type="month"], input[type="week"], select) {
 
 /* ----- Espacio para navegación móvil ----- */
 .app-main-content {
-  padding-bottom: 16px;
-  scroll-padding-bottom: 16px;
+  padding-bottom: 2rem;
+  scroll-padding-bottom: 2rem;
 }
 
 @media (max-width: 768px) {
   .app-main-content {
-    padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 16px);
-    scroll-padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 16px);
+    /* Altura real de la barra + respiro: el último elemento nunca queda
+       oculto detrás de la nav inferior fija. */
+    padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 2rem);
+    scroll-padding-bottom: calc(var(--mobile-nav-total-height, 76px) + 2rem);
   }
 }
 

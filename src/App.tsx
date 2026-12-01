@@ -318,7 +318,7 @@ const [isOfflineMode, setIsOfflineMode] = useState(false)
       {/* Sin z-10: crea un stacking context que atrapa los modales fixed de las
           páginas por debajo de la nav móvil (z-50, hermana posterior) y tapa sus
           botones. Los overlays (.althea-modal, z-10000) compiten en la raíz. */}
-      <div data-section={accentSectionForPath(loc.pathname)} className="shell-content app-main-content relative mx-auto px-3 sm:px-5 lg:px-6 xl:px-8 2xl:px-10 pt-4 pb-24 md:pb-10 transition-[margin-left] duration-200">
+      <div data-section={accentSectionForPath(loc.pathname)} className="shell-content app-main-content relative mx-auto w-full px-4 sm:px-5 lg:px-6 pt-4 transition-[margin-left] duration-200">
       <Routes>
         <Route path="/login" element={<LazyPage><Login onDone={() => navigate(consumeInviteReturn() ?? '/', { replace: true })} /></LazyPage>} />
         <Route path="/feedback" element={<LazyPage><FeedbackEntry /></LazyPage>} />

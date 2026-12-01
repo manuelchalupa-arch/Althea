@@ -343,7 +343,7 @@ export default function Nutricion() {
 
   if (status === 'loading') {
     return (
-      <div className="w-full max-w-[1260px] mx-auto px-4 md:px-8 py-4 md:py-6 space-y-6" aria-busy="true">
+      <div className="w-full max-w-[1260px] mx-auto space-y-4" aria-busy="true">
         <AltheaLoading lines={4} />
       </div>
     )
@@ -351,7 +351,7 @@ export default function Nutricion() {
 
   if (status === 'error') {
     return (
-      <div className="w-full max-w-[1260px] mx-auto px-4 md:px-8 py-4 md:py-6">
+      <div className="w-full max-w-[1260px] mx-auto">
         <div className="flex flex-col items-center justify-center py-16 text-center space-y-4">
           <SemanticIcon name="error_outline" size={40} className="text-[40px] text-error" />
           <h2 className="font-headline-lg text-headline-lg text-on-surface">No se pudieron cargar tus datos</h2>
@@ -600,7 +600,7 @@ export default function Nutricion() {
   }
 
   return (
-    <div className="w-full max-w-[1260px] mx-auto px-4 md:px-8 py-4 md:py-6 space-y-6">
+    <div className="w-full max-w-[1260px] mx-auto space-y-4 md:space-y-6">
       {safetyAlerts.length > 0 && (
         <div className="space-y-2">
           {safetyAlerts.map(alert => (

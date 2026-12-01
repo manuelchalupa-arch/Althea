@@ -511,7 +511,7 @@ export default function Inicio(){
   // visible sin scroll en condiciones normales. En móvil se apilan en una
   // sola columna al comienzo del dashboard.
   return (
-    <div className="min-h-screen bg-transparent">
+    <div className="w-full bg-transparent">
       {routineReview && (
         <section role="alert" data-testid="routine-review-warning" className="rounded-xl border border-error/45 bg-error/10 px-5 py-4 flex flex-wrap items-start gap-4 shadow-al-sm">
           <SemanticIcon name="warning" size={20} className="text-error shrink-0" />
