@@ -763,21 +763,24 @@ export default function Perfil() {
   };
 
   const handleLogout = async () => {
-    if (!firebaseReady) {
-      return;
-    }
-    try {
-      const { currentUser } = await import('@/services/firebase/auth');
-      const u = currentUser();
-      if (u && navigator.onLine) {
-        const { syncAll } = await import('@/services/firebase/sync');
-        await syncAll(u.uid);
+    if (firebaseReady) {
+      try {
+        const { currentUser } = await import('@/services/firebase/auth');
+        const u = currentUser();
+        if (u && navigator.onLine) {
+          const { syncAll } = await import('@/services/firebase/sync');
+          await syncAll(u.uid);
+        }
+      } catch {
+        /* noop */
       }
-    } catch {
-      /* noop */
+      try {
+        const { signOut } = await import('@/services/firebase/auth');
+        await signOut();
+      } catch {
+        /* noop */
+      }
     }
-    const { signOut } = await import('@/services/firebase/auth');
-    await signOut();
     setEmail(null);
     setShowLogout(false);
     window.location.href = '/login';
