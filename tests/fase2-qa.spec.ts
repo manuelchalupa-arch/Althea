@@ -285,10 +285,12 @@ test.describe('FASE 2 — Persistencia local (390px)', () => {
 test.describe('FASE FINAL — R5: Cambiar día sin reiniciar (1366px)', () => {
   test.use({ viewport: { width: 1366, height: 768 } });
 
-  test('aplica el override de día sin location.reload y conserva la sesión', async ({ page }) => {
+  test('aplica el override de día desde Inicio sin reiniciar y conserva la sesión', async ({
+    page,
+  }) => {
     await seedBase(page, { session: true });
 
-    // Rutina activa con ciclo: prerequisite del flujo "Cambiar día".
+    // Rutina activa con ciclo y ejercicios para ambos días (prerrequisito del cambio).
     await page.evaluate(async () => {
       const open = () =>
         new Promise<IDBDatabase>((res, rej) => {
@@ -316,6 +318,10 @@ test.describe('FASE FINAL — R5: Cambiar día sin reiniciar (1366px)', () => {
               { n: 2, name: 'Espalda' },
             ],
           },
+          dayExercises: {
+            1: [{ exId: 'press', name: 'Press banca', sets: 3, reps: 8, weight: 70 }],
+            2: [{ exId: 'remo', name: 'Remo con barra', sets: 3, reps: 8, weight: 60 }],
+          },
         });
         os.put({ id: 'meta:activeId', activeId: 'qa-routine' });
         tx.oncomplete = () => res();
@@ -324,22 +330,20 @@ test.describe('FASE FINAL — R5: Cambiar día sin reiniciar (1366px)', () => {
       idb.close();
     });
 
-    page.on('dialog', d => d.accept('2'));
-    await page.goto('/entrenar');
+    await page.goto('/');
     await page.waitForLoadState('networkidle');
 
-    // La acción está dentro del grupo plegado "Más opciones de la sesión"
-    // para evitar saturar la vista; el test debe abrirlo antes de usarla.
-    await page.locator('button[aria-label="Más opciones de la sesión"]:visible').last().click();
-    const btn = page.getByRole('button', { name: 'Cambiar día de entrenamiento' });
-    await expect(btn).toBeVisible({ timeout: 20000 });
+    // El cambio de día se hace desde Inicio, antes de iniciar el entrenamiento.
+    await page.getByTestId('inicio-change-day-hero').click();
+    const modal = page.getByTestId('inicio-change-day-modal');
+    await expect(modal).toBeVisible({ timeout: 20000 });
 
     // Marcador anti-reload: si la app se reinicia, desaparece.
     await page.evaluate(() => {
       (window as unknown as { __r5?: string }).__r5 = 'vivo';
     });
 
-    await btn.click();
+    await page.getByTestId('inicio-change-day-2').click();
 
     // Override persistido en Dexie (sessionOverrides[fecha] = 2).
     const today = await page.evaluate(() => {
@@ -376,7 +380,6 @@ test.describe('FASE FINAL — R5: Cambiar día sin reiniciar (1366px)', () => {
     expect(await page.evaluate(() => localStorage.getItem('althea:session:activeId'))).toBe(
       'qa-s1'
     );
-    await expect(page.getByRole('heading', { name: 'Pecho' })).toBeVisible({ timeout: 10000 });
 
     const dims = await page.evaluate(() => ({
       sw: document.documentElement.scrollWidth,
