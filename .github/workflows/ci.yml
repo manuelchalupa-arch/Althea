@@ -42,7 +42,7 @@ jobs:
       - name: Gate all dependency vulnerabilities
         run: npm audit --audit-level=low
       - name: TypeScript
-        run: npx --ignore-scripts tsc@5.7.2 --noEmit
+        run: npx --ignore-scripts typescript@5.7.2 --noEmit
       - name: ESLint
         run: npm run lint
       - name: Production build
