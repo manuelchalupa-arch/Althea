@@ -103,6 +103,22 @@ describe('WaterBottle', () => {
     })
   })
 
+  it('acepta carga manual de ml en decenas/centenas (fuera de las botellas)', async () => {
+    render(<WaterBottle />)
+    const input = (await screen.findByLabelText('Mililitros a registrar')) as HTMLInputElement
+    // Regresión: step=10 + min=1 hacía que la validación nativa del navegador
+    // rechazara 250/500/1000 ("valores válidos más aproximados 241 y 251").
+    expect(input.getAttribute('step')).toBe('any')
+    expect(input.checkValidity()).toBe(true)
+    fireEvent.change(input, { target: { value: '250' } })
+    expect(input.checkValidity()).toBe(true)
+    fireEvent.submit(input.closest('form')!)
+    await waitFor(async () => {
+      const rows = await db.hydrationBottleLogs.where('localDate').equals(today).toArray()
+      expect(rows.some(r => r.amountMl === 250)).toBe(true)
+    })
+  })
+
   it('no renderiza acciones si allowQuickAdd es false', async () => {
     render(<WaterBottle allowQuickAdd={false} />)
     await screen.findByTestId('water-bottle-svg')
