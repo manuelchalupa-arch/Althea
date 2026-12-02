@@ -34,11 +34,12 @@ export interface AltheaNavProps {
 export function AltheaNav({ items, activeId, onSelect, variant = 'sidebar', renderLink, hideLabels = false, className, ...rest }: AltheaNavProps) {
   const navRef = useRef<HTMLElement>(null);
   // Carrusel móvil: el ítem activo queda visible sin tocar el resto de la página.
+  // inline:'start' aterriza en una posición de snap (4 ítems completos de frente).
   useEffect(() => {
     if (variant !== 'bar') { return; }
     const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
     if (active && typeof active.scrollIntoView === 'function') {
-      active.scrollIntoView({ inline: 'center', block: 'nearest' });
+      active.scrollIntoView({ inline: 'start', block: 'nearest' });
     }
   }, [activeId, variant]);
   return (

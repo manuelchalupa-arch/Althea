@@ -1377,17 +1377,21 @@ input[type="month"], input[type="week"], select) {
 :where(.grid, [class*="grid-cols-"]) > * { min-width: 0; }
 
 /* Barra inferior de Althea: carrusel horizontal con todos los destinos.
-   Solo se desplaza esta barra (overflow-x); snap suave al ítem. */
+   Solo se desplaza esta barra (overflow-x); snap obligatorio a posiciones
+   donde quedan exactamente 4 ítems completos de frente. */
 .althea-nav--bar {
   display: flex;
   flex-wrap: nowrap;
   align-items: stretch;
   width: 100%;
   min-width: 0;
-  gap: clamp(2px, 1vw, 8px);
+  /* Gap único compartido con el ancho de cada ítem: si cambia, el cálculo
+     de "4 de frente" se mantiene exacto en cualquier ancho de pantalla. */
+  --althea-bar-gap: 4px;
+  gap: var(--althea-bar-gap);
   overflow-x: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
@@ -1399,14 +1403,16 @@ input[type="month"], input[type="week"], select) {
   justify-content: center;
   gap: 3px;
   flex: 0 0 auto;
-  /* Exactamente 4 ítems visibles: el resto entra por scroll del carrusel. */
-  width: calc((100% - 3 * clamp(2px, 1vw, 8px)) / 4);
-  min-width: 44px;
+  /* Exactamente 4 ítems: 4 anchos + 3 gaps = 100% del ancho de la barra.
+     Sin min-width para que el invariante "siempre 4" valga en cualquier
+     ancho (los dispositivos reales quedan mucho por encima de 44px). */
+  width: calc((100% - 3 * var(--althea-bar-gap)) / 4);
+  min-width: 0;
   min-height: 52px;
   padding: 5px 2px;
   text-align: center;
   white-space: normal;
-  scroll-snap-align: center;
+  scroll-snap-align: start;
 }
 .althea-nav--bar .althea-nav-item__label {
   display: block;
