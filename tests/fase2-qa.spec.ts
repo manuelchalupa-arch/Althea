@@ -77,15 +77,17 @@ test.describe('FASE 2 — Navegación táctil (390px)', () => {
     // posicionamiento propio (evita dos barras inferiores superpuestas).
     const navContainer = page.locator('.app-mobile-nav')
     await expect(navContainer).toBeVisible()
+    // Sin sesión activa la barra muestra cuatro destinos: Entrenar aparece
+    // solo cuando hay una sesión en curso (ver AppNav.test.tsx).
     const nav = navContainer.getByRole('navigation', { name: 'Navegación principal' })
     await expect(nav).toBeVisible()
     expect(await nav.locator('.althea-nav-item__label').allTextContents()).toEqual([
-      'Inicio', 'Entrenar', 'Nutrición', 'CrossFit', 'Más',
+      'Inicio', 'Nutrición', 'CrossFit', 'Más',
     ])
 
     const links = nav.locator('.althea-nav-item')
     const count = await links.count()
-    expect(count).toBe(5)
+    expect(count).toBe(4)
 
     const small: string[] = []
     for (let i = 0; i < count; i++) {
@@ -148,8 +150,8 @@ test.describe('FASE 2 — Accesibilidad de búsqueda y Más (390px)', () => {
     await page.goto('/mas')
     await page.waitForLoadState('networkidle')
 
-    await page.getByRole('button', { name: /notificaciones y recordatorios/i }).click()
-    const dialog = page.getByRole('dialog', { name: 'Notificaciones y recordatorios' })
+    await page.getByRole('button', { name: /notificaci[oó]n y recordatorio/i }).click()
+    const dialog = page.getByRole('dialog', { name: 'Notificación y recordatorio' })
     await expect(dialog).toBeVisible()
     const focusable = dialog.locator(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',

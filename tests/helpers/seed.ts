@@ -31,6 +31,7 @@ export async function seedBase(page: Page, opts: SeedRows = {}) {
     const d = new Date()
     const today = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
     const now = new Date().toISOString()
+    const created = new Date(Date.now() - 2 * 86400000).toISOString()
 
     for (let i = 0; i < 40; i++) {
       let idb: IDBDatabase | null = null
@@ -52,7 +53,9 @@ export async function seedBase(page: Page, opts: SeedRows = {}) {
           })
           tx.objectStore('routineStore').put({
             id: 'qa-routine', name: 'QA Rutina',
-            createdAt: '2026-11-01T10:00:00Z', updatedAt: '2026-11-01T10:00:00Z',
+            // Fecha relativa a hoy: con una fecha fija la rutina cumplía 30 días
+            // y la app bloqueaba Inicio con el modal "Revisión de rutina requerida".
+            createdAt: created, updatedAt: created,
             // Toda rutina real lleva `cycle` (la app lo asume al renderizar).
             cycle: cycleSeed, rotationDays: 30,
             dayExercises: { 1: [{ exId: 'press', name: 'Press banca', sets: 3, reps: 8, weight: 70 }] },

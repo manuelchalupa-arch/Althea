@@ -410,7 +410,7 @@ test.describe('Spec 011 — controles visibles, legibles y accesibles', () => {
     await page.setViewportSize({ width: 320, height: 568 })
     await page.waitForSelector('video', { state: 'hidden', timeout: 15_000 }).catch(() => { /* sin splash */ })
 
-    await page.getByRole('button', { name: /notificaciones y recordatorios/i }).click()
+    await page.getByRole('button', { name: /notificaci[oó]n y recordatorio/i }).click()
     const dialog = page.locator('[aria-modal="true"]').first()
     await expect(dialog).toBeVisible()
 

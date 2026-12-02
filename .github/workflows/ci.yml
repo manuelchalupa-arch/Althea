@@ -88,14 +88,16 @@ jobs:
   deploy-production:
     name: Deploy production (Cloudflare Pages + Worker)
     needs: build-and-test
-    # Los push/merge a main NUNCA despliegan. Solo workflow_dispatch desde main
-    # con la confirmación explícita. Las reglas de Firestore no se publican
-    # aquí: su aplicación queda como operación independiente autorizada aparte.
+    # Cada push a main despliega producción si build+test pasaron. También
+    # sigue disponible el despliegue manual con confirmación explícita.
+    # Las reglas de Firestore NO se publican aquí: workflow independiente.
     if: >-
-      github.event_name == 'workflow_dispatch'
-      && github.ref == 'refs/heads/main'
-      && inputs.confirm_production == 'DEPLOY-PRODUCTION'
+      github.ref == 'refs/heads/main'
       && needs.build-and-test.result == 'success'
+      && (
+        github.event_name == 'push'
+        || (github.event_name == 'workflow_dispatch' && inputs.confirm_production == 'DEPLOY-PRODUCTION')
+      )
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_ACCOUNT_ID: 170d478ee67d5da8036859410f64be3a
@@ -108,12 +110,15 @@ jobs:
       VITE_FIREBASE_APP_ID: 1:756631647991:web:919921eaee888115cbc5f2
       VITE_GROQ_PROXY_URL: https://althea-proxy-production.manuelchalupa.workers.dev
     steps:
-      - name: Verify explicit production authorization on main
+      - name: Verify production authorization on main
         env:
+          EVENT: ${{ github.event_name }}
           CONFIRM: ${{ inputs.confirm_production }}
         run: |
           test "$GITHUB_REF" = "refs/heads/main" || { echo "::error::Solo se puede desplegar desde main."; exit 1; }
-          test "$CONFIRM" = "DEPLOY-PRODUCTION" || { echo "::error::Falta confirmación explícita de producción."; exit 1; }
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            test "$CONFIRM" = "DEPLOY-PRODUCTION" || { echo "::error::Falta confirmación explícita de producción."; exit 1; }
+          fi
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:

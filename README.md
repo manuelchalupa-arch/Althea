@@ -43,7 +43,7 @@ npm audit --audit-level=low
 npm run playwright -- tests/fase2-qa.spec.ts --project=chromium
 ~~~
 
-La CI ejecuta esos controles y prueba las reglas de Firestore contra emuladores locales, sin escribir en staging ni producción.
+La CI ejecuta esos controles, prueba las reglas de Firestore contra emuladores locales, sin escribir en staging ni producción, y al pasar en `main` despliega producción automáticamente.
 
 ## Navegación y experiencia
 
@@ -59,7 +59,7 @@ Ver docs/IA_CENTRALIZADA.md, docs/INFRAESTRUCTURA.md y docs/CIERRE_PROYECTO.md.
 
 ## Publicación
 
-- **Frontend:** Cloudflare Pages, build npm run build, directorio de salida dist. La publicación de producción se realiza desde la rama main conectada al proyecto Pages.
+- **Frontend:** Cloudflare Pages, build npm run build, directorio de salida dist. Cada push a `main` corre la CI y, si pasa, despliega producción automáticamente (requiere el secreto `CLOUDFLARE_API_TOKEN`). También sigue disponible el despliegue manual con workflow_dispatch y confirmación `DEPLOY-PRODUCTION`.
 - **IA:** Worker independiente. Solo desplegarlo si cambió worker/: npm run worker:deploy:production.
 - **Firebase:** Auth y Firestore son servicios de backend; las reglas se versionan en firestore.rules. Para publicarlas se necesita una sesión autorizada de Firebase CLI y el proyecto explícito: firebase deploy --only firestore:rules --project althea-4b1d0.
 
