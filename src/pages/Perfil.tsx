@@ -387,7 +387,6 @@ function AddNotifModal({
             onChange={e => setCustomTitle(e.target.value)}
             placeholder="¿Qué quieres recordar?"
             className="w-full bg-surface-container-high/50 border border-outline-variant rounded-xl p-3 font-body-md text-[15px] text-on-surface"
-            autoFocus
           />
         )}
         <button
@@ -457,6 +456,7 @@ export default function Perfil() {
     equipment: [] as string[],
     availableDays: [] as number[],
   });
+  const [trainPrefsSaved, setTrainPrefsSaved] = useState(false);
   const [excluded, setExcluded] = useState<string[]>([]);
   const { isVisible: isSectionVisible, toggle: toggleSection } = useVisibleSections();
   const [showBiblio, setShowBiblio] = useState(false);
@@ -675,6 +675,8 @@ export default function Perfil() {
     setProfile({ ...profile, ...patch });
     // Notifica a la nav (y otras vistas) para que refresquen la modalidad guardada.
     window.dispatchEvent(new CustomEvent('althea:modality-changed'));
+    setTrainPrefsSaved(true);
+    setTimeout(() => setTrainPrefsSaved(false), 1800);
   };
 
   const saveCoachTone = async (tone: string) => {
@@ -743,7 +745,9 @@ export default function Perfil() {
       if (c.id !== id) {
         return c;
       }
-      const times = c.times.map(t => (t === oldTime ? newTime : t)).sort();
+      const times = c.times
+        .map(t => (t === oldTime ? newTime : t))
+        .sort((a, b) => a.localeCompare(b));
       return { ...c, times };
     });
     persistNotifs(nx);
@@ -1204,9 +1208,13 @@ export default function Perfil() {
           <button
             onClick={() => saveTrainingPrefs().catch(() => {})}
             disabled={!profile}
-            className="w-full min-h-[48px] rounded-lg bg-primary text-on-primary font-semibold disabled:opacity-60"
+            className={`w-full min-h-[48px] rounded-lg font-semibold disabled:opacity-60 transition-all duration-200 ${
+              trainPrefsSaved
+                ? 'bg-primary/85 text-on-primary scale-[0.99]'
+                : 'bg-primary text-on-primary'
+            }`}
           >
-            Guardar preferencias de entrenamiento
+            {trainPrefsSaved ? '✓ Guardado' : 'Guardar preferencias de entrenamiento'}
           </button>
           <p className="font-body-md text-[11px] text-on-surface-variant">
             Cambiar estos valores no modifica rutinas pasadas ni el calendario vigente: se aplica a
