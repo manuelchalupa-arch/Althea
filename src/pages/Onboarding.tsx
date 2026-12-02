@@ -80,7 +80,7 @@ export default function Onboarding(){
   const [draftLoaded,setDraftLoaded]=useState(false)
 
   // Obligatorios: solo entrenamiento
-  const [modalidad,setModalidad]=useState<'gym'|'crossfit'|''>('')
+  const [modalidad,setModalidad]=useState<'gym'|'crossfit'|'both'|''>('')
   const [objPrincipal,setObjPrincipal]=useState('')
   const [objCustom,setObjCustom]=useState('')
   const [nivel,setNivel]=useState<ExperienceLevel | ''>('')
@@ -249,6 +249,7 @@ export default function Onboarding(){
               {([
                 { value: 'gym', label: 'Gimnasio tradicional', desc: 'Rutina con ejercicios y series en el gimnasio' },
                 { value: 'crossfit', label: 'CrossFit', desc: 'WODs, metcon y trabajo funcional' },
+                { value: 'both', label: 'Gimnasio + CrossFit', desc: 'Podés entrenar en ambos' },
               ] as const).map(m=>(
                 <button key={m.value} onClick={()=>setModalidad(m.value)} className={`p-4 rounded-lg border text-left font-body-md text-sm text-on-surface ${modalidad===m.value?'bg-primary text-on-surface border-primary':'bg-surface-container-low/90 backdrop-blur-sm border-outline-variant'}`}>
                   <div className="flex items-center justify-between"><span className="font-semibold">{m.label}</span>{modalidad===m.value&&'✓'}</div>
@@ -470,7 +471,7 @@ export default function Onboarding(){
             </p>
             <StepSection title="Resumen">
               <ul className="font-body-sm text-sm text-on-surface space-y-1">
-                <li>Modalidad: {modalidad==='crossfit'?'CrossFit':'Gimnasio tradicional'}</li>
+                <li>Modalidad: {modalidad==='crossfit'?'CrossFit':modalidad==='both'?'Gimnasio + CrossFit':'Gimnasio tradicional'}</li>
                 <li>Objetivo: {objCustom || objPrincipal}</li>
                 <li>Nivel: {NIVELES.find(n=>n.value===nivel)?.label}</li>
                 <li>Días disponibles: {diasDisponibles.length}</li>

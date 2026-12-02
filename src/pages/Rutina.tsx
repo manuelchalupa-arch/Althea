@@ -1806,7 +1806,7 @@ function RoutineAIQuestionnaire({onGenerate, onClose}:{onGenerate:(wants:UserWan
   const [goal,setGoal]=useState('hipertrofia')
   const [days,setDays]=useState<number[]>([])
   const [methodId,setMethodId]=useState<TrainingMethodId | ''>('')
-  const [modality,setModality]=useState<'gym'|'crossfit'>('gym')
+  const [modality,setModality]=useState<'gym'|'crossfit'|'both'>('gym')
   const [equipmentMode,setEquipmentMode]=useState('profile')
   const [equipment,setEquipment]=useState<string[]>([])
   const [warmupEnabled,setWarmupEnabled]=useState(true)
@@ -1855,7 +1855,7 @@ function RoutineAIQuestionnaire({onGenerate, onClose}:{onGenerate:(wants:UserWan
       setGoal(legacyGoal.includes('strength')||legacyGoal.includes('fuerza')?'fuerza':legacyGoal.includes('fat_loss')||legacyGoal.includes('perdida')?'perdida_grasa':legacyGoal.includes('resistance')||legacyGoal.includes('resistencia')?'resistencia':'hipertrofia')
       const profileDays=Array.isArray(p.availableDays)&&p.availableDays.length?p.availableDays:Array.isArray(p.schedule?.availableDays)?p.schedule.availableDays:[]
       setDays([...new Set(profileDays.map(Number).filter((d:number)=>Number.isInteger(d)&&d>=0&&d<=6))])
-      setModality(p.trainingModality==='crossfit'?'crossfit':'gym')
+      setModality(p.trainingModality || 'gym')
       const eqMap:Record<string,string>={barra:'barbell',mancuernas:'dumbbell',maquina:'machine',polea:'cable',peso_corporal:'bodyweight',banda:'band'}
       const sourceEquipment=Array.isArray(p.equipment)&&p.equipment.length?p.equipment:Array.isArray(p.preferences?.preferredEquipment)?p.preferences.preferredEquipment:[]
       const eq=sourceEquipment.map((v:string)=>eqMap[v]||v)

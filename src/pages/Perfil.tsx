@@ -230,7 +230,7 @@ export default function Perfil() {
           duration: Number(p.sessionDurationMin) || 60,
           time: p.trainingTime || p.schedule?.preferredTime || '18:00',
           level: resolveExperienceLevel(p),
-          modality: p.trainingModality === 'crossfit' ? 'crossfit' : 'gym',
+          modality: p.trainingModality === 'crossfit' ? 'crossfit' : p.trainingModality === 'both' ? 'both' : 'gym',
           availability: p.availabilityNotes || '',
           equipment: Array.isArray(p.equipment) ? p.equipment : [],
           availableDays: Array.isArray(p.availableDays) && p.availableDays.length ? p.availableDays : Array.isArray(p.schedule?.availableDays) ? p.schedule.availableDays : [],
@@ -622,6 +622,7 @@ export default function Perfil() {
                 className="w-full mt-1 bg-surface-container-high/50 border border-outline-variant rounded-lg p-3 font-body-md text-base text-on-surface">
                 <option value="gym">Gimnasio</option>
                 <option value="crossfit">CrossFit</option>
+                <option value="both">Gimnasio + CrossFit</option>
               </select>
             </label>
           </div>

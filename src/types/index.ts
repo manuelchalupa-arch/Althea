@@ -66,8 +66,8 @@ export interface UserProfile {
    * un tono explícito. Leer siempre vía `resolveCoachTone()` (@/services/ai/coachPersonality).
    */
   coachIntensity: CoachIntensity; onboardingDone: boolean; hydrationGoalMl: number
-  /** Modalidad elegida en el onboarding: 'gym' (tradicional) o 'crossfit'. */
-  trainingModality?: 'gym' | 'crossfit'
+  /** Modalidad elegida en el onboarding: 'gym' (tradicional), 'crossfit' o 'both'. */
+  trainingModality?: 'gym' | 'crossfit' | 'both'
   /** Exigencia de ENTRENAMIENTO (1-5). Independiente de `coachIntensity`, que es tono. */
   trainingIntensity?: 1 | 2 | 3 | 4 | 5
   /** Patrones o movimientos vedados por nombre (ej. "sentadilla"), además de `excludedExercises`. */

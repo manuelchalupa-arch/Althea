@@ -15,6 +15,11 @@ import { TRADITIONAL_SEEDS } from '@/data/traditionalCatalog'
 const RATE_LIMIT_KEY = 'groq:lastRequestAt'
 const MIN_GAP_MS = 12_000
 
+/** 'both' (gimnasio + crossfit) se planifica con la lógica de sesiones funcionales/WOD. */
+function isCrossfitModality(m?: 'gym' | 'crossfit' | 'both'): boolean {
+  return m === 'crossfit' || m === 'both'
+}
+
 export interface UserWants {
   goal: string
   daysPerWeek: number
@@ -25,7 +30,7 @@ export interface UserWants {
   /** Preferencias del perfil: mandan cuando el pedido libre no dice lo contrario. */
   level?: 'beginner' | 'intermediate' | 'advanced'
   durationMin?: number
-  modality?: 'gym' | 'crossfit'
+  modality?: 'gym' | 'crossfit' | 'both'
   allowedEquipment?: string[]
   excludedMovements?: string[]
   excludedExerciseIds?: string[]
@@ -704,7 +709,7 @@ function normalizeRoutine(
   }
 
   ensureIncludes(entries, catalogList, instructions, make)
-  if (wants.modality === 'crossfit') {entries.forEach((d, i) => { d.name = `WOD ${i + 1}` })}
+  if (isCrossfitModality(wants.modality)) {entries.forEach((d, i) => { d.name = `WOD ${i + 1}` })}
 
   // Recorte: el pedido de duración/volumen puede imponer un máximo menor al de la IA.
   for (const d of entries) {
@@ -772,7 +777,7 @@ function normalizeRoutine(
       progression: 'Aumentar carga o repeticiones cada semana',
       keyFeatures: [
         'Personalizada por IA', 'Basada en tu perfil', 'Ejercicios verificados',
-        ...(wants.modality === 'crossfit' ? ['Modalidad CrossFit: sesiones funcionales/WOD.'] : []),
+        ...(isCrossfitModality(wants.modality) ? ['Modalidad CrossFit: sesiones funcionales/WOD.'] : []),
       ],
     }
   }
@@ -900,7 +905,7 @@ async function generateRoutineFallback(
   if (instructions.sequence) {
     for (const entry of entries) { entry.list = applyRequestedSequence(entry, pools, wants, instructions, make); entry.max = entry.list.length }
   }
-  if (wants.modality === 'crossfit') {entries.forEach((d, i) => { d.name = `WOD ${i + 1}` })}
+  if (isCrossfitModality(wants.modality)) {entries.forEach((d, i) => { d.name = `WOD ${i + 1}` })}
 
   const weekMap: (number | null)[] = [null, null, null, null, null, null, null]
   const selectedDays = [...new Set((wants.availableDays || []).map(Number).filter(d => Number.isInteger(d) && d >= 0 && d <= 6))].slice(0, desiredDays)
@@ -916,7 +921,7 @@ async function generateRoutineFallback(
   if (instructions.lowVolumeHighIntensity) {applied.push('menos ejercicios y más intensidad')}
 
   return {
-    name: wants.modality === 'crossfit'
+    name: isCrossfitModality(wants.modality)
       ? `Rutina CrossFit — ${desiredDays} días`
       : `Rutina ${wants.goal} — ${desiredDays} días${label ? ` (${label})` : ''}`,
     cycle: {
@@ -938,7 +943,7 @@ async function generateRoutineFallback(
         applied.length ? `Aplica del pedido: ${applied.join(', ')}.` : 'Aplica días, foco, equipo y exclusiones disponibles.',
         'No interpreta condiciones narrativas fuera de días, split, duración, prioridades, equipo y exclusiones.',
         'Ejercicios verificados del catálogo.',
-        ...(wants.modality === 'crossfit' ? ['Modalidad CrossFit: sesiones funcionales/WOD.'] : []),
+        ...(isCrossfitModality(wants.modality) ? ['Modalidad CrossFit: sesiones funcionales/WOD.'] : []),
       ],
       priorities: instructions.priorities.map(m => displayMuscle(m)),
     },
@@ -1111,7 +1116,9 @@ function buildPrompt(ctx: {
 
     wants.excludedMovements?.length ? `- Movimientos prohibidos: ${wants.excludedMovements.join(', ')} (ni variantes).` : '',
     wants.excludedExerciseIds?.length ? `- IDs de ejercicios prohibidos: ${wants.excludedExerciseIds.join(', ')}.` : '',
-    wants.modality === 'crossfit' ? '- Modalidad CrossFit: WOD/metcon/funcional; no splits por músculo aislado.' : '- Modalidad: gimnasio tradicional.',
+    wants.modality === 'crossfit' || wants.modality === 'both'
+      ? '- Modalidad CrossFit: WOD/metcon/funcional; no splits por músculo aislado.'
+      : '- Modalidad: gimnasio tradicional.',
     instructions.gradualProgression ? '- Progresión gradual y explícita.' : '',
   ].filter(Boolean).join('\n')
 
@@ -1337,7 +1344,7 @@ export function validateGeneratedRoutine(
     }
   }
 
-  if (wants.modality === 'crossfit') {
+  if (isCrossfitModality(wants.modality)) {
     const names = (routine.cycle?.trainingDays || []).map(d => d.name).join(' ')
     const text = `${routine.name || ''} ${(routine.explanation?.keyFeatures || []).join(' ')}`.toLowerCase()
     if (!/crossfit|wod|metcon|funcional/.test(text)) {issues.push('Modalidad CrossFit: faltan sesiones WOD/metcon/funcional.')}

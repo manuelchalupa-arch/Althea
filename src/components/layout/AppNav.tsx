@@ -7,6 +7,7 @@ import SemanticIcon from '@/components/ui/SemanticIcon'
 import { useVisibleSections } from '@/hooks/useVisibleSections'
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession'
 import { accentSectionForPath } from '@/components/navigation/sections'
+import { db } from '@/services/storage/db'
 
 // Altura reservada por la barra móvil: usa la medida real publicada por
 // ResizeObserver (--mobile-nav-total-height) y cae al fallback estático solo
@@ -85,12 +86,29 @@ export default function AppNav() {
     }
   }, [])
 
-  // Entrenar solo aparece cuando hay sesión activa; al finalizar desaparece.
+  // Modalidad del perfil (onboarding/perfil): 'gym' | 'crossfit' | 'both' | null.
+  // null = aún sin preferencia cargada (se muestran los destinos habituales).
+  // - 'gym': sin CrossFit.
+  // - 'crossfit': sin rutinas/biblioteca/entrenar (fluye a CrossFit).
+  // - 'both': todo visible.
+  const [modality, setModality] = useState<'gym' | 'crossfit' | 'both' | null>(null)
+  useEffect(() => {
+    let alive = true
+    db.userProfile.get('me')
+      .then((p: any) => { if (alive) { setModality((p?.trainingModality as 'gym' | 'crossfit' | 'both') || null) } })
+      .catch(() => { if (alive) { setModality(null) } })
+    return () => { alive = false }
+  }, [])
+  const showCrossfit = modality !== 'gym'
+  const showTraining = modality !== 'crossfit'
+
+  // Entrenar solo aparece cuando hay sesión activa; al finalar desaparece.
   const primaryOrder = ['home', 'training', 'nutrition', 'crossfit', 'more']
   const primaryItems = primaryOrder
     .map(icon => NAV_ITEMS.find(item => item.icon === icon))
     .filter((item): item is NavItem => Boolean(item))
-    .filter(item => item.to !== '/entrenar' || hasActiveSession)
+    .filter(item => item.to !== '/entrenar' || (hasActiveSession && showTraining))
+    .filter(item => item.to !== '/crossfit' || showCrossfit)
   // Deduplicar por ICONO, no por ruta: '/progreso' y '/progresos' son dos
   // strings que renderizan la misma pagina (Progreso.tsx). Comparar por icono
   // cubre ese caso y cualquier alias futuro.
@@ -98,6 +116,8 @@ export default function AppNav() {
     .flatMap(g => g.items)
     .filter(item => item.to !== '/entrenar')
     .filter(item => isVisible(item.icon as string))
+    .filter(item => item.icon !== 'crossfit' || showCrossfit)
+    .filter(item => showTraining || (item.icon !== 'routines' && item.icon !== 'library'))
     .filter(item => !primaryItems.some(n => n.icon === item.icon))
 
   const primaryEntries = primaryItems.map(toAltheaEntry)

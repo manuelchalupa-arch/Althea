@@ -58,7 +58,7 @@ export interface TrainingPreferences {
   sessionDurationMin: number
   preferredTime: string | undefined
   availabilityNotes: string | undefined
-  modality: 'gym' | 'crossfit'
+  modality: 'gym' | 'crossfit' | 'both'
   trainingIntensity: number | undefined
   needs: string | undefined
 }
@@ -86,7 +86,7 @@ export function getTrainingPreferences(p: ProfileLike): TrainingPreferences {
     sessionDurationMin: Number(profile.sessionDurationMin || profile.schedule?.sessionTimeAvailable) || 60,
     preferredTime: profile.trainingTime || profile.schedule?.preferredTime || undefined,
     availabilityNotes: profile.availabilityNotes || undefined,
-    modality: profile.trainingModality === 'crossfit' ? 'crossfit' : 'gym',
+    modality: profile.trainingModality === 'crossfit' ? 'crossfit' : profile.trainingModality === 'both' ? 'both' : 'gym',
     trainingIntensity: resolveTrainingIntensity(profile),
     needs: profile.needsDescription || undefined,
   }

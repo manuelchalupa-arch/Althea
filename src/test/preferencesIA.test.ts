@@ -78,6 +78,11 @@ describe('Preferencias canónicas y contexto IA mínimo', () => {
     expect(c.availabilityNotes).toBe('turnos rotativos')
   })
 
+  it('admite modalidad "both" (gimnasio + crossfit) y default legacy gym', () => {
+    expect(getTrainingPreferences({ ...PROFILE_C, trainingModality: 'both' }).modality).toBe('both')
+    expect(getTrainingPreferences({ trainingModality: undefined }).modality).toBe('gym')
+  })
+
   it('el contexto IA no incluye nombre, email ni identificadores', () => {
     const ctx = buildAiTrainingContext({ ...PROFILE_A, displayName: 'Manuel', email: 'm@mail.com', id: 'me', age: 40, weightKg: 80, heightCm: 180 })
     expect(ctx).toContain('Nivel: beginner')
