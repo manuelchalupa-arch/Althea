@@ -390,10 +390,7 @@ async function flushEntry(entry: FeedbackOutboxEntry): Promise<FeedbackDelivery>
       id: entry.threadId,
       ...(threadSnap.data() as Omit<FeedbackThread, 'id'>),
     } as FeedbackThread;
-    batch.update(
-      threadRef,
-      threadDeltaAfterMessage(thread, message) as unknown as Record<string, unknown>
-    );
+    batch.update(threadRef, threadDeltaAfterMessage(thread, message) as any);
   }
   batch.set(messageRef, message as unknown as Record<string, unknown>);
 
