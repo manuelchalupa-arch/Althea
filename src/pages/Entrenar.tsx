@@ -111,9 +111,100 @@ export default function Entrenar() {
         return;
       }
       const { getSessionExercises } = await import('@/services/training/sessionStore');
-      const seList = await getSessionExercises(storeS.sessionId);
+      let seList = await getSessionExercises(storeS.sessionId);
       if (seList.length === 0) {
-        return;
+        // Reconstrucción defensiva: si la sesión existe pero perdió sus ejercicios
+        // (p. ej. migración incompleta/corrupción local), los rearmamos desde la
+        // rutina para que el usuario nunca quede bloqueado teniendo rutina armada.
+        try {
+          const { db } = await import('@/services/storage/db');
+          const session = await db.trainingSessions.get(storeS.sessionId);
+          const dayN = session?.actualDay ?? session?.plannedDay ?? null;
+          if (session && dayN !== null) {
+            const { getDayExercises } = await import('@/utils/routine');
+            const { getActiveVersion, PROFILE_SCOPE } =
+              await import('@/services/planning/cycleVersions');
+            const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null);
+            const cycle = (pv?.cycle ?? {
+              weekMap: [null, null, null, null, null, null, null],
+              trainingDays: [],
+            }) as any;
+            const dayExs = await getDayExercises(dayN, cycle);
+            if (dayExs.length > 0) {
+              const { v4: uuid } = await import('uuid');
+              const { setRecordIdFor } = await import('@/services/training/domain');
+              const { resolveSetType } = await import('@/services/training/setPlanner');
+              const now = new Date().toISOString();
+              for (let i = 0; i < dayExs.length; i++) {
+                const p: any = dayExs[i];
+                const plan =
+                  p.series && p.series.length > 0
+                    ? p.series.map((s: any, k: number) => ({
+                        order: k + 1,
+                        reps: s.reps,
+                        weight: s.weight ?? null,
+                        setType: resolveSetType(p.seriesType),
+                      }))
+                    : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
+                        order: k + 1,
+                        reps: p.reps,
+                        weight: p.weight ?? null,
+                        setType: resolveSetType(p.seriesType),
+                      }));
+                const se: any = {
+                  sessionExerciseId: uuid(),
+                  sessionId: storeS.sessionId,
+                  exerciseId: p.exId || p.id,
+                  exerciseName: p.name,
+                  routineExerciseId: p.routineExerciseId,
+                  order: i,
+                  planned: true,
+                  completed: false,
+                  status: 'PENDING',
+                  plannedSetCount: plan.length,
+                  actualSetCount: 0,
+                  plannedSets: plan,
+                  restSec: p.restSec,
+                  restBetweenExercisesSec: p.restBetweenExercisesSec,
+                  transitionRestSec: p.transitionRestSec,
+                  seriesType: resolveSetType(p.seriesType),
+                  tempo: p.tempo,
+                  targetRir: p.rir,
+                  targetRpe: p.rpe,
+                  notes: p.notes,
+                  supersetId: p.supersetId ?? null,
+                  supersetOrder: p.supersetOrder ?? null,
+                  createdAt: now,
+                  updatedAt: now,
+                };
+                await db.sessionExercises.put(se);
+                for (const ps of plan) {
+                  await db.setRecords.put({
+                    setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
+                    sessionId: storeS.sessionId,
+                    sessionExerciseId: se.sessionExerciseId,
+                    exerciseId: p.exId || p.id,
+                    order: ps.order,
+                    setType: ps.setType ?? 'NORMAL',
+                    plannedReps: ps.reps,
+                    plannedWeight: ps.weight ?? null,
+                    actualReps: ps.reps,
+                    actualWeight: null,
+                    status: 'PENDING',
+                    createdAt: now,
+                    updatedAt: now,
+                  });
+                }
+              }
+              seList = await getSessionExercises(storeS.sessionId);
+            }
+          }
+        } catch {
+          /* si no se puede reconstruir, se conserva el comportamiento anterior */
+        }
+        if (seList.length === 0) {
+          return;
+        }
       }
       setSessionExercises(seList);
       // Se registra ANTES de inicializar ejercicios: la tabla no puede quedar
@@ -978,12 +1069,10 @@ export default function Entrenar() {
       const totalDone = Object.keys(done).length;
       ctx.fatiga = totalDone >= 2 ? 'moderada' : ctx.fatiga;
       const { aiService } = await import('@/services/ai/aiService');
-      const rec = await aiService
-        .generateRecommendation(ctx)
-        .catch(() => ({
-          reason: `Vamos con ${nxt.weight ?? 0}kg × ${nxt.reps}.`,
-          suggested_weight: nxt.weight ?? undefined,
-        }));
+      const rec = await aiService.generateRecommendation(ctx).catch(() => ({
+        reason: `Vamos con ${nxt.weight ?? 0}kg × ${nxt.reps}.`,
+        suggested_weight: nxt.weight ?? undefined,
+      }));
       setCoach(rec);
     }
   };
@@ -1441,12 +1530,10 @@ export default function Entrenar() {
     }
     const ctx = await buildTrainingContext(newEx.id, newEx.name);
     const { aiService } = await import('@/services/ai/aiService');
-    const rec = await aiService
-      .generateRecommendation(ctx)
-      .catch(() => ({
-        reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
-        suggested_weight: cur.weight ?? undefined,
-      }));
+    const rec = await aiService.generateRecommendation(ctx).catch(() => ({
+      reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
+      suggested_weight: cur.weight ?? undefined,
+    }));
     setCoach(rec);
   };
 
@@ -1521,12 +1608,10 @@ export default function Entrenar() {
       // Refresh coach recommendation
       const ctx = await buildTrainingContext(variant.exerciseId, variant.name);
       const { aiService } = await import('@/services/ai/aiService');
-      const rec = await aiService
-        .generateRecommendation(ctx)
-        .catch(() => ({
-          reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
-          suggested_weight: cur.weight ?? undefined,
-        }));
+      const rec = await aiService.generateRecommendation(ctx).catch(() => ({
+        reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
+        suggested_weight: cur.weight ?? undefined,
+      }));
       setCoach(rec);
     },
     [
@@ -1773,7 +1858,9 @@ export default function Entrenar() {
           const d = toDateKey(l.createdAt);
           byDay[d] = (byDay[d] || 0) + 1;
         }
-        const days = Object.keys(byDay).sort().slice(-3);
+        const days = Object.keys(byDay)
+          .sort((a, b) => a.localeCompare(b))
+          .slice(-3);
         if (days.length >= 2) {
           const avg = days.reduce((a, d) => a + byDay[d], 0) / days.length;
           const todaySets = exs.reduce(
