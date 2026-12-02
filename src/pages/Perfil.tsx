@@ -533,9 +533,11 @@ export default function Perfil() {
         const ready = isFirebaseConfigured();
         setFirebaseReady(ready);
         if (ready) {
-          import('@/services/firebase/auth').then(({ onUser }) => {
-            onUser(u => setEmail(u?.email || null));
-          });
+          void import('@/services/firebase/auth')
+            .then(({ onUser }) => {
+              onUser(u => setEmail(u?.email || null));
+            })
+            .catch(() => {});
         }
       })
       .catch(() => {});

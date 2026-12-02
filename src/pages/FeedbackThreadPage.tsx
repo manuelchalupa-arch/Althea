@@ -1,105 +1,132 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { useFeedbackActor } from '@/hooks/useFeedbackActor'
+import { formatStamp } from '@/components/feedback/format';
+import { CategoryBadge, StatusBadge, SyncChip } from '@/components/feedback/parts';
+import { useFeedbackActor } from '@/hooks/useFeedbackActor';
 import {
   getThread,
   listThreadMessages,
   markThreadRead,
   sendThreadMessage,
   setThreadStatus,
-} from '@/services/feedback/feedbackService'
+} from '@/services/feedback/feedbackService';
 import type {
   FeedbackLocalMessage,
   FeedbackStatus,
   FeedbackThread,
-} from '@/services/feedback/feedbackTypes'
-import { CategoryBadge, StatusBadge, SyncChip } from '@/components/feedback/parts'
-import { formatStamp } from '@/components/feedback/format'
+} from '@/services/feedback/feedbackTypes';
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 
 function ownerLabel(t: FeedbackThread): string {
-  return t.ownerName || t.ownerEmail || `${t.ownerId.slice(0, 8)}…`
+  return t.ownerName || t.ownerEmail || `${t.ownerId.slice(0, 8)}…`;
 }
 
 /** Conversación completa de un hilo. El admin ve identidad + acciones de
  *  estado; el usuario normal solo lectura (su hilo). */
 export default function FeedbackThreadPage() {
-  const { id } = useParams<{ id: string }>()
-  const { actor, loading: actorLoading } = useFeedbackActor()
-  const [thread, setThread] = useState<FeedbackThread | null>(null)
-  const [messages, setMessages] = useState<FeedbackLocalMessage[]>([])
-  const [error, setError] = useState<string>('')
-  const [loading, setLoading] = useState(true)
-  const [reply, setReply] = useState('')
-  const [sending, setSending] = useState(false)
+  const { id } = useParams<{ id: string }>();
+  const { actor, loading: actorLoading } = useFeedbackActor();
+  const [thread, setThread] = useState<FeedbackThread | null>(null);
+  const [messages, setMessages] = useState<FeedbackLocalMessage[]>([]);
+  const [error, setError] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [reply, setReply] = useState('');
+  const [sending, setSending] = useState(false);
 
-  const isAdmin = !!actor?.isAdmin
-  const scope = isAdmin ? 'admin' : 'owner'
+  const isAdmin = !!actor?.isAdmin;
+  const scope = isAdmin ? 'admin' : 'owner';
 
   useEffect(() => {
-    if (actorLoading || !actor || !id) { return }
-    let alive = true
-    setLoading(true)
-    setError('')
-    ;(async () => {
+    if (actorLoading || !actor || !id) {
+      return;
+    }
+    let alive = true;
+    setLoading(true);
+    setError('');
+    (async () => {
       try {
-        const [t, msgs] = await Promise.all([getThread(id), listThreadMessages(id, scope)])
-        if (!alive) { return }
-        setThread(t)
-        setMessages(msgs)
-        setLoading(false)
+        const [t, msgs] = await Promise.all([getThread(id), listThreadMessages(id, scope)]);
+        if (!alive) {
+          return;
+        }
+        setThread(t);
+        setMessages(msgs);
+        setLoading(false);
         // Lectura: cada lector solo baja sus propios contadores (reglas).
-        const side = isAdmin ? 'admin' : 'owner'
+        const side = isAdmin ? 'admin' : 'owner';
         const unread = msgs
-          .filter((m) => (isAdmin
-            ? m.authorRole === 'user' && !m.readByAdmin
-            : m.authorRole === 'admin' && !m.readByOwner))
-          .map((m) => m.id)
-        if (unread.length > 0) { void markThreadRead(id, side, unread) }
+          .filter(m =>
+            isAdmin
+              ? m.authorRole === 'user' && !m.readByAdmin
+              : m.authorRole === 'admin' && !m.readByOwner
+          )
+          .map(m => m.id);
+        if (unread.length > 0) {
+          void markThreadRead(id, side, unread);
+        }
       } catch (e) {
-        if (!alive) { return }
-        setError((e as { message?: string })?.message || 'No se pudo cargar la conversación.')
-        setLoading(false)
+        if (!alive) {
+          return;
+        }
+        setError((e as { message?: string })?.message || 'No se pudo cargar la conversación.');
+        setLoading(false);
       }
-    })()
-    return () => { alive = false }
-  }, [id, actor, actorLoading, isAdmin, scope])
+    })().catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [id, actor, actorLoading, isAdmin, scope]);
 
   const handleStatus = (status: FeedbackStatus) => {
-    if (!id) { return }
+    if (!id) {
+      return;
+    }
     setThreadStatus(id, status)
-      .then(() => setThread((t) => (t ? { ...t, status } : t)))
-      .catch((e) => setError((e as { message?: string })?.message || 'No se pudo cambiar el estado.'))
-  }
+      .then(() => setThread(t => (t ? { ...t, status } : t)))
+      .catch(e =>
+        setError((e as { message?: string })?.message || 'No se pudo cambiar el estado.')
+      );
+  };
 
   /** Responder al hilo (rol según quién escribe: admin o dueño). */
   const handleReply = async () => {
-    if (!thread || !reply.trim() || sending) { return }
-    setSending(true)
-    setError('')
+    if (!thread || !reply.trim() || sending) {
+      return;
+    }
+    setSending(true);
+    setError('');
     try {
-      const res = await sendThreadMessage({ thread, text: reply.trim(), role: isAdmin ? 'admin' : 'user' })
+      const res = await sendThreadMessage({
+        thread,
+        text: reply.trim(),
+        role: isAdmin ? 'admin' : 'user',
+      });
       if (res.delivery === 'sent' || res.delivery === 'pending') {
         const local: FeedbackLocalMessage = {
-          id: res.messageId, threadId: thread.id, ownerId: thread.ownerId,
-          authorId: actor?.uid || '', authorRole: isAdmin ? 'admin' : 'user',
-          text: reply.trim(), createdAt: new Date().toISOString(),
-          readByOwner: !isAdmin, readByAdmin: isAdmin,
+          id: res.messageId,
+          threadId: thread.id,
+          ownerId: thread.ownerId,
+          authorId: actor?.uid || '',
+          authorRole: isAdmin ? 'admin' : 'user',
+          text: reply.trim(),
+          createdAt: new Date().toISOString(),
+          readByOwner: !isAdmin,
+          readByAdmin: isAdmin,
           syncStatus: res.delivery === 'sent' ? 'synced' : 'pending',
-        }
-        setMessages((ms) => [...ms, local])
-        setReply('')
+        };
+        setMessages(ms => [...ms, local]);
+        setReply('');
       } else {
-        setError(res.error || 'No se pudo enviar la respuesta.')
+        setError(res.error || 'No se pudo enviar la respuesta.');
       }
     } catch (e) {
-      setError((e as { message?: string })?.message || 'No se pudo enviar la respuesta.')
+      setError((e as { message?: string })?.message || 'No se pudo enviar la respuesta.');
     } finally {
-      setSending(false)
+      setSending(false);
     }
-  }
+  };
 
   if (actorLoading) {
-    return <p className="text-on-surface-variant py-8 text-center">Cargando…</p>
+    return <p className="text-on-surface-variant py-8 text-center">Cargando…</p>;
   }
 
   return (
@@ -120,7 +147,9 @@ export default function FeedbackThreadPage() {
         {!loading && !error && thread && (
           <>
             <header className="mt-4 mb-5">
-              <h1 className="text-xl font-semibold text-on-surface">{thread.subject || 'Sin asunto'}</h1>
+              <h1 className="text-xl font-semibold text-on-surface">
+                {thread.subject || 'Sin asunto'}
+              </h1>
               <div className="flex items-center gap-2 mt-2 flex-wrap">
                 <CategoryBadge category={thread.category} />
                 <StatusBadge status={thread.status} />
@@ -133,13 +162,9 @@ export default function FeedbackThreadPage() {
             </header>
 
             <section className="space-y-3">
-              {messages.map((m) => {
-                const isMe = m.authorId === actor?.uid
-                const label = isMe
-                  ? 'Tú'
-                  : m.authorRole === 'admin'
-                    ? 'Administración'
-                    : 'Usuario'
+              {messages.map(m => {
+                const isMe = m.authorId === actor?.uid;
+                const label = isMe ? 'Tú' : m.authorRole === 'admin' ? 'Administración' : 'Usuario';
                 return (
                   <div
                     key={m.id}
@@ -147,9 +172,13 @@ export default function FeedbackThreadPage() {
                   >
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <span className="text-xs font-semibold text-on-surface">{label}</span>
-                      <span className="text-on-surface-variant text-xs">{formatStamp(m.createdAt)}</span>
+                      <span className="text-on-surface-variant text-xs">
+                        {formatStamp(m.createdAt)}
+                      </span>
                     </div>
-                    <p className="text-on-surface text-sm whitespace-pre-wrap break-words">{m.text}</p>
+                    <p className="text-on-surface text-sm whitespace-pre-wrap break-words">
+                      {m.text}
+                    </p>
                     {m.authorRole === 'user' && (
                       <p className="mt-1 text-[11px] text-on-surface-variant">
                         {m.readByAdmin ? '✓ Leído por la administración' : '· enviado'}
@@ -159,7 +188,7 @@ export default function FeedbackThreadPage() {
                       <SyncChip status={m.syncStatus} />
                     </div>
                   </div>
-                )
+                );
               })}
             </section>
 
@@ -178,14 +207,16 @@ export default function FeedbackThreadPage() {
               </h2>
               <textarea
                 value={reply}
-                onChange={(e) => setReply(e.target.value)}
+                onChange={e => setReply(e.target.value)}
                 placeholder={isAdmin ? 'Respuesta al usuario…' : 'Escribí tu respuesta…'}
                 rows={3}
                 maxLength={2000}
                 className="w-full bg-surface-container border border-outline-variant rounded-lg p-3 text-sm text-on-surface"
               />
               <button
-                onClick={() => { void handleReply() }}
+                onClick={() => {
+                  void handleReply();
+                }}
                 disabled={!reply.trim() || sending}
                 className="mt-2 btn-primary disabled:opacity-40"
               >
@@ -228,5 +259,5 @@ export default function FeedbackThreadPage() {
         )}
       </div>
     </div>
-  )
+  );
 }

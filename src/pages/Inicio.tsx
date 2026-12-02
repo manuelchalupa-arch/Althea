@@ -493,19 +493,21 @@ export default function Inicio() {
       return;
     }
     setPreviewName(cycle.trainingDays.find((d: any) => d.n === n)?.name || `Día N°${n}`);
-    import('@/utils/routine').then(({ getDayExercises }) =>
-      getDayExercises(n, cycle)
-        .then(list => {
-          if (mountedRef.current) {
-            setPreviewList(list);
-          }
-        })
-        .catch(() => {
-          if (mountedRef.current) {
-            setPreviewList([]);
-          }
-        })
-    );
+    import('@/utils/routine')
+      .then(({ getDayExercises }) =>
+        getDayExercises(n, cycle)
+          .then(list => {
+            if (mountedRef.current) {
+              setPreviewList(list);
+            }
+          })
+          .catch(() => {
+            if (mountedRef.current) {
+              setPreviewList([]);
+            }
+          })
+      )
+      .catch(() => {});
   }, [selectedDate, cycle]);
 
   useEffect(() => {
@@ -629,9 +631,9 @@ export default function Inicio() {
         }
       }
     };
-    evaluate();
+    void evaluate();
     const onChange = () => {
-      evaluate();
+      void evaluate();
     };
     window.addEventListener('routineChange', onChange);
     window.addEventListener('focus', onChange);
@@ -996,7 +998,7 @@ export default function Inicio() {
                 (isContinuable || exNames.length > 0) && (
                   <button
                     onClick={() => {
-                      startOrContinueTraining();
+                      void startOrContinueTraining();
                     }}
                     data-testid="inicio-hero-cta"
                     aria-label={
@@ -1361,7 +1363,7 @@ export default function Inicio() {
                   };
                   await setOverride(todayStr, d.n, obs, obs);
                   setOverrideDay(d.n);
-                  loadDay(cycle, d.n);
+                  void loadDay(cycle, d.n);
                   window.dispatchEvent(new Event('routineChange'));
                   setShowChangeDay(false);
                 }}
@@ -1416,7 +1418,7 @@ export default function Inicio() {
               onClick={async () => {
                 await removeOverride(todayStr);
                 setOverrideDay(null);
-                loadDay(cycle, rawAgenda.n);
+                void loadDay(cycle, rawAgenda.n);
                 window.dispatchEvent(new Event('routineChange'));
                 setShowChangeDay(false);
               }}

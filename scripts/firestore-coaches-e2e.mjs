@@ -198,7 +198,7 @@ await check('A nombra a B con addedBy = uid de A', async () => {
   const snap = await getDoc(coachRefB)
   const data = snap.data()
   if (data.addedBy !== uids.A || data.groupId !== g1 || data.schemaVersion !== 1) { throw new Error('payload incorrecto') }
-  if (Object.keys(data).sort().join(',') !== 'addedAt,addedBy,groupId,schemaVersion,uid') { throw new Error('campos extra') }
+  if (Object.keys(data).sort((a, b) => a.localeCompare(b)).join(',') !== 'addedAt,addedBy,groupId,schemaVersion,uid') { throw new Error('campos extra') }
 })
 await denied('C (atleta) no nombra a D', () => setDoc(doc(dbC, 'cfGroups', g1, 'coaches', uids.D), coachDoc(uids.D, uids.C)))
 await denied('B (coach) no nombra a C', () => setDoc(doc(dbB, 'cfGroups', g1, 'coaches', uids.C), coachDoc(uids.C, uids.B)))

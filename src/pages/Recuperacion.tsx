@@ -1,43 +1,58 @@
-import { useState, useEffect } from 'react'
-import { RefreshCw } from 'lucide-react'
-import SemanticIcon from '@/components/ui/SemanticIcon'
-import { useIsMobile } from '@/hooks/useIsMobile'
-import { db } from '@/services/storage/db'
-import { AltheaCard, AltheaCardHeader, AltheaBadge, AltheaButton, AltheaLoading, AltheaEmpty, AltheaMetric, AltheaStatRow } from '@/components/althea'
-import { RecoveryCheckForm } from '@/components/recovery/RecoveryCheckForm'
-import { RecommendationCard, type Recommendation } from '@/components/recovery/RecommendationCard'
-import { getRecoveryHistory } from '@/services/recovery/recoveryService'
-import { analyzeRecovery, type RecoveryContext } from '@/services/ai/recoveryAnalyzer'
-import { logDecision } from '@/services/ai/decisionLogger'
-import type { RecoveryCheck } from '@/types'
+import {
+  AltheaBadge,
+  AltheaButton,
+  AltheaCard,
+  AltheaCardHeader,
+  AltheaEmpty,
+  AltheaLoading,
+  AltheaMetric,
+  AltheaStatRow,
+} from '@/components/althea';
+import { RecommendationCard, type Recommendation } from '@/components/recovery/RecommendationCard';
+import { RecoveryCheckForm } from '@/components/recovery/RecoveryCheckForm';
+import SemanticIcon from '@/components/ui/SemanticIcon';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { logDecision } from '@/services/ai/decisionLogger';
+import { analyzeRecovery, type RecoveryContext } from '@/services/ai/recoveryAnalyzer';
+import { getRecoveryHistory } from '@/services/recovery/recoveryService';
+import { db } from '@/services/storage/db';
+import type { RecoveryCheck } from '@/types';
+import { RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 const TREND_LABEL: Record<RecoveryContext['trend'], string> = {
   improving: 'En mejora',
   stable: 'Estable',
   declining: 'En descenso',
-}
+};
 
 const TREND_VARIANT: Record<RecoveryContext['trend'], 'success' | 'default' | 'danger'> = {
   improving: 'success',
   stable: 'default',
   declining: 'danger',
-}
+};
 
 function scoreTone(score: number): string {
-  if (score >= 70) {return 'bg-secondary'}
-  if (score >= 45) {return 'bg-tertiary'}
-  return 'bg-error'
+  if (score >= 70) {
+    return 'bg-secondary';
+  }
+  if (score >= 45) {
+    return 'bg-tertiary';
+  }
+  return 'bg-error';
 }
 
 function shortDate(s: string | undefined): string {
-  if (!s) {return ''}
-  const [, m, d] = s.split('-')
-  return `${d}/${m}`
+  if (!s) {
+    return '';
+  }
+  const [, m, d] = s.split('-');
+  return `${d}/${m}`;
 }
 
 function buildRecommendations(ctx: RecoveryContext): Recommendation[] {
-  const recs: Recommendation[] = []
-  const ts = new Date().toISOString()
+  const recs: Recommendation[] = [];
+  const ts = new Date().toISOString();
   if (ctx.lastScore === null) {
     recs.push({
       id: 'rec-nodata',
@@ -48,7 +63,7 @@ function buildRecommendations(ctx: RecoveryContext): Recommendation[] {
       evidence: ['Dato: 0 check-ins con score en historial'],
       severity: 'info',
       timestamp: ts,
-    })
+    });
   } else if (ctx.consecutiveLow >= 2 || ctx.lastScore < 45) {
     recs.push({
       id: 'rec-deload',
@@ -64,7 +79,7 @@ function buildRecommendations(ctx: RecoveryContext): Recommendation[] {
       action: { label: 'Aceptar sugerencia', type: 'accept' },
       severity: ctx.lastScore < 45 ? 'critical' : 'warning',
       timestamp: ts,
-    })
+    });
   } else if (ctx.lastScore >= 70) {
     recs.push({
       id: 'rec-optimal',
@@ -75,54 +90,60 @@ function buildRecommendations(ctx: RecoveryContext): Recommendation[] {
       evidence: [`Dato: último score ${ctx.lastScore}/100`, `Cálculo: tendencia ${ctx.trend}`],
       severity: 'info',
       timestamp: ts,
-    })
+    });
   }
-  return recs
+  return recs;
 }
 
 export default function Recuperacion() {
-  const [ctx, setCtx] = useState<RecoveryContext | null>(null)
-  const [history, setHistory] = useState<RecoveryCheck[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(false)
-  const [reloadKey, setReloadKey] = useState(0)
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([])
-  const [showWhyIds, setShowWhyIds] = useState<string[]>([])
-  const [savedScore, setSavedScore] = useState<number | null>(null)
+  const [ctx, setCtx] = useState<RecoveryContext | null>(null);
+  const [history, setHistory] = useState<RecoveryCheck[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
+  const [showWhyIds, setShowWhyIds] = useState<string[]>([]);
+  const [savedScore, setSavedScore] = useState<number | null>(null);
 
-  const isMobile = useIsMobile()
+  const isMobile = useIsMobile();
 
   useEffect(() => {
-    let cancelled = false
+    let cancelled = false;
     const load = async () => {
-      setLoading(true)
-      setError(false)
+      setLoading(true);
+      setError(false);
       try {
-        const [analysis, recent] = await Promise.all([analyzeRecovery(), getRecoveryHistory(7)])
-        if (cancelled) {return}
-        setCtx(analysis)
-        setHistory(recent)
-        setRecommendations(buildRecommendations(analysis))
+        const [analysis, recent] = await Promise.all([analyzeRecovery(), getRecoveryHistory(7)]);
+        if (cancelled) {
+          return;
+        }
+        setCtx(analysis);
+        setHistory(recent);
+        setRecommendations(buildRecommendations(analysis));
       } catch {
-        if (!cancelled) {setError(true)}
+        if (!cancelled) {
+          setError(true);
+        }
       } finally {
-        if (!cancelled) {setLoading(false)}
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
-    }
-    load()
+    };
+    void load();
     return () => {
-      cancelled = true
-    }
-  }, [reloadKey])
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const reload = () => {
-    setReloadKey(k => k + 1)
-  }
+    setReloadKey(k => k + 1);
+  };
 
   const handleRecAction = async (id: string, action: 'accept' | 'modify' | 'dismiss') => {
-    const rec = recommendations.find(r => r.id === id)
+    const rec = recommendations.find(r => r.id === id);
     if (!rec) {
-      return
+      return;
     }
     try {
       const entry = await logDecision({
@@ -134,31 +155,35 @@ export default function Recuperacion() {
           factors: rec.evidence,
           confidence: rec.severity === 'info' ? 0.6 : 0.75,
         },
-      })
-      await db.decisionLog.update(entry.id, { outcome: { accepted: action === 'accept' } } as never)
+      });
+      await db.decisionLog.update(entry.id, {
+        outcome: { accepted: action === 'accept' },
+      } as never);
     } catch {
       /* noop — la decisión queda registrada en UI aunque falle el log */
     }
-    setRecommendations(prev => prev.filter(r => r.id !== id))
-  }
+    setRecommendations(prev => prev.filter(r => r.id !== id));
+  };
 
   const toggleWhy = (id: string) => {
-    setShowWhyIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id])
-  }
+    setShowWhyIds(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  };
 
   const handleCheckSaved = (s: number) => {
-    setSavedScore(s)
-    window.setTimeout(() => setSavedScore(null), 3000)
-  }
+    setSavedScore(s);
+    window.setTimeout(() => setSavedScore(null), 3000);
+  };
 
-  const scores = history.filter(c => typeof c.score === 'number').slice(-7)
-  const factors = ctx?.lastCheck ? [
-    { label: 'Energía', value: ctx.lastCheck.energy },
-    { label: 'Fatiga', value: ctx.lastCheck.fatigue },
-    { label: 'Dolor', value: ctx.lastCheck.pain },
-    { label: 'Estado de ánimo', value: ctx.lastCheck.mood },
-    { label: 'Estrés', value: ctx.lastCheck.stress },
-  ] : []
+  const scores = history.filter(c => typeof c.score === 'number').slice(-7);
+  const factors = ctx?.lastCheck
+    ? [
+        { label: 'Energía', value: ctx.lastCheck.energy },
+        { label: 'Fatiga', value: ctx.lastCheck.fatigue },
+        { label: 'Dolor', value: ctx.lastCheck.pain },
+        { label: 'Estado de ánimo', value: ctx.lastCheck.mood },
+        { label: 'Estrés', value: ctx.lastCheck.stress },
+      ]
+    : [];
 
   if (isMobile) {
     return (
@@ -173,25 +198,35 @@ export default function Recuperacion() {
             title="Check-in de hoy"
             subtitle="Se guarda en el dispositivo."
             icon="monitor_heart"
-            action={savedScore !== null ? (
-              <AltheaBadge variant="success" dot>Guardado {savedScore}/100</AltheaBadge>
-            ) : undefined}
+            action={
+              savedScore !== null ? (
+                <AltheaBadge variant="success" dot>
+                  Guardado {savedScore}/100
+                </AltheaBadge>
+              ) : undefined
+            }
           />
           <RecoveryCheckForm onSaved={handleCheckSaved} />
         </AltheaCard>
 
         <AltheaCard level={2} className="domain-recovery">
-          <AltheaCardHeader title="Estado y evolución" subtitle="Datos reales de tus últimos check-ins." icon="trending_up" />
+          <AltheaCardHeader
+            title="Estado y evolución"
+            subtitle="Datos reales de tus últimos check-ins."
+            icon="trending_up"
+          />
           {loading ? (
             <AltheaLoading lines={3} />
           ) : error ? (
             <div className="rounded-lg bg-error/15 border border-error/40 p-4 space-y-3">
-              <p className="font-body-sm text-sm text-on-surface">No se pudieron cargar tus datos de recuperación.</p>
+              <p className="font-body-sm text-sm text-on-surface">
+                No se pudieron cargar tus datos de recuperación.
+              </p>
               <AltheaButton variant="secondary" size="md" className="min-h-[48px]" onClick={reload}>
                 <RefreshCw size={16} className="mr-1" /> Reintentar
               </AltheaButton>
             </div>
-          ) : (!ctx || ctx.lastScore === null) ? (
+          ) : !ctx || ctx.lastScore === null ? (
             <AltheaEmpty
               icon="spa"
               title="Sin datos de recuperación todavía"
@@ -202,9 +237,13 @@ export default function Recuperacion() {
               <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
                 <AltheaMetric value={ctx.lastScore} unit="/100" label="Score de recuperación" />
                 <div className="flex flex-col gap-1.5">
-                  <AltheaBadge variant={TREND_VARIANT[ctx.trend]} dot>{TREND_LABEL[ctx.trend]}</AltheaBadge>
+                  <AltheaBadge variant={TREND_VARIANT[ctx.trend]} dot>
+                    {TREND_LABEL[ctx.trend]}
+                  </AltheaBadge>
                   {ctx.consecutiveLow > 0 && (
-                    <AltheaBadge variant="danger" dot>{ctx.consecutiveLow} día(s) seguidos en baja</AltheaBadge>
+                    <AltheaBadge variant="danger" dot>
+                      {ctx.consecutiveLow} día(s) seguidos en baja
+                    </AltheaBadge>
                   )}
                 </div>
               </div>
@@ -215,31 +254,53 @@ export default function Recuperacion() {
               </div>
 
               <div>
-                <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">Factores del último check-in</div>
-                <AltheaStatRow items={factors.map(f => ({
-                  icon: f.label === 'Energía' ? 'progreso' : f.label === 'Fatiga' ? 'nutricion' : f.label === 'Dolor' ? 'recuperacion' : f.label === 'Estado de ánimo' ? 'coach' : 'mas',
-                  value: `${f.value}/10`,
-                  label: f.label,
-                }))} />
+                <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">
+                  Factores del último check-in
+                </div>
+                <AltheaStatRow
+                  items={factors.map(f => ({
+                    icon:
+                      f.label === 'Energía'
+                        ? 'progreso'
+                        : f.label === 'Fatiga'
+                          ? 'nutricion'
+                          : f.label === 'Dolor'
+                            ? 'recuperacion'
+                            : f.label === 'Estado de ánimo'
+                              ? 'coach'
+                              : 'mas',
+                    value: `${f.value}/10`,
+                    label: f.label,
+                  }))}
+                />
               </div>
 
               <div>
-                <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">Evolución reciente</div>
+                <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">
+                  Evolución reciente
+                </div>
                 {scores.length > 0 ? (
                   <div className="flex items-end gap-2 h-28">
                     {scores.map(c => (
-                      <div key={c.localDate} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                      <div
+                        key={c.localDate}
+                        className="flex-1 flex flex-col items-center gap-1 min-w-0"
+                      >
                         <div
                           className={`w-full rounded-t-md ${scoreTone(c.score ?? 0)}`}
                           style={{ height: `${Math.max(10, c.score ?? 0)}%` }}
                           title={`${c.score}/100`}
                         />
-                        <span className="text-[9px] text-on-surface-variant">{shortDate(c.localDate)}</span>
+                        <span className="text-[9px] text-on-surface-variant">
+                          {shortDate(c.localDate)}
+                        </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="font-body-sm text-sm text-on-surface-variant">Sin historial de scores todavía.</p>
+                  <p className="font-body-sm text-sm text-on-surface-variant">
+                    Sin historial de scores todavía.
+                  </p>
                 )}
               </div>
             </div>
@@ -247,12 +308,18 @@ export default function Recuperacion() {
         </AltheaCard>
 
         <AltheaCard level={2} className="domain-recovery">
-          <AltheaCardHeader title="Recomendaciones" subtitle="No modifican tu rutina automáticamente." icon="lightbulb" />
+          <AltheaCardHeader
+            title="Recomendaciones"
+            subtitle="No modifican tu rutina automáticamente."
+            icon="lightbulb"
+          />
           {loading ? (
             <AltheaLoading lines={2} />
           ) : error ? (
             <div className="rounded-lg bg-error/15 border border-error/40 p-4 space-y-3">
-              <p className="font-body-sm text-sm text-on-surface">No se pudieron generar recomendaciones.</p>
+              <p className="font-body-sm text-sm text-on-surface">
+                No se pudieron generar recomendaciones.
+              </p>
               <AltheaButton variant="secondary" size="md" className="min-h-[48px]" onClick={reload}>
                 <RefreshCw size={16} className="mr-1" /> Reintentar
               </AltheaButton>
@@ -282,26 +349,39 @@ export default function Recuperacion() {
           <AltheaCardHeader title="Últimos días" icon="history" />
           {history.length > 0 ? (
             <div className="divide-y divide-outline-variant/30">
-              {history.slice(-5).reverse().map(c => (
-                <div key={c.localDate} className="flex items-center justify-between py-2.5">
-                  <span className="font-body-md text-sm text-on-surface">{shortDate(c.localDate)}</span>
-                  {typeof c.score === 'number' ? (
-                    <div className="flex items-center gap-2">
-                      <span className={`inline-block w-2.5 h-2.5 rounded-full ${scoreTone(c.score)}`} />
-                      <span className="font-body-md text-sm font-semibold text-on-surface">{c.score}/100</span>
-                    </div>
-                  ) : (
-                    <span className="font-body-sm text-xs text-on-surface-variant">Sin score</span>
-                  )}
-                </div>
-              ))}
+              {history
+                .slice(-5)
+                .reverse()
+                .map(c => (
+                  <div key={c.localDate} className="flex items-center justify-between py-2.5">
+                    <span className="font-body-md text-sm text-on-surface">
+                      {shortDate(c.localDate)}
+                    </span>
+                    {typeof c.score === 'number' ? (
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`inline-block w-2.5 h-2.5 rounded-full ${scoreTone(c.score)}`}
+                        />
+                        <span className="font-body-md text-sm font-semibold text-on-surface">
+                          {c.score}/100
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="font-body-sm text-xs text-on-surface-variant">
+                        Sin score
+                      </span>
+                    )}
+                  </div>
+                ))}
             </div>
           ) : (
-            <p className="font-body-sm text-sm text-on-surface-variant">Sin check-ins guardados todavía.</p>
+            <p className="font-body-sm text-sm text-on-surface-variant">
+              Sin check-ins guardados todavía.
+            </p>
           )}
         </AltheaCard>
       </div>
-    )
+    );
   }
 
   return (
@@ -317,25 +397,40 @@ export default function Recuperacion() {
               title="Check-in de hoy"
               subtitle="Se guarda en el dispositivo."
               icon="monitor_heart"
-              action={savedScore !== null ? (
-                <AltheaBadge variant="success" dot>Guardado {savedScore}/100</AltheaBadge>
-              ) : undefined}
+              action={
+                savedScore !== null ? (
+                  <AltheaBadge variant="success" dot>
+                    Guardado {savedScore}/100
+                  </AltheaBadge>
+                ) : undefined
+              }
             />
             <RecoveryCheckForm onSaved={handleCheckSaved} />
           </AltheaCard>
 
           <AltheaCard level={2} className="domain-recovery">
-            <AltheaCardHeader title="Estado y evolución" subtitle="Datos reales de tus últimos check-ins." icon="trending_up" />
+            <AltheaCardHeader
+              title="Estado y evolución"
+              subtitle="Datos reales de tus últimos check-ins."
+              icon="trending_up"
+            />
             {loading ? (
               <AltheaLoading lines={3} />
             ) : error ? (
               <div className="rounded-lg bg-error/15 border border-error/40 p-4 space-y-3">
-                <p className="font-body-sm text-sm text-on-surface">No se pudieron cargar tus datos de recuperación.</p>
-                <AltheaButton variant="secondary" size="md" className="min-h-[48px]" onClick={reload}>
+                <p className="font-body-sm text-sm text-on-surface">
+                  No se pudieron cargar tus datos de recuperación.
+                </p>
+                <AltheaButton
+                  variant="secondary"
+                  size="md"
+                  className="min-h-[48px]"
+                  onClick={reload}
+                >
                   <RefreshCw size={16} className="mr-1" /> Reintentar
                 </AltheaButton>
               </div>
-            ) : (!ctx || ctx.lastScore === null) ? (
+            ) : !ctx || ctx.lastScore === null ? (
               <AltheaEmpty
                 icon="spa"
                 title="Sin datos de recuperación todavía"
@@ -344,15 +439,15 @@ export default function Recuperacion() {
             ) : (
               <div className="space-y-5">
                 <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
-                  <AltheaMetric
-                    value={ctx.lastScore}
-                    unit="/100"
-                    label="Score de recuperación"
-                  />
+                  <AltheaMetric value={ctx.lastScore} unit="/100" label="Score de recuperación" />
                   <div className="flex flex-col gap-1.5">
-                    <AltheaBadge variant={TREND_VARIANT[ctx.trend]} dot>{TREND_LABEL[ctx.trend]}</AltheaBadge>
+                    <AltheaBadge variant={TREND_VARIANT[ctx.trend]} dot>
+                      {TREND_LABEL[ctx.trend]}
+                    </AltheaBadge>
                     {ctx.consecutiveLow > 0 && (
-                      <AltheaBadge variant="danger" dot>{ctx.consecutiveLow} día(s) seguidos en baja</AltheaBadge>
+                      <AltheaBadge variant="danger" dot>
+                        {ctx.consecutiveLow} día(s) seguidos en baja
+                      </AltheaBadge>
                     )}
                   </div>
                 </div>
@@ -363,31 +458,53 @@ export default function Recuperacion() {
                 </div>
 
                 <div>
-                  <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">Factores del último check-in</div>
-                  <AltheaStatRow items={factors.map(f => ({
-                    icon: f.label === 'Energía' ? 'progreso' : f.label === 'Fatiga' ? 'nutricion' : f.label === 'Dolor' ? 'recuperacion' : f.label === 'Estado de ánimo' ? 'coach' : 'mas',
-                    value: `${f.value}/10`,
-                    label: f.label,
-                  }))} />
+                  <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">
+                    Factores del último check-in
+                  </div>
+                  <AltheaStatRow
+                    items={factors.map(f => ({
+                      icon:
+                        f.label === 'Energía'
+                          ? 'progreso'
+                          : f.label === 'Fatiga'
+                            ? 'nutricion'
+                            : f.label === 'Dolor'
+                              ? 'recuperacion'
+                              : f.label === 'Estado de ánimo'
+                                ? 'coach'
+                                : 'mas',
+                      value: `${f.value}/10`,
+                      label: f.label,
+                    }))}
+                  />
                 </div>
 
                 <div>
-                  <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">Evolución reciente</div>
+                  <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mb-2">
+                    Evolución reciente
+                  </div>
                   {scores.length > 0 ? (
                     <div className="flex items-end gap-2 h-28">
                       {scores.map(c => (
-                        <div key={c.localDate} className="flex-1 flex flex-col items-center gap-1 min-w-0">
+                        <div
+                          key={c.localDate}
+                          className="flex-1 flex flex-col items-center gap-1 min-w-0"
+                        >
                           <div
                             className={`w-full rounded-t-md ${scoreTone(c.score ?? 0)}`}
                             style={{ height: `${Math.max(10, c.score ?? 0)}%` }}
                             title={`${c.score}/100`}
                           />
-                          <span className="text-[9px] text-on-surface-variant">{shortDate(c.localDate)}</span>
+                          <span className="text-[9px] text-on-surface-variant">
+                            {shortDate(c.localDate)}
+                          </span>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="font-body-sm text-sm text-on-surface-variant">Sin historial de scores todavía.</p>
+                    <p className="font-body-sm text-sm text-on-surface-variant">
+                      Sin historial de scores todavía.
+                    </p>
                   )}
                 </div>
               </div>
@@ -395,13 +512,24 @@ export default function Recuperacion() {
           </AltheaCard>
 
           <AltheaCard level={2} className="domain-recovery">
-            <AltheaCardHeader title="Recomendaciones" subtitle="No modifican tu rutina automáticamente." icon="lightbulb" />
+            <AltheaCardHeader
+              title="Recomendaciones"
+              subtitle="No modifican tu rutina automáticamente."
+              icon="lightbulb"
+            />
             {loading ? (
               <AltheaLoading lines={2} />
             ) : error ? (
               <div className="rounded-lg bg-error/15 border border-error/40 p-4 space-y-3">
-                <p className="font-body-sm text-sm text-on-surface">No se pudieron generar recomendaciones.</p>
-                <AltheaButton variant="secondary" size="md" className="min-h-[48px]" onClick={reload}>
+                <p className="font-body-sm text-sm text-on-surface">
+                  No se pudieron generar recomendaciones.
+                </p>
+                <AltheaButton
+                  variant="secondary"
+                  size="md"
+                  className="min-h-[48px]"
+                  onClick={reload}
+                >
                   <RefreshCw size={16} className="mr-1" /> Reintentar
                 </AltheaButton>
               </div>
@@ -432,26 +560,39 @@ export default function Recuperacion() {
             <AltheaCardHeader title="Últimos días" icon="history" />
             {history.length > 0 ? (
               <div className="divide-y divide-outline-variant/30">
-                {history.slice(-5).reverse().map(c => (
-                  <div key={c.localDate} className="flex items-center justify-between py-2.5">
-                    <span className="font-body-md text-sm text-on-surface">{shortDate(c.localDate)}</span>
-                    {typeof c.score === 'number' ? (
-                      <div className="flex items-center gap-2">
-                        <span className={`inline-block w-2.5 h-2.5 rounded-full ${scoreTone(c.score)}`} />
-                        <span className="font-body-md text-sm font-semibold text-on-surface">{c.score}/100</span>
-                      </div>
-                    ) : (
-                      <span className="font-body-sm text-xs text-on-surface-variant">Sin score</span>
-                    )}
-                  </div>
-                ))}
+                {history
+                  .slice(-5)
+                  .reverse()
+                  .map(c => (
+                    <div key={c.localDate} className="flex items-center justify-between py-2.5">
+                      <span className="font-body-md text-sm text-on-surface">
+                        {shortDate(c.localDate)}
+                      </span>
+                      {typeof c.score === 'number' ? (
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`inline-block w-2.5 h-2.5 rounded-full ${scoreTone(c.score)}`}
+                          />
+                          <span className="font-body-md text-sm font-semibold text-on-surface">
+                            {c.score}/100
+                          </span>
+                        </div>
+                      ) : (
+                        <span className="font-body-sm text-xs text-on-surface-variant">
+                          Sin score
+                        </span>
+                      )}
+                    </div>
+                  ))}
               </div>
             ) : (
-              <p className="font-body-sm text-sm text-on-surface-variant">Sin check-ins guardados todavía.</p>
+              <p className="font-body-sm text-sm text-on-surface-variant">
+                Sin check-ins guardados todavía.
+              </p>
             )}
           </AltheaCard>
         </div>
       </div>
     </div>
-  )
+  );
 }

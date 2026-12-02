@@ -34,7 +34,7 @@ jobs:
           node-version: 24
           cache: npm
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Report complete dependency audit
         run: |
           npm audit --json > "$RUNNER_TEMP/althea-npm-audit.json" || true
@@ -42,7 +42,7 @@ jobs:
       - name: Gate all dependency vulnerabilities
         run: npm audit --audit-level=low
       - name: TypeScript
-        run: npx tsc --noEmit
+        run: npx --ignore-scripts tsc@5.7.2 --noEmit
       - name: ESLint
         run: npm run lint
       - name: Production build
@@ -67,12 +67,12 @@ jobs:
           VITE_FIREBASE_API_KEY: demo-api-key
           FIREBASE_STAGING_PROJECT_ID: demo-althea
           FIREBASE_PRODUCTION_PROJECT_ID: demo-althea-production
-        run: npx --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "node scripts/firestore-isolation-e2e.mjs && node scripts/firestore-groups-e2e.mjs && node scripts/firestore-groups-transaction-e2e.mjs && node scripts/firestore-programming-e2e.mjs && node scripts/firestore-results-e2e.mjs && node scripts/firestore-coaches-e2e.mjs"
+        run: npx --ignore-scripts --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "node scripts/firestore-isolation-e2e.mjs && node scripts/firestore-groups-e2e.mjs && node scripts/firestore-groups-transaction-e2e.mjs && node scripts/firestore-programming-e2e.mjs && node scripts/firestore-results-e2e.mjs && node scripts/firestore-coaches-e2e.mjs"
       - name: Test results read budget in local Firestore emulator
         env:
           E2E_EMULATOR: '1'
           VITE_FIREBASE_PROJECT_ID: demo-althea-limits
-        run: npx --yes firebase-tools emulators:exec --config tests/fixtures/firebase.limits.json --project demo-althea-limits --only firestore "node scripts/firestore-limits-e2e.mjs"
+        run: npx --ignore-scripts --yes firebase-tools emulators:exec --config tests/fixtures/firebase.limits.json --project demo-althea-limits --only firestore "node scripts/firestore-limits-e2e.mjs"
       - name: Test 4A real-rules access budget in local Firestore emulator
         env:
           E2E_EMULATOR: '1'
@@ -81,9 +81,9 @@ jobs:
           FIREBASE_PRODUCTION_PROJECT_ID: demo-althea-production
         run: |
           node scripts/firestore-4a-budget-generate.mjs
-          npx --yes firebase-tools emulators:exec --config tests/fixtures/firebase.4a-budget.json --project demo-althea-4a-budget --only auth,firestore "node scripts/firestore-4a-budget-e2e.mjs"
+          npx --ignore-scripts --yes firebase-tools emulators:exec --config tests/fixtures/firebase.4a-budget.json --project demo-althea-4a-budget --only auth,firestore "node scripts/firestore-4a-budget-e2e.mjs"
       - name: Group results browser tests in local emulators
-        run: npx --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "npx playwright test --config playwright.emulator.config.ts --project=chromium"
+        run: npx --ignore-scripts --yes firebase-tools emulators:exec --project demo-althea --only auth,firestore "npx playwright test --config playwright.emulator.config.ts --project=chromium"
 
   deploy-production:
     name: Deploy production (Cloudflare Pages + Worker)
@@ -142,17 +142,17 @@ jobs:
           done
           test "$VITE_FIREBASE_PROJECT_ID" = "althea-4b1d0"
       - name: Install locked dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Build production bundle
         run: npm run build
       - name: Check release bundle
         run: npm run check:release
       - name: Deploy production AI Worker
-        run: npx wrangler@4.156.0 deploy --config worker/wrangler.production.toml
+        run: npx --ignore-scripts wrangler@4.156.0 deploy --config worker/wrangler.production.toml
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Deploy to Cloudflare Pages
-        run: npx wrangler@4.156.0 pages deploy dist --project-name=altheafit --branch=main
+        run: npx --ignore-scripts wrangler@4.156.0 pages deploy dist --project-name=altheafit --branch=main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - name: Verify production Pages response

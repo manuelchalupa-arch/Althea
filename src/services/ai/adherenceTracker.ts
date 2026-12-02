@@ -1,75 +1,75 @@
 // ADHERENCE TRACKER — Registro de adherencia, detección de problemas y adaptación
-import type { NutritionMethodId, NutritionUserProfile } from './nutritionMethods'
-import { getNutritionMethod } from './nutritionMethodsDB'
+import type { NutritionMethodId, NutritionUserProfile } from './nutritionMethods';
+import { getNutritionMethod } from './nutritionMethodsDB';
 
 export interface AdherenceRecord {
-  id: string
-  methodId: NutritionMethodId
-  date: string              // YYYY-MM-DD
-  score: number             // 0-10, 10 = adherencia perfecta
-  daysOnMethod: number      // días consecutivos con este método
-  mealsLogged: number       // comidas registradas hoy
-  mealsExpected: number     // comidas esperadas según método
-  calorieAdherence: number  // % de adherencia calórica (0-100)
-  proteinAdherence: number  // % de adherencia proteica (0-100)
-  notes?: string            // notas del usuario
-  createdAt: string
+  id: string;
+  methodId: NutritionMethodId;
+  date: string; // YYYY-MM-DD
+  score: number; // 0-10, 10 = adherencia perfecta
+  daysOnMethod: number; // días consecutivos con este método
+  mealsLogged: number; // comidas registradas hoy
+  mealsExpected: number; // comidas esperadas según método
+  calorieAdherence: number; // % de adherencia calórica (0-100)
+  proteinAdherence: number; // % de adherencia proteica (0-100)
+  notes?: string; // notas del usuario
+  createdAt: string;
 }
 
 export interface AdherenceTrend {
-  methodId: NutritionMethodId
-  records: AdherenceRecord[]
-  averageScore: number
-  trend: 'improving' | 'stable' | 'declining'
-  consecutiveDeclining: number
-  daysOnMethod: number
-  longestStreak: number
-  currentStreak: number
-  lastRecordDate: string | null
+  methodId: NutritionMethodId;
+  records: AdherenceRecord[];
+  averageScore: number;
+  trend: 'improving' | 'stable' | 'declining';
+  consecutiveDeclining: number;
+  daysOnMethod: number;
+  longestStreak: number;
+  currentStreak: number;
+  lastRecordDate: string | null;
 }
 
 export interface AdaptationRecommendation {
-  type: 'adjust' | 'switch' | 'simplify' | 'professional'
-  reason: string
-  currentMethod: NutritionMethodId
-  suggestedMethod?: NutritionMethodId
-  adjustments?: string[]
-  severity: 'low' | 'medium' | 'high'
-  confidence: number
+  type: 'adjust' | 'switch' | 'simplify' | 'professional';
+  reason: string;
+  currentMethod: NutritionMethodId;
+  suggestedMethod?: NutritionMethodId;
+  adjustments?: string[];
+  severity: 'low' | 'medium' | 'high';
+  confidence: number;
 }
 
 // ─── Almacenamiento (Dexie como fuente) ───
-import { getAdherenceRecords, saveAdherenceRecords } from '@/services/storage/diaryStore'
-import { todayKey, dayKeyOffset, daysBetween } from '@/utils/dates'
+import { getAdherenceRecords, saveAdherenceRecords } from '@/services/storage/diaryStore';
+import { dayKeyOffset, daysBetween, todayKey } from '@/utils/dates';
 
-const MAX_RECORDS = 90 // 3 meses
-let _adherenceIdCounter = 0
+const MAX_RECORDS = 90; // 3 meses
+let _adherenceIdCounter = 0;
 
 async function getRecords(): Promise<AdherenceRecord[]> {
-  return getAdherenceRecords() as Promise<AdherenceRecord[]>
+  return getAdherenceRecords() as Promise<AdherenceRecord[]>;
 }
 
 async function saveRecords(records: AdherenceRecord[]): Promise<void> {
-  const trimmed = records.slice(-MAX_RECORDS)
-  await saveAdherenceRecords(trimmed as AdherenceRecord[])
+  const trimmed = records.slice(-MAX_RECORDS);
+  await saveAdherenceRecords(trimmed as AdherenceRecord[]);
 }
 
 // ─── Registrar adherencia diaria ───
 export async function recordAdherence(input: {
-  methodId: NutritionMethodId
-  score: number
-  mealsLogged: number
-  mealsExpected: number
-  calorieAdherence: number
-  proteinAdherence: number
-  notes?: string
+  methodId: NutritionMethodId;
+  score: number;
+  mealsLogged: number;
+  mealsExpected: number;
+  calorieAdherence: number;
+  proteinAdherence: number;
+  notes?: string;
 }): Promise<AdherenceRecord> {
-  const today = todayKey()
-  const records = await getRecords()
+  const today = todayKey();
+  const records = await getRecords();
 
   // Calcular días consecutivos con este método
-  const sameMethodRecords = records.filter(r => r.methodId === input.methodId)
-  const daysOnMethod = calculateConsecutiveDays(sameMethodRecords, today)
+  const sameMethodRecords = records.filter(r => r.methodId === input.methodId);
+  const daysOnMethod = calculateConsecutiveDays(sameMethodRecords, today);
 
   const record: AdherenceRecord = {
     id: `adh-${input.methodId}-${today}-${Date.now()}-${++_adherenceIdCounter}`,
@@ -83,36 +83,38 @@ export async function recordAdherence(input: {
     proteinAdherence: Math.max(0, Math.min(100, input.proteinAdherence)),
     notes: input.notes,
     createdAt: new Date().toISOString(),
-  }
+  };
 
-  records.push(record)
-  await saveRecords(records)
-  return record
+  records.push(record);
+  await saveRecords(records);
+  return record;
 }
 
 // ─── Calcular días consecutivos ───
 function calculateConsecutiveDays(records: AdherenceRecord[], upToDate: string): number {
-  if (records.length === 0) {return 0}
+  if (records.length === 0) {
+    return 0;
+  }
 
-  const dates = [...new Set(records.map(r => r.date))].sort().reverse()
-  let streak = 0
-  let expectedDate = upToDate
+  const dates = [...new Set(records.map(r => r.date))].sort((a, b) => b.localeCompare(a)).reverse();
+  let streak = 0;
+  let expectedDate = upToDate;
 
   for (const date of dates) {
     if (date === expectedDate) {
-      streak++
-      expectedDate = dayKeyOffset(expectedDate, -1)
+      streak++;
+      expectedDate = dayKeyOffset(expectedDate, -1);
     } else if (date < expectedDate) {
-      break
+      break;
     }
   }
 
-  return streak
+  return streak;
 }
 
 // ─── Obtener tendencia de adherencia ───
 export async function getAdherenceTrend(methodId: NutritionMethodId): Promise<AdherenceTrend> {
-  const records = (await getRecords()).filter(r => r.methodId === methodId)
+  const records = (await getRecords()).filter(r => r.methodId === methodId);
 
   if (records.length === 0) {
     return {
@@ -125,33 +127,40 @@ export async function getAdherenceTrend(methodId: NutritionMethodId): Promise<Ad
       longestStreak: 0,
       currentStreak: 0,
       lastRecordDate: null,
+    };
+  }
+
+  const scores = records.map(r => r.score);
+  const averageScore = scores.reduce((a, b) => a + b, 0) / scores.length;
+
+  // Trend: compare last 3 vs previous 3
+  const recent = scores.slice(-3);
+  const previous = scores.slice(-6, -3);
+  const recentAvg = recent.reduce((a, b) => a + b, 0) / Math.max(1, recent.length);
+  const previousAvg =
+    previous.length > 0 ? previous.reduce((a, b) => a + b, 0) / previous.length : recentAvg;
+
+  let trend: 'improving' | 'stable' | 'declining' = 'stable';
+  if (recentAvg > previousAvg + 0.5) {
+    trend = 'improving';
+  } else if (recentAvg < previousAvg - 0.5) {
+    trend = 'declining';
+  }
+
+  // Consecutive declining days
+  let consecutiveDeclining = 0;
+  for (let i = scores.length - 1; i > 0; i--) {
+    if (scores[i] < scores[i - 1]) {
+      consecutiveDeclining++;
+    } else {
+      break;
     }
   }
 
-  const scores = records.map(r => r.score)
-  const averageScore = scores.reduce((a, b) => a + b, 0) / scores.length
-
-  // Trend: compare last 3 vs previous 3
-  const recent = scores.slice(-3)
-  const previous = scores.slice(-6, -3)
-  const recentAvg = recent.reduce((a, b) => a + b, 0) / Math.max(1, recent.length)
-  const previousAvg = previous.length > 0 ? previous.reduce((a, b) => a + b, 0) / previous.length : recentAvg
-
-  let trend: 'improving' | 'stable' | 'declining' = 'stable'
-  if (recentAvg > previousAvg + 0.5) {trend = 'improving'}
-  else if (recentAvg < previousAvg - 0.5) {trend = 'declining'}
-
-  // Consecutive declining days
-  let consecutiveDeclining = 0
-  for (let i = scores.length - 1; i > 0; i--) {
-    if (scores[i] < scores[i - 1]) {consecutiveDeclining++}
-    else {break}
-  }
-
   // Streaks
-  const today = todayKey()
-  const currentStreak = calculateConsecutiveDays(records, today)
-  const longestStreak = calculateLongestStreak(records)
+  const today = todayKey();
+  const currentStreak = calculateConsecutiveDays(records, today);
+  const longestStreak = calculateLongestStreak(records);
 
   return {
     methodId,
@@ -163,40 +172,42 @@ export async function getAdherenceTrend(methodId: NutritionMethodId): Promise<Ad
     longestStreak,
     currentStreak,
     lastRecordDate: records[records.length - 1]?.date || null,
-  }
+  };
 }
 
 // ─── Calcular racha más larga ───
 function calculateLongestStreak(records: AdherenceRecord[]): number {
-  const dates = [...new Set(records.map(r => r.date))].sort()
-  let longest = 0
-  let current = 1
+  const dates = [...new Set(records.map(r => r.date))].sort((a, b) => a.localeCompare(b));
+  let longest = 0;
+  let current = 1;
 
   for (let i = 1; i < dates.length; i++) {
-    const diffDays = daysBetween(dates[i - 1], dates[i])
+    const diffDays = daysBetween(dates[i - 1], dates[i]);
 
     if (diffDays === 1) {
-      current++
+      current++;
     } else {
-      longest = Math.max(longest, current)
-      current = 1
+      longest = Math.max(longest, current);
+      current = 1;
     }
   }
 
-  return Math.max(longest, current)
+  return Math.max(longest, current);
 }
 
 // ─── Detectar problemas y recomendar adaptación ───
 export async function detectAdherenceProblems(
   methodId: NutritionMethodId,
-  profile: NutritionUserProfile,
+  profile: NutritionUserProfile
 ): Promise<AdaptationRecommendation | null> {
-  const trend = await getAdherenceTrend(methodId)
+  const trend = await getAdherenceTrend(methodId);
 
   // No hay datos suficientes
-  if (trend.records.length < 3) {return null}
+  if (trend.records.length < 3) {
+    return null;
+  }
 
-  const method = getNutritionMethod(methodId)
+  const method = getNutritionMethod(methodId);
 
   // 1. Adherencia muy baja consistentemente (<5 promedio, 5+ días)
   if (trend.averageScore < 5 && trend.daysOnMethod >= 5) {
@@ -207,7 +218,7 @@ export async function detectAdherenceProblems(
       suggestedMethod: suggestAlternative(methodId, profile),
       severity: 'high',
       confidence: 0.8,
-    }
+    };
   }
 
   // 2. Tendencia descendente sostenida (4+ días bajando)
@@ -219,7 +230,7 @@ export async function detectAdherenceProblems(
       adjustments: generateAdjustments(methodId, trend),
       severity: 'medium',
       confidence: 0.7,
-    }
+    };
   }
 
   // 3. Racha muy corta vs método exigente
@@ -228,16 +239,22 @@ export async function detectAdherenceProblems(
       type: 'simplify',
       reason: `${method.nameEs} tiene ${method.characteristics.restrictions.length} restricciones pero solo lográs ${trend.currentStreak} días consecutivos. Simplificar puede mejorar adherencia.`,
       currentMethod: methodId,
-      adjustments: ['Reducir restricciones temporales', 'Permitir flexibilidad 1 día/semana', 'Enfocar en 2-3 cambios principales'],
+      adjustments: [
+        'Reducir restricciones temporales',
+        'Permitir flexibilidad 1 día/semana',
+        'Enfocar en 2-3 cambios principales',
+      ],
       severity: 'medium',
       confidence: 0.6,
-    }
+    };
   }
 
   // 4. Calorías o proteína consistentemente bajas
-  const recentRecords = trend.records.slice(-5)
-  const avgCalAdherence = recentRecords.reduce((a, r) => a + r.calorieAdherence, 0) / recentRecords.length
-  const avgProtAdherence = recentRecords.reduce((a, r) => a + r.proteinAdherence, 0) / recentRecords.length
+  const recentRecords = trend.records.slice(-5);
+  const avgCalAdherence =
+    recentRecords.reduce((a, r) => a + r.calorieAdherence, 0) / recentRecords.length;
+  const avgProtAdherence =
+    recentRecords.reduce((a, r) => a + r.proteinAdherence, 0) / recentRecords.length;
 
   if (avgCalAdherence < 60 || avgProtAdherence < 60) {
     return {
@@ -247,13 +264,13 @@ export async function detectAdherenceProblems(
       adjustments: generateMacroAdjustments(methodId, avgCalAdherence, avgProtAdherence),
       severity: 'medium',
       confidence: 0.65,
-    }
+    };
   }
 
   // 5. Sin registros recientes (posible abandono)
-  const lastDate = trend.lastRecordDate
+  const lastDate = trend.lastRecordDate;
   if (lastDate) {
-    const daysSinceLastRecord = daysBetween(lastDate, todayKey())
+    const daysSinceLastRecord = daysBetween(lastDate, todayKey());
     if (daysSinceLastRecord > 5) {
       return {
         type: 'simplify',
@@ -262,77 +279,83 @@ export async function detectAdherenceProblems(
         suggestedMethod: suggestAlternative(methodId, profile),
         severity: 'low',
         confidence: 0.5,
-      }
+      };
     }
   }
 
-  return null
+  return null;
 }
 
 // ─── Sugerir método alternativo ───
 function suggestAlternative(
   currentMethod: NutritionMethodId,
-  profile: NutritionUserProfile,
+  profile: NutritionUserProfile
 ): NutritionMethodId {
   // Si el actual es restrictivo, sugerir algo más flexible
-  const restrictiveMethods = ['keto', 'whole30', 'paleo']
+  const restrictiveMethods = ['keto', 'whole30', 'paleo'];
   if (restrictiveMethods.includes(currentMethod)) {
-    const goal = profile.trainingGoal || 'health'
-    if (goal === 'fat_loss' || goal === 'recomposition') {return 'mediterranean'}
-    if (goal === 'hypertrophy' || goal === 'muscle_gain') {return 'flexitarian'}
-    return 'mediterranean'
+    const goal = profile.trainingGoal || 'health';
+    if (goal === 'fat_loss' || goal === 'recomposition') {
+      return 'mediterranean';
+    }
+    if (goal === 'hypertrophy' || goal === 'muscle_gain') {
+      return 'flexitarian';
+    }
+    return 'mediterranean';
   }
 
   // Si el actual es muy técnico, sugerir intuitive_eating
-  const complexMethods = ['carb_cycling', 'around_training']
+  const complexMethods = ['carb_cycling', 'around_training'];
   if (complexMethods.includes(currentMethod)) {
-    return 'intuitive_eating'
+    return 'intuitive_eating';
   }
 
   // Default: mediterranean (más sostenible)
-  return 'mediterranean'
+  return 'mediterranean';
 }
 
 // ─── Generar ajustes para tendencia descendente ───
 function generateAdjustments(methodId: NutritionMethodId, _trend: AdherenceTrend): string[] {
-  const adjustments: string[] = []
-  const method = getNutritionMethod(methodId)
+  const adjustments: string[] = [];
+  const method = getNutritionMethod(methodId);
 
   if (method?.characteristics.restrictions.length) {
-    adjustments.push(`Reducir restricciones: mantener solo las ${Math.min(2, method.characteristics.restrictions.length)} más importantes`)
+    adjustments.push(
+      `Reducir restricciones: mantener solo las ${Math.min(2, method.characteristics.restrictions.length)} más importantes`
+    );
   }
 
   if (method?.defaults.mealFrequency[1] && method.defaults.mealFrequency[1] > 4) {
-    adjustments.push('Reducir a 4 comidas/día en vez de 5-6')
+    adjustments.push('Reducir a 4 comidas/día en vez de 5-6');
   }
 
-  adjustments.push('Permitir 1 comida libre por semana')
-  adjustments.push('Simplificar el tracking: solo registrar comidas principales')
+  adjustments.push('Permitir 1 comida libre por semana');
+  adjustments.push('Simplificar el tracking: solo registrar comidas principales');
 
-  return adjustments
+  return adjustments;
 }
 
 // ─── Generar ajustes para problemas macro ───
 function generateMacroAdjustments(
   _methodId: NutritionMethodId,
   calorieAdherence: number,
-  proteinAdherence: number,
+  proteinAdherence: number
 ): string[] {
-  const adjustments: string[] = []
+  const adjustments: string[] = [];
 
   if (calorieAdherence < 60) {
-    adjustments.push('Establecer recordatorios de comida')
-    adjustments.push('Preparar comidas con anticipación (meal prep)')
-    adjustments.push('Aumentar densidad calórica de las comidas')
+    adjustments.push('Establecer recordatorios de comida');
+    adjustments.push('Preparar comidas con anticipación (meal prep)');
+    adjustments.push('Aumentar densidad calórica de las comidas');
   }
 
   if (proteinAdherence < 60) {
-    adjustments.push('Agregar una shake proteica al día')
-    adjustments.push('Incluir proteína en cada comida principal')
-    adjustments.push('Simplificar: 2 fuentes de proteína principales')
+    adjustments.push('Agregar una shake proteica al día');
+    adjustments.push('Incluir proteína en cada comida principal');
+    adjustments.push('Simplificar: 2 fuentes de proteína principales');
   }
 
-  return adjustments
+  return adjustments;
 }
 
 // ─── Calcular adherencia automática desde registros de nutrición ───
@@ -342,46 +365,57 @@ export function calculateAutomaticAdherence(
   totalCaloriesToday: number,
   totalProteinToday: number,
   targetCalories: number,
-  targetProtein: number,
+  targetProtein: number
 ): number {
-  const method = getNutritionMethod(methodId)
-  if (!method) {return 5}
+  const method = getNutritionMethod(methodId);
+  if (!method) {
+    return 5;
+  }
 
-  const expectedMeals = Math.round((method.defaults.mealFrequency[0] + method.defaults.mealFrequency[1]) / 2)
-  const mealScore = Math.min(1, mealsLoggedToday / Math.max(1, expectedMeals))
+  const expectedMeals = Math.round(
+    (method.defaults.mealFrequency[0] + method.defaults.mealFrequency[1]) / 2
+  );
+  const mealScore = Math.min(1, mealsLoggedToday / Math.max(1, expectedMeals));
 
-  const calorieScore = targetCalories > 0
-    ? Math.min(1, totalCaloriesToday / targetCalories)
-    : 0.5
+  const calorieScore = targetCalories > 0 ? Math.min(1, totalCaloriesToday / targetCalories) : 0.5;
 
-  const proteinScore = targetProtein > 0
-    ? Math.min(1, totalProteinToday / targetProtein)
-    : 0.5
+  const proteinScore = targetProtein > 0 ? Math.min(1, totalProteinToday / targetProtein) : 0.5;
 
   // Weighted average: meals 30%, calories 35%, protein 35%
-  const score = (mealScore * 0.3 + calorieScore * 0.35 + proteinScore * 0.35) * 10
+  const score = (mealScore * 0.3 + calorieScore * 0.35 + proteinScore * 0.35) * 10;
 
-  return Math.round(Math.max(0, Math.min(10, score)))
+  return Math.round(Math.max(0, Math.min(10, score)));
 }
 
 // ─── Obtener resumen de adherencia para el Coach ───
 export async function getAdherenceSummary(profile: NutritionUserProfile): Promise<{
-  overallScore: number
-  bestMethod: NutritionMethodId | null
-  worstMethod: NutritionMethodId | null
-  activeIssues: AdaptationRecommendation[]
-  recommendations: string[]
+  overallScore: number;
+  bestMethod: NutritionMethodId | null;
+  worstMethod: NutritionMethodId | null;
+  activeIssues: AdaptationRecommendation[];
+  recommendations: string[];
 }> {
   const methodIds: NutritionMethodId[] = [
-    'mediterranean', 'dash', 'vegan', 'paleo', 'flexitarian',
-    'intermittent_fasting', 'carb_cycling', 'around_training',
-    'high_protein', 'intuitive_eating', 'keto', 'whole30',
-  ]
+    'mediterranean',
+    'dash',
+    'vegan',
+    'paleo',
+    'flexitarian',
+    'intermittent_fasting',
+    'carb_cycling',
+    'around_training',
+    'high_protein',
+    'intuitive_eating',
+    'keto',
+    'whole30',
+  ];
 
-  const trends = await Promise.all(methodIds.map(async id => ({
-    id,
-    trend: await getAdherenceTrend(id),
-  }))).then(ts => ts.filter(t => t.trend.records.length > 0))
+  const trends = await Promise.all(
+    methodIds.map(async id => ({
+      id,
+      trend: await getAdherenceTrend(id),
+    }))
+  ).then(ts => ts.filter(t => t.trend.records.length > 0));
 
   if (trends.length === 0) {
     return {
@@ -389,35 +423,45 @@ export async function getAdherenceSummary(profile: NutritionUserProfile): Promis
       bestMethod: null,
       worstMethod: null,
       activeIssues: [],
-      recommendations: ['Empezá a registrar tu adherencia nutricional diaria para obtener insights.'],
-    }
+      recommendations: [
+        'Empezá a registrar tu adherencia nutricional diaria para obtener insights.',
+      ],
+    };
   }
 
   // Overall score
-  const overallScore = trends.reduce((a, t) => a + t.trend.averageScore, 0) / trends.length
+  const overallScore = trends.reduce((a, t) => a + t.trend.averageScore, 0) / trends.length;
 
   // Best/worst
-  const sorted = [...trends].sort((a, b) => b.trend.averageScore - a.trend.averageScore)
-  const bestMethod = sorted[0]?.id || null
-  const worstMethod = sorted[sorted.length - 1]?.id || null
+  const sorted = [...trends].sort((a, b) => b.trend.averageScore - a.trend.averageScore);
+  const bestMethod = sorted[0]?.id || null;
+  const worstMethod = sorted[sorted.length - 1]?.id || null;
 
   // Active issues
-  const activeIssues: AdaptationRecommendation[] = []
+  const activeIssues: AdaptationRecommendation[] = [];
   for (const t of trends) {
-    const issue = await detectAdherenceProblems(t.id, profile)
-    if (issue) {activeIssues.push(issue)}
+    const issue = await detectAdherenceProblems(t.id, profile);
+    if (issue) {
+      activeIssues.push(issue);
+    }
   }
 
   // Recommendations
-  const recommendations: string[] = []
+  const recommendations: string[] = [];
   if (overallScore < 5) {
-    recommendations.push('Tu adherencia general es baja. Considerá simplificar tu estrategia nutricional.')
+    recommendations.push(
+      'Tu adherencia general es baja. Considerá simplificar tu estrategia nutricional.'
+    );
   }
   if (trends.some(t => t.trend.trend === 'declining')) {
-    recommendations.push('Algunos métodos muestran tendencia descendente. Revisá si son sostenibles.')
+    recommendations.push(
+      'Algunos métodos muestran tendencia descendente. Revisá si son sostenibles.'
+    );
   }
   if (activeIssues.length > 0) {
-    recommendations.push(`${activeIssues.length} problema(s) activo(s) detectado(s). Revisá las recomendaciones.`)
+    recommendations.push(
+      `${activeIssues.length} problema(s) activo(s) detectado(s). Revisá las recomendaciones.`
+    );
   }
 
   return {
@@ -426,5 +470,5 @@ export async function getAdherenceSummary(profile: NutritionUserProfile): Promis
     worstMethod,
     activeIssues,
     recommendations,
-  }
+  };
 }

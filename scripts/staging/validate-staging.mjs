@@ -186,13 +186,13 @@ try {
 
   const sn = nameOf(st)
   const pn = nameOf(pr)
-  sn && pn && sn !== pn ? pass('workers-separados', `${sn} / ${pn}`) : fail('workers-separados', 'mismo nombre o ausente')
+  if (sn && pn && sn !== pn) { pass('workers-separados', `${sn} / ${pn}`) } else { fail('workers-separados', 'mismo nombre o ausente') }
 
   const sc = corsOf(st)
   const pc = corsOf(pr)
-  sc && !sc.includes('*') ? pass('cors-staging', sc) : fail('cors-staging', 'ausente o con wildcard')
-  pc && !pc.includes('*') ? pass('cors-production', pc) : fail('cors-production', 'ausente o con wildcard')
-  sc && pc && sc !== pc ? pass('cors-distintos') : fail('cors-distintos', 'staging y production comparten CORS_ORIGIN')
+  if (sc && !sc.includes('*')) { pass('cors-staging', sc) } else { fail('cors-staging', 'ausente o con wildcard') }
+  if (pc && !pc.includes('*')) { pass('cors-production', pc) } else { fail('cors-production', 'ausente o con wildcard') }
+  if (sc && pc && sc !== pc) { pass('cors-distintos') } else { fail('cors-distintos', 'staging y production comparten CORS_ORIGIN') }
   sc?.includes('STAGING_PROJECT_ID') ? blocked('cors-staging-real', 'sigue siendo un placeholder') : null
 
   const sk = kvOf(st)

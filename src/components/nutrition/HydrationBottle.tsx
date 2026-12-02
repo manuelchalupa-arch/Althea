@@ -198,7 +198,6 @@ export function HydrationQuickAdd({
         <form className="althea-bottle__quick-row" onSubmit={submit}>
           <input
             className="althea-bottle__input"
-            autoFocus
             inputMode="numeric"
             aria-label="Mililitros a registrar"
             placeholder="ml (ej. 250)"

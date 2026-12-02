@@ -455,9 +455,6 @@ export default function Entrenar() {
     sets: number;
     seriesType?: string;
   }>({ weight: 0, reps: 0, sets: 0, seriesType: 'Normal' });
-  const [] = useState(false);
-  const [] = useState<string[]>([]);
-  const [] = useState('');
   const [lastExec, setLastExec] = useState<{
     date: string;
     sets: Array<{ setNumber: number; weight: number; reps: number }>;
@@ -670,8 +667,10 @@ export default function Entrenar() {
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
-    migrateSessionOverridesFromLocalStorage();
-    ensureSeeded().then(() => loadRef.current());
+    migrateSessionOverridesFromLocalStorage().catch(() => {});
+    ensureSeeded()
+      .then(() => loadRef.current())
+      .catch(() => {});
     const onFocus = () => loadRef.current();
     const onCustom = () => {
       loadedRef.current = '';

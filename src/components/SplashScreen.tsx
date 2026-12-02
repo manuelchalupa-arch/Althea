@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-const SPLASH_VIDEO_URL = '/videos/althea-splash-mobile.mp4'
-export const MOBILE_SPLASH_BREAKPOINT = 768
-const SAFETY_TIMEOUT_MS = 15000
-const MAX_BUFFER_MS = 1000
+const SPLASH_VIDEO_URL = '/videos/althea-splash-mobile.mp4';
+export const MOBILE_SPLASH_BREAKPOINT = 768;
+const SAFETY_TIMEOUT_MS = 15000;
+const MAX_BUFFER_MS = 1000;
 
 /**
  * Marca de consumo por documento: garantiza una única reproducción del splash
@@ -13,174 +13,176 @@ const MAX_BUFFER_MS = 1000
  * nuevo splash. Solo se escribe al INICIAR efectivamente el primer splash
  * móvil; nunca se borra ni se revierte.
  */
-const SPLASH_SHOWN_THIS_DOCUMENT = '__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__'
+const SPLASH_SHOWN_THIS_DOCUMENT = '__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__';
 
 export function isMobileSplashConsumedThisDocument(): boolean {
   return (
     typeof window !== 'undefined' &&
     (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] === true
-  )
+  );
 }
 
 function consumeMobileSplashThisDocument(): void {
   if (typeof window !== 'undefined') {
-    ;(window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] = true
+    (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] = true;
   }
 }
 
 export function SplashScreen({ onComplete }: { onComplete: () => void }) {
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const safetyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const finishedRef = useRef(false)
-  const startedRef = useRef(false)
-  const playStartedRef = useRef(false)
-  const [visible, setVisible] = useState(false)
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const safetyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishedRef = useRef(false);
+  const startedRef = useRef(false);
+  const playStartedRef = useRef(false);
+  const [visible, setVisible] = useState(false);
 
   const clearTimers = useCallback(() => {
     if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current)
-      timeoutRef.current = null
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
     }
     if (safetyTimeoutRef.current) {
-      clearTimeout(safetyTimeoutRef.current)
-      safetyTimeoutRef.current = null
+      clearTimeout(safetyTimeoutRef.current);
+      safetyTimeoutRef.current = null;
     }
-  }, [])
+  }, []);
 
   const stopVideo = useCallback(() => {
-    const video = videoRef.current
+    const video = videoRef.current;
     if (video) {
-      video.pause()
+      video.pause();
     }
-  }, [])
+  }, []);
 
   // Finalización visual: oculta el splash y avisa al padre UNA sola vez.
   const finishSplash = useCallback(() => {
     if (finishedRef.current) {
-      return
+      return;
     }
-    finishedRef.current = true
-    setVisible(false)
-    onComplete()
-  }, [onComplete])
+    finishedRef.current = true;
+    setVisible(false);
+    onComplete();
+  }, [onComplete]);
 
   // Detección de viewport: solo móvil muestra el splash, una única vez por
   // documento. La visibilidad es unidireccional: finalizado → visible jamás.
   useEffect(() => {
     const update = () => {
-      const mobile = window.innerWidth < MOBILE_SPLASH_BREAKPOINT
+      const mobile = window.innerWidth < MOBILE_SPLASH_BREAKPOINT;
       if (!mobile) {
-        setVisible(false)
-        clearTimers()
-        stopVideo()
-        finishSplash()
-        return
+        setVisible(false);
+        clearTimers();
+        stopVideo();
+        finishSplash();
+        return;
       }
       if (isMobileSplashConsumedThisDocument() || finishedRef.current) {
-        return
+        return;
       }
       if (!startedRef.current) {
-        startedRef.current = true
-        consumeMobileSplashThisDocument()
-        setVisible(true)
+        startedRef.current = true;
+        consumeMobileSplashThisDocument();
+        setVisible(true);
       }
-    }
-    update()
-    window.addEventListener('resize', update)
+    };
+    update();
+    window.addEventListener('resize', update);
     return () => {
-      window.removeEventListener('resize', update)
-    }
-  }, [clearTimers, stopVideo, finishSplash])
+      window.removeEventListener('resize', update);
+    };
+  }, [clearTimers, stopVideo, finishSplash]);
 
   // Reproducción: corre SOLO cuando el overlay ya está en el DOM,
   // por eso depende de `visible` y no de banderas previas al render.
   useEffect(() => {
     if (!visible) {
-      return
+      return;
     }
-    const video = videoRef.current
+    const video = videoRef.current;
     if (!video) {
-      return
+      return;
     }
 
-    let released = false
+    let released = false;
     const release = () => {
       if (released) {
-        return
+        return;
       }
-      released = true
-      clearTimers()
-      video.removeEventListener('ended', handleEnded)
-      video.removeEventListener('error', handleError)
-      video.removeEventListener('loadedmetadata', handleLoadedMetadata)
-      video.removeEventListener('canplay', handleCanPlay)
-    }
+      released = true;
+      clearTimers();
+      video.removeEventListener('ended', handleEnded);
+      video.removeEventListener('error', handleError);
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+      video.removeEventListener('canplay', handleCanPlay);
+    };
 
     const handleEnded = () => {
-      release()
-      finishSplash()
-    }
+      release();
+      finishSplash();
+    };
     const handleError = () => {
-      release()
-      finishSplash()
-    }
+      release();
+      finishSplash();
+    };
     const scheduleFromDuration = () => {
-      const durationSec = Number(video.duration)
-      const videoDurationMs = Math.ceil((Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 8) * 1000)
-      const timeoutMs = Math.min(videoDurationMs + MAX_BUFFER_MS, SAFETY_TIMEOUT_MS)
+      const durationSec = Number(video.duration);
+      const videoDurationMs = Math.ceil(
+        (Number.isFinite(durationSec) && durationSec > 0 ? durationSec : 8) * 1000
+      );
+      const timeoutMs = Math.min(videoDurationMs + MAX_BUFFER_MS, SAFETY_TIMEOUT_MS);
       if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current)
+        clearTimeout(timeoutRef.current);
       }
       timeoutRef.current = setTimeout(() => {
-        release()
-        finishSplash()
-      }, timeoutMs)
-    }
+        release();
+        finishSplash();
+      }, timeoutMs);
+    };
     const handleLoadedMetadata = () => {
-      scheduleFromDuration()
-    }
+      scheduleFromDuration();
+    };
     const handleCanPlay = () => {
-      video.removeEventListener('canplay', handleCanPlay)
+      video.removeEventListener('canplay', handleCanPlay);
       // Protección StrictMode: la segunda ejecución del efecto no repite play().
       if (playStartedRef.current) {
-        return
+        return;
       }
-      playStartedRef.current = true
-      const playPromise = video.play()
+      playStartedRef.current = true;
+      const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise.catch(() => {
-          release()
-          finishSplash()
-        })
+          release();
+          finishSplash();
+        });
       }
-    }
+    };
 
-    video.addEventListener('ended', handleEnded)
-    video.addEventListener('error', handleError)
-    video.addEventListener('loadedmetadata', handleLoadedMetadata)
-    video.addEventListener('canplay', handleCanPlay)
+    video.addEventListener('ended', handleEnded);
+    video.addEventListener('error', handleError);
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+    video.addEventListener('canplay', handleCanPlay);
 
     // Si los metadatos ya estaban disponibles, no esperar el evento.
     if (video.readyState >= 1) {
-      scheduleFromDuration()
+      scheduleFromDuration();
     }
 
     safetyTimeoutRef.current = setTimeout(() => {
-      release()
-      finishSplash()
-    }, SAFETY_TIMEOUT_MS)
+      release();
+      finishSplash();
+    }, SAFETY_TIMEOUT_MS);
 
-    video.load()
+    video.load();
 
     // Limpieza de recursos al desmontar: NO inicia transiciones.
     return () => {
-      release()
-    }
-  }, [visible, clearTimers, finishSplash])
+      release();
+    };
+  }, [visible, clearTimers, finishSplash]);
 
   if (!visible) {
-    return null
+    return null;
   }
 
   return (
@@ -207,8 +209,7 @@ export function SplashScreen({ onComplete }: { onComplete: () => void }) {
         playsInline
         preload="auto"
         className="w-full h-full object-cover"
-        aria-hidden="true"
       />
     </div>
-  )
+  );
 }

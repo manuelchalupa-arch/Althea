@@ -126,4 +126,4 @@ async function main() {
   console.log(`${TAG} OK: ${base} sirve el build actual y todos sus assets responden correctamente.`)
 }
 
-main()
+main().catch((err) => { console.error(err); process.exit(1); })
