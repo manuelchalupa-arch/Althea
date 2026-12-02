@@ -102,12 +102,11 @@ export default function AppNav() {
 
   const primaryEntries = primaryItems.map(toAltheaEntry)
   const moduleEntries = modules.map(toAltheaEntry)
-  // Móvil: destinos fijos; Entrenar solo con sesión activa.
-  const mobileOrder = ['home', 'training', 'nutrition', 'crossfit', 'more']
-  const mobileEntries = mobileOrder
-    .map(icon => NAV_ITEMS.find(item => item.icon === icon))
-    .filter((item): item is NavItem => Boolean(item))
-    .filter(item => item.to !== '/entrenar' || hasActiveSession)
+  // Móvil: carrusel con TODOS los destinos visibles (sin "Más"), deduplicados
+  // por icono; Entrenar solo con sesión activa.
+  const mobileEntries = [...primaryItems, ...modules]
+    .filter(item => item.icon !== 'more')
+    .filter((item, i, arr) => arr.findIndex(x => x.icon === item.icon) === i)
     .map(toAltheaEntry)
 
   const toggle = () => {
@@ -202,7 +201,7 @@ export default function AppNav() {
         className="app-mobile-nav md:hidden fixed bottom-0 left-0 right-0 z-50 min-h-16 bg-surface/90 backdrop-blur-xl border-t border-primary/20 py-1.5 px-2 shadow-al-md pb-safe"
         ref={navRef}
       >
-        <div className="max-w-[480px] mx-auto flex items-center justify-around gap-1">
+        <div className="w-full">
           <AltheaNav
             items={mobileEntries}
             activeId={pathname}

@@ -1376,28 +1376,37 @@ input[type="month"], input[type="week"], select) {
 :where(input, select, textarea) { min-width: 0; }
 :where(.grid, [class*="grid-cols-"]) > * { min-width: 0; }
 
-/* Barra inferior de Althea: cinco destinos con el mismo ancho, iconos
-   centrados y etiquetas que se adaptan sin invadir el botón vecino. */
+/* Barra inferior de Althea: carrusel horizontal con todos los destinos.
+   Solo se desplaza esta barra (overflow-x); snap suave al ítem. */
 .althea-nav--bar {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: nowrap;
   align-items: stretch;
   width: 100%;
   min-width: 0;
   gap: clamp(2px, 1vw, 8px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
 }
+.althea-nav--bar::-webkit-scrollbar { display: none; }
 .althea-nav--bar > .althea-nav-item {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  width: 100%;
-  min-width: 0;
+  flex: 0 0 auto;
+  /* Exactamente 4 ítems visibles: el resto entra por scroll del carrusel. */
+  width: calc((100% - 3 * clamp(2px, 1vw, 8px)) / 4);
+  min-width: 44px;
   min-height: 52px;
   padding: 5px 2px;
   text-align: center;
   white-space: normal;
+  scroll-snap-align: center;
 }
 .althea-nav--bar .althea-nav-item__label {
   display: block;

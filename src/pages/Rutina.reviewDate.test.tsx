@@ -128,6 +128,8 @@ describe('Rutina — fecha de revisión configurable (E)', () => {
     const dateTrigger = await screen.findByRole('button', { name: 'Fecha de revisión al crear' });
     expect(dateTrigger.textContent).toContain(defaultReview.split('-').reverse().join('/'));
 
+    // Elegir una fecha atrás (hoy + 10) ejercita la navegación "Mes anterior"
+    // del helper, que es la que fallaba al cruzar de mes.
     const custom = addDaysToKey(todayKey(), 10);
     await chooseCalendarDate('Fecha de revisión al crear', custom);
     const nameInput = screen.getByPlaceholderText(/Rutina de verano|Nombre/);

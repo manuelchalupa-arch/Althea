@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { AltheaIcon, type AltheaIconName } from '../brand/AltheaIconRegistry';
 
 export interface AltheaNavEntry {
@@ -32,8 +32,18 @@ export interface AltheaNavProps {
  * + una presión de 0.98 (120 ms, ease-out); nada más se mueve.
  */
 export function AltheaNav({ items, activeId, onSelect, variant = 'sidebar', renderLink, hideLabels = false, className, ...rest }: AltheaNavProps) {
+  const navRef = useRef<HTMLElement>(null);
+  // Carrusel móvil: el ítem activo queda visible sin tocar el resto de la página.
+  useEffect(() => {
+    if (variant !== 'bar') { return; }
+    const active = navRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (active && typeof active.scrollIntoView === 'function') {
+      active.scrollIntoView({ inline: 'center', block: 'nearest' });
+    }
+  }, [activeId, variant]);
   return (
     <nav
+      ref={navRef}
       className={`althea-nav althea-nav--${variant}${className ? ` ${className}` : ''}`}
       aria-label={rest['aria-label'] ?? 'Navegación principal'}
     >
