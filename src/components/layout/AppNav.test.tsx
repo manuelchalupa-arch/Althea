@@ -9,7 +9,7 @@ import AppNav from './AppNav'
 
 const EXERCISES = [{ exId: 'press', name: 'Press', sets: 1, reps: 8, weight: 80 }]
 
-describe('AppNav — móvil: cinco destinos permanentes', () => {
+describe('AppNav — móvil: carrusel con todos los destinos', () => {
   beforeEach(async () => {
     try { await db.delete() } catch {}
     try { await db.open() } catch {}
@@ -28,7 +28,12 @@ describe('AppNav — móvil: cinco destinos permanentes', () => {
     const mobileBar = document.querySelector('.app-mobile-nav')
     expect(mobileBar).not.toBeNull()
     const labels = Array.from(mobileBar!.querySelectorAll('.althea-nav--bar a')).map(a => a.getAttribute('aria-label'))
-    expect(labels).toEqual(['Inicio', 'Nutrición', 'CrossFit', 'Más'])
+    expect(labels).toEqual([
+      'Inicio', 'Nutrición', 'CrossFit',
+      'Rutinas', 'Actividad deportiva', 'Calendario', 'Biblioteca',
+      'Recuperación', 'Progreso', 'Perfil y configuración', 'Coach y objetivos',
+    ])
+    expect(labels).not.toContain('Más')
     expect(mobileBar!.querySelectorAll('nav')).toHaveLength(1)
     const desktopNav = document.querySelector('aside[aria-label="Menú lateral"] nav[aria-label="Navegación principal"]')
     expect(Array.from(desktopNav!.querySelectorAll('.althea-nav-item__label')).map(el => el.textContent)).toEqual([
