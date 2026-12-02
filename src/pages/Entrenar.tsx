@@ -1,115 +1,207 @@
+import { useExerciseState } from '@/hooks/useExerciseState';
+import { useIsMobile } from '@/hooks/useIsMobile';
+import { usePainAlert } from '@/hooks/usePainAlert';
+import { useRestTimer } from '@/hooks/useRestTimer';
+import { useRestTimerBetweenExercises } from '@/hooks/useRestTimerBetweenExercises';
+import { useTrainingSession } from '@/hooks/useTrainingSession';
+import { db, ensureSeeded } from '@/services/storage/db';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import SemanticIcon from '../components/ui/SemanticIcon';
-import { useEffect, useState, useCallback, useMemo, useRef } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
-import { db, ensureSeeded } from '@/services/storage/db'
-import { useRestTimer } from '@/hooks/useRestTimer'
-import { useRestTimerBetweenExercises } from '@/hooks/useRestTimerBetweenExercises'
-import { useExerciseState } from '@/hooks/useExerciseState'
-import { useTrainingSession } from '@/hooks/useTrainingSession'
-import { usePainAlert } from '@/hooks/usePainAlert'
-import { useIsMobile } from '@/hooks/useIsMobile'
-import { type CycleConfig } from '@/utils/cycle'
-import { getActiveVersion, PROFILE_SCOPE } from '@/services/planning/cycleVersions'
 
-import { Check, AlertTriangle, RotateCcw } from 'lucide-react'
-import RestTimerOverlay from '@/components/entrenar/RestTimerOverlay'
+import RestTimerOverlay from '@/components/entrenar/RestTimerOverlay';
+import { AlertTriangle, Check, RotateCcw } from 'lucide-react';
 
-import ResultPanel from '@/components/entrenar/ResultPanel'
-import ExercisePainPrompt from '@/components/entrenar/ExercisePainPrompt'
-import ExerciseSeriesTable from '@/components/entrenar/ExerciseSeriesTable'
-import SupersetPanel from '@/components/entrenar/SupersetPanel'
-import { ModifyModal, ViewerModal, SwapModal, SkipReasonModal, CancelModal, AbandonModal, AddExtraModal, FinishModal, EarlyFinishModal } from '@/components/entrenar/SessionModals'
-import { MOBILE_NAV_OFFSET } from '@/components/layout/AppNav'
-import { AltheaPanel, AltheaMetric } from '@/components/althea'
+import { AltheaMetric, AltheaPanel } from '@/components/althea';
+import ExercisePainPrompt from '@/components/entrenar/ExercisePainPrompt';
+import ExerciseSeriesTable from '@/components/entrenar/ExerciseSeriesTable';
+import ResultPanel from '@/components/entrenar/ResultPanel';
+import {
+  AbandonModal,
+  AddExtraModal,
+  CancelModal,
+  EarlyFinishModal,
+  FinishModal,
+  ModifyModal,
+  SkipReasonModal,
+  SwapModal,
+  ViewerModal,
+} from '@/components/entrenar/SessionModals';
+import SupersetPanel from '@/components/entrenar/SupersetPanel';
+import { MOBILE_NAV_OFFSET } from '@/components/layout/AppNav';
 
+import PainToggle from '@/features/training/components/PainToggle';
+import { VariantPicker } from '@/features/training/components/VariantPicker';
+import { saveDecision } from '@/services/ai/coachMemory';
+import { buildTrainingContext } from '@/services/ai/contextBuilder';
+import type { SubstitutionReason } from '@/services/ai/substitutionEngine';
+import type { TrainingMethodId } from '@/services/ai/trainingMethods';
+import { getMethod } from '@/services/ai/trainingMethodsDB';
+import { type VariantContext, type VariantOption } from '@/services/ai/variantService';
+import * as Gym from '@/services/exerciseGym';
+import {
+  getChangedData,
+  migrateSessionOverridesFromLocalStorage,
+} from '@/services/storage/sessionOverrideStore';
+import type { SessionExercise, SessionStatus } from '@/services/training/domain';
+import { transitionSession, type ActiveSession } from '@/services/training/sessionStore';
+import { daysBetween, toDateKey, todayKey } from '@/utils/dates';
+import { exercisePurpose } from '@/utils/stretching';
 
-import { buildTrainingContext } from '@/services/ai/contextBuilder'
-import { getMethod } from '@/services/ai/trainingMethodsDB'
-import type { TrainingMethodId } from '@/services/ai/trainingMethods'
-import { getChangedData, setOverride, migrateSessionOverridesFromLocalStorage } from '@/services/storage/sessionOverrideStore'
-import { transitionSession, type ActiveSession } from '@/services/training/sessionStore'
-import * as Gym from '@/services/exerciseGym'
-import { exercisePurpose } from '@/utils/stretching'
-import { saveDecision } from '@/services/ai/coachMemory'
-import type { SubstitutionReason } from '@/services/ai/substitutionEngine'
-import type { SessionStatus, SessionExercise } from '@/services/training/domain'
-import { type VariantOption, type VariantContext } from '@/services/ai/variantService'
-import PainToggle from '@/features/training/components/PainToggle'
-import { VariantPicker } from '@/features/training/components/VariantPicker'
-import { todayKey, toDateKey, daysBetween } from '@/utils/dates'
+type SessionEx = {
+  exId: string;
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number | null;
+  muscle?: string;
+  gifUrl?: string;
+  imageDataUrl?: string;
+  swappedFrom?: string;
+  replaced?: boolean;
+  extra?: boolean;
+  plannedSets?: number;
+  plannedSetsDetail?: { order: number; reps: number; weight: number | null }[];
+  plannedSetValues?: Array<{
+    order: number;
+    reps: number;
+    weight: number | null;
+    setType?: import('@/services/training/domain').SetType;
+  }>;
+  seriesType?: string;
+  restSec?: number;
+  restBetweenExercisesSec?: number;
+  transitionRestSec?: number;
+  tempo?: string;
+  rir?: number;
+  rpe?: number;
+  notes?: string;
+  seId?: string;
+  supersetId?: string | null;
+  supersetOrder?: number | null;
+};
 
-type SessionEx = { exId:string; name:string; sets:number; reps:number; weight:number|null; muscle?:string; gifUrl?:string; imageDataUrl?:string; swappedFrom?:string; replaced?:boolean; extra?:boolean; plannedSets?:number; plannedSetsDetail?: { order:number; reps:number; weight:number|null }[]; plannedSetValues?: Array<{ order: number; reps: number; weight: number|null; setType?: import('@/services/training/domain').SetType }>; seriesType?:string; restSec?:number; restBetweenExercisesSec?:number; transitionRestSec?:number; tempo?:string; rir?:number; rpe?:number; notes?:string; seId?:string; supersetId?:string|null; supersetOrder?:number|null }
-
-export default function Entrenar(){
-  const today = todayKey()
+export default function Entrenar() {
+  const today = todayKey();
   // Presentación mobile (Gym Mode). En jsdom no hay matchMedia → false → desktop.
-  const isMobile = useIsMobile()
-  const navigate = useNavigate()
+  const isMobile = useIsMobile();
+  const navigate = useNavigate();
 
   // Guarda anti reinicialización: la carga solo inicializa ante sesión
   // distinta o ejercicios vacíos. Navegar/editar NO resetea current.
   // Refs (no estado) para que los callbacks sean estables entre renders.
-  const initSessionRef = useRef<string | null>(null)
-  const exsRef = useRef<SessionEx[]>([])
-  const initializeExercisesRef = useRef<((exercises: SessionEx[], live?: import('@/services/training/domain').SessionExercise[]) => Promise<void>) | null>(null)
-  const setCurrentRef = useRef<React.Dispatch<React.SetStateAction<number>> | null>(null)
+  const initSessionRef = useRef<string | null>(null);
+  const exsRef = useRef<SessionEx[]>([]);
+  const initializeExercisesRef = useRef<
+    | ((
+        exercises: SessionEx[],
+        live?: import('@/services/training/domain').SessionExercise[]
+      ) => Promise<void>)
+    | null
+  >(null);
+  const setCurrentRef = useRef<React.Dispatch<React.SetStateAction<number>> | null>(null);
 
-  const handleSessionLoaded = useCallback(async (storeS: { sessionId: string; currentExerciseIndex?: number | null }) => {
-    if (initSessionRef.current === storeS.sessionId && exsRef.current.length > 0) { return }
-    const init = initializeExercisesRef.current
-    if (!init) { return }
-    const { getSessionExercises } = await import('@/services/training/sessionStore')
-    const seList = await getSessionExercises(storeS.sessionId)
-    if (seList.length === 0) { return }
-    setSessionExercises(seList)
-    // Se registra ANTES de inicializar ejercicios: la tabla no puede quedar
-    // interactiva sin sessionExerciseId (OK se perdería en silencio).
-    setSeIdByIndex(Object.fromEntries(seList.map((se, i) => [i, se.sessionExerciseId])) as Record<number, string>)
-    const { db } = await import('@/services/storage/db')
-    let meta: Record<string, { name: string; muscle?: string; gifUrl?: string; imageDataUrl?: string }> = {}
-    try {
-      const exIds = seList.map((e: { exId?: string; exerciseId?: string }) => e.exId || e.exerciseId).filter((x): x is string => Boolean(x))
-      if (exIds.length) {
-        const [seedExs, customExs] = await Promise.all([
-          db.exercises.where('id').anyOf(exIds).toArray().catch(() => []),
-          db.customExercises.where('id').anyOf(exIds).toArray().catch(() => []),
-        ])
-        for (const e of [...seedExs, ...customExs] as Array<{id:string; name:string; muscle?:string; muscleGroup?:string; gifUrl?:string; imageDataUrl?:string}>) {meta[e.id] = { name: e.name, muscle: e.muscle || e.muscleGroup, gifUrl: e.gifUrl, imageDataUrl: e.imageDataUrl }}
+  const handleSessionLoaded = useCallback(
+    async (storeS: { sessionId: string; currentExerciseIndex?: number | null }) => {
+      if (initSessionRef.current === storeS.sessionId && exsRef.current.length > 0) {
+        return;
       }
-    } catch { /* noop */ }
-    // Sesiones antiguas: si el id no está en el catálogo, se intenta resolver
-    // por el nombre GUARDADO, con match exacto normalizado y candidato único.
-    // Se indexa SIEMPRE por el id original de la sesión: el registro no cambia.
-    try {
-      const { resolveExerciseIdentity } = await import('@/services/training/exerciseIdentity')
-      for (const se of seList) {
-        const rawId = (se as { exId?: string; exerciseId?: string }).exId || se.exerciseId
-        if (!rawId || meta[rawId]) { continue }
-        const identity = await resolveExerciseIdentity(rawId, { legacyName: se.exerciseName })
-        if (identity.resolved) {
-          meta[rawId] = { name: identity.name, muscle: identity.muscle, gifUrl: identity.gifUrl, imageDataUrl: identity.imageDataUrl }
+      const init = initializeExercisesRef.current;
+      if (!init) {
+        return;
+      }
+      const { getSessionExercises } = await import('@/services/training/sessionStore');
+      const seList = await getSessionExercises(storeS.sessionId);
+      if (seList.length === 0) {
+        return;
+      }
+      setSessionExercises(seList);
+      // Se registra ANTES de inicializar ejercicios: la tabla no puede quedar
+      // interactiva sin sessionExerciseId (OK se perdería en silencio).
+      setSeIdByIndex(
+        Object.fromEntries(seList.map((se, i) => [i, se.sessionExerciseId])) as Record<
+          number,
+          string
+        >
+      );
+      const { db } = await import('@/services/storage/db');
+      let meta: Record<
+        string,
+        { name: string; muscle?: string; gifUrl?: string; imageDataUrl?: string }
+      > = {};
+      try {
+        const exIds = seList
+          .map((e: { exId?: string; exerciseId?: string }) => e.exId || e.exerciseId)
+          .filter((x): x is string => Boolean(x));
+        if (exIds.length) {
+          const [seedExs, customExs] = await Promise.all([
+            db.exercises
+              .where('id')
+              .anyOf(exIds)
+              .toArray()
+              .catch(() => []),
+            db.customExercises
+              .where('id')
+              .anyOf(exIds)
+              .toArray()
+              .catch(() => []),
+          ]);
+          for (const e of [...seedExs, ...customExs] as Array<{
+            id: string;
+            name: string;
+            muscle?: string;
+            muscleGroup?: string;
+            gifUrl?: string;
+            imageDataUrl?: string;
+          }>) {
+            meta[e.id] = {
+              name: e.name,
+              muscle: e.muscle || e.muscleGroup,
+              gifUrl: e.gifUrl,
+              imageDataUrl: e.imageDataUrl,
+            };
+          }
         }
+      } catch {
+        /* noop */
       }
-    } catch { /* noop */ }
-const exercises: SessionEx[] = seList.map((se) => {
-        const m = meta[se.exerciseId]
+      // Sesiones antiguas: si el id no está en el catálogo, se intenta resolver
+      // por el nombre GUARDADO, con match exacto normalizado y candidato único.
+      // Se indexa SIEMPRE por el id original de la sesión: el registro no cambia.
+      try {
+        const { resolveExerciseIdentity } = await import('@/services/training/exerciseIdentity');
+        for (const se of seList) {
+          const rawId = (se as { exId?: string; exerciseId?: string }).exId || se.exerciseId;
+          if (!rawId || meta[rawId]) {
+            continue;
+          }
+          const identity = await resolveExerciseIdentity(rawId, { legacyName: se.exerciseName });
+          if (identity.resolved) {
+            meta[rawId] = {
+              name: identity.name,
+              muscle: identity.muscle,
+              gifUrl: identity.gifUrl,
+              imageDataUrl: identity.imageDataUrl,
+            };
+          }
+        }
+      } catch {
+        /* noop */
+      }
+      const exercises: SessionEx[] = seList.map(se => {
+        const m = meta[se.exerciseId];
         // Plan completo por serie (sin reducir a plannedSets[0]; sin historial como reemplazo).
         // weight null se conserva null: es "sin peso informado", no 0.
-        const plannedSetValues = (se.plannedSets ?? []).map((p) => ({
+        const plannedSetValues = (se.plannedSets ?? []).map(p => ({
           order: p.order,
           reps: Number(p.reps ?? 0),
           weight: p.weight === null || p.weight === undefined ? null : Number(p.weight),
           setType: p.setType,
-        }))
+        }));
         return {
           exId: se.exerciseId,
           name: m?.name || se.exerciseName || se.exerciseId,
-          sets: Math.max(
-            se.plannedSetCount,
-            plannedSetValues.length,
-            se.actualSetCount,
-            1
-          ),
+          sets: Math.max(se.plannedSetCount, plannedSetValues.length, se.actualSetCount, 1),
           reps: plannedSetValues[0]?.reps ?? 0,
           weight: plannedSetValues[0]?.weight ?? null,
           muscle: m?.muscle,
@@ -131,18 +223,25 @@ const exercises: SessionEx[] = seList.map((se) => {
           extra: se.status === 'EXTRA',
           supersetId: se.supersetId ?? null,
           supersetOrder: se.supersetOrder ?? null,
-        }
-      })
-    await init(exercises, seList)
-    initSessionRef.current = storeS.sessionId
-    // Recupera el último índice persistido (reload/offline) en vez de volver a 0.
-    if (typeof storeS.currentExerciseIndex === 'number' && setCurrentRef.current) {
-      setCurrentRef.current(storeS.currentExerciseIndex)
-    }
-  }, [])
+        };
+      });
+      await init(exercises, seList);
+      initSessionRef.current = storeS.sessionId;
+      // Recupera el último índice persistido (reload/offline) en vez de volver a 0.
+      if (typeof storeS.currentExerciseIndex === 'number' && setCurrentRef.current) {
+        setCurrentRef.current(storeS.currentExerciseIndex);
+      }
+    },
+    []
+  );
 
-  const handleResumeBanner = useCallback(() => { /* resume banner callback */ }, [])
-  const handleSessionError = useCallback((e: string) => console.error('Training session error:', e), [])
+  const handleResumeBanner = useCallback(() => {
+    /* resume banner callback */
+  }, []);
+  const handleSessionError = useCallback(
+    (e: string) => console.error('Training session error:', e),
+    []
+  );
 
   // Training session lifecycle hook
   const {
@@ -178,7 +277,7 @@ const exercises: SessionEx[] = seList.map((se) => {
     onSessionLoaded: handleSessionLoaded,
     onResumeBanner: handleResumeBanner,
     onError: handleSessionError,
-  })
+  });
 
   // Exercise state hook
   const {
@@ -207,488 +306,778 @@ const exercises: SessionEx[] = seList.map((se) => {
     sessionId: '', // Will be updated when session loads
     sessionExercises: [],
     currentIndex: 0,
-  })
+  });
 
   // Espejos estables para los callbacks de carga (evitan reinicializar).
-  useEffect(() => { exsRef.current = exs }, [exs])
   useEffect(() => {
-    initializeExercisesRef.current = initializeExercises
-    setCurrentRef.current = setCurrent
-  }, [initializeExercises, setCurrent])
+    exsRef.current = exs;
+  }, [exs]);
+  useEffect(() => {
+    initializeExercisesRef.current = initializeExercises;
+    setCurrentRef.current = setCurrent;
+  }, [initializeExercises, setCurrent]);
 
-  const { restSec, restPaused, restFlash, startRest, pauseRest, resumeRest, adjustRest, skipRest, dismissFlash } = useRestTimer()
+  const {
+    restSec,
+    restPaused,
+    restFlash,
+    startRest,
+    pauseRest,
+    resumeRest,
+    adjustRest,
+    skipRest,
+    dismissFlash,
+  } = useRestTimer();
 
-  const { restSec: restBetweenExSec, restPaused: restBetweenExPaused, restFlash: restBetweenExFlash, startRest: startRestBetweenEx, pauseRest: pauseRestBetweenEx, resumeRest: resumeRestBetweenEx, adjustRest: adjustRestBetweenEx, skipRest: skipRestBetweenEx, dismissFlash: dismissFlashBetweenEx } = useRestTimerBetweenExercises()
+  const {
+    restSec: restBetweenExSec,
+    restPaused: restBetweenExPaused,
+    restFlash: restBetweenExFlash,
+    startRest: startRestBetweenEx,
+    pauseRest: pauseRestBetweenEx,
+    resumeRest: resumeRestBetweenEx,
+    adjustRest: adjustRestBetweenEx,
+    skipRest: skipRestBetweenEx,
+    dismissFlash: dismissFlashBetweenEx,
+  } = useRestTimerBetweenExercises();
 
   // El overlay no ofrece pausa: si se hereda un descanso pausado (estado
   // persistido de una versión anterior), se reanuda para que el contador corra.
   useEffect(() => {
-    if (restPaused && restSec > 0) { resumeRest() }
-    if (restBetweenExPaused && restBetweenExSec > 0) { resumeRestBetweenEx() }
-  }, [restPaused, restSec, resumeRest, restBetweenExPaused, restBetweenExSec, resumeRestBetweenEx])
+    if (restPaused && restSec > 0) {
+      resumeRest();
+    }
+    if (restBetweenExPaused && restBetweenExSec > 0) {
+      resumeRestBetweenEx();
+    }
+  }, [restPaused, restSec, resumeRest, restBetweenExPaused, restBetweenExSec, resumeRestBetweenEx]);
 
   // Sync sessionStatusRef with hook's sessionStatus
   useEffect(() => {
-    sessionStatusRef.current = sessionStatus
-  }, [sessionStatus])
+    sessionStatusRef.current = sessionStatus;
+  }, [sessionStatus]);
 
-  const [showModify,setShowModify]=useState(false)
-  const [mod,setMod]=useState<{weight:number|'';reps:number|'';sets:number;seriesType?:string}>({weight:0,reps:0,sets:0, seriesType:'Normal'})
-  const []=useState(false)
-  const []=useState<string[]>([])
-  const []=useState('')
-  const [lastExec,setLastExec]=useState<{ date: string; sets: Array<{ setNumber: number; weight: number; reps: number }> } | null>(null)
-  const [showSwap,setShowSwap]=useState(false)
-  const [swapOptions,setSwapOptions]=useState<import('@/services/training/similarity').SimilarityResult[]>([])
-  const [swapExplain,setSwapExplain]=useState<string|null>(null)
-  const [swapLoading,setSwapLoading]=useState(false)
-  const [showSkipReason,setShowSkipReason]=useState(false)
-  const [skipReason,setSkipReason]=useState('')
-  
-  const [painAns,setPainAns]=useState('')
-  const [safetyAlert,setSafetyAlert]=useState<{severity:'info'|'warning'|'critical'; message:string; referral?:string}|null>(null)
+  const [showModify, setShowModify] = useState(false);
+  const [mod, setMod] = useState<{
+    weight: number | '';
+    reps: number | '';
+    sets: number;
+    seriesType?: string;
+  }>({ weight: 0, reps: 0, sets: 0, seriesType: 'Normal' });
+  const [] = useState(false);
+  const [] = useState<string[]>([]);
+  const [] = useState('');
+  const [lastExec, setLastExec] = useState<{
+    date: string;
+    sets: Array<{ setNumber: number; weight: number; reps: number }>;
+  } | null>(null);
+  const [showSwap, setShowSwap] = useState(false);
+  const [swapOptions, setSwapOptions] = useState<
+    import('@/services/training/similarity').SimilarityResult[]
+  >([]);
+  const [swapExplain, setSwapExplain] = useState<string | null>(null);
+  const [swapLoading, setSwapLoading] = useState(false);
+  const [showSkipReason, setShowSkipReason] = useState(false);
+  const [skipReason, setSkipReason] = useState('');
+
+  const [painAns, setPainAns] = useState('');
+  const [safetyAlert, setSafetyAlert] = useState<{
+    severity: 'info' | 'warning' | 'critical';
+    message: string;
+    referral?: string;
+  } | null>(null);
   // Estados para FINALIZAR ENTRENAMIENTO + máquina de estados
-  const [showFinishModal,setShowFinishModal]=useState(false)
-  const [showEarlyFinish,setShowEarlyFinish]=useState(false)
-  const [earlyFinishComment,setEarlyFinishComment]=useState('')
-  
-  const finishingAt=useRef(0)
-  const [finishSurvey,setFinishSurvey]=useState<Record<string,any>>({
-    sessionRating: 3, pain: 0, painZone: '', painDetail: '', comment: ''
-  })
-  const methodIdRef=useRef<TrainingMethodId|null>(null)
-  const [sessionStartTime,setSessionStartTime]=useState<string>(new Date().toISOString())
-  const [sessionId,setSessionId]=useState<string>('')
-  const sessionStatusRef=useRef<SessionStatus>('PLANNED')
-  sessionStatusRef.current = sessionStatus
-  const [musclePct,setMusclePct]=useState<Array<{m:string; pct:number}>>([])
-  const [finishError,setFinishError]=useState<string>('')
-  const loadedRef = useRef<string>('')
-  const [,setSessionExercises]=useState<SessionExercise[]>([])
-  const [seIdByIndex,setSeIdByIndex]=useState<Record<number,string>>({})
-  const [readyPlan,setReadyPlan]=useState<null | { sessionId: string|null; routineName: string; plannedDayN: number|null; plannedName: string; actualDayN: number|null; actualName: string; reason?: string; comment?: string; isResume: boolean; pending?: { routineId: string; exercises: Array<{exId:string;name:string;sets:number;reps:number;weight:number|null;muscle?:string;gifUrl?:string;plannedSets?:Array<{order:number;reps:number;weight:number|null}>}>; weekNumber: number } }>(null)
+  const [showFinishModal, setShowFinishModal] = useState(false);
+  const [showEarlyFinish, setShowEarlyFinish] = useState(false);
+  const [earlyFinishComment, setEarlyFinishComment] = useState('');
+
+  const finishingAt = useRef(0);
+  const [finishSurvey, setFinishSurvey] = useState<Record<string, any>>({
+    sessionRating: 3,
+    pain: 0,
+    painZone: '',
+    painDetail: '',
+    comment: '',
+  });
+  const methodIdRef = useRef<TrainingMethodId | null>(null);
+  const [sessionStartTime, setSessionStartTime] = useState<string>(new Date().toISOString());
+  const [sessionId, setSessionId] = useState<string>('');
+  const sessionStatusRef = useRef<SessionStatus>('PLANNED');
+  sessionStatusRef.current = sessionStatus;
+  const [musclePct, setMusclePct] = useState<Array<{ m: string; pct: number }>>([]);
+  const [finishError, setFinishError] = useState<string>('');
+  const loadedRef = useRef<string>('');
+  const [, setSessionExercises] = useState<SessionExercise[]>([]);
+  const [seIdByIndex, setSeIdByIndex] = useState<Record<number, string>>({});
+  const [readyPlan, setReadyPlan] = useState<null | {
+    sessionId: string | null;
+    routineName: string;
+    plannedDayN: number | null;
+    plannedName: string;
+    actualDayN: number | null;
+    actualName: string;
+    reason?: string;
+    comment?: string;
+    isResume: boolean;
+    pending?: {
+      routineId: string;
+      exercises: Array<{
+        exId: string;
+        name: string;
+        sets: number;
+        reps: number;
+        weight: number | null;
+        muscle?: string;
+        gifUrl?: string;
+        plannedSets?: Array<{ order: number; reps: number; weight: number | null }>;
+      }>;
+      weekNumber: number;
+    };
+  }>(null);
   // (D) /entrenar NO crea sesiones: sin sesión activa se redirige a Inicio
   // (único punto de creación, §fuente de verdad TrainingSession).
-  const [redirectHome, setRedirectHome] = useState(false)
-  const [showCancel,setShowCancel]=useState(false)
-  const [cancelReason,setCancelReason]=useState('')
-  const [cancelComment,setCancelComment]=useState('')
-  const [showAbandon,setShowAbandon]=useState(false)
-  const [abandonReason,setAbandonReason]=useState('')
-  const [abandonComment,setAbandonComment]=useState('')
-  const [showAddEx,setShowAddEx]=useState(false)
-  const [addExOptions,setAddExOptions]=useState<Gym.Exercise[]>([])
-  const [addExReason,setAddExReason]=useState('')
-  const [addExComment,setAddExComment]=useState('')
-  const [swapReason,setSwapReason]=useState('')
-  const [swapComment,setSwapComment]=useState('')
+  const [redirectHome, setRedirectHome] = useState(false);
+  const [showCancel, setShowCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelComment, setCancelComment] = useState('');
+  const [showAbandon, setShowAbandon] = useState(false);
+  const [abandonReason, setAbandonReason] = useState('');
+  const [abandonComment, setAbandonComment] = useState('');
+  const [showAddEx, setShowAddEx] = useState(false);
+  const [addExOptions, setAddExOptions] = useState<Gym.Exercise[]>([]);
+  const [addExReason, setAddExReason] = useState('');
+  const [addExComment, setAddExComment] = useState('');
+  const [swapReason, setSwapReason] = useState('');
+  const [swapComment, setSwapComment] = useState('');
 
   // Variant picker state
-  const [showVariantPicker,setShowVariantPicker]=useState(false)
-  const [variantContext,setVariantContext]=useState<VariantContext | null>(null)
+  const [showVariantPicker, setShowVariantPicker] = useState(false);
+  const [variantContext, setVariantContext] = useState<VariantContext | null>(null);
 
   // Simplificación: secundarios plegados tras un acceso discreto "Más".
-  const [showMore,setShowMore]=useState(false)
+  const [showMore, setShowMore] = useState(false);
   // Consulta de dolor POST-ejercicio: cola de índices pendientes (una sola
   // vez por ejercicio; en superserie, al cerrar el bloque completo).
-  const [painQueue,setPainQueue]=useState<number[]>([])
-  const painAskedRef=useRef<Set<string>>(new Set())
-  const pendingAdvanceRef=useRef<number|null>(null)
+  const [painQueue, setPainQueue] = useState<number[]>([]);
+  const painAskedRef = useRef<Set<string>>(new Set());
+  const pendingAdvanceRef = useRef<number | null>(null);
   // Tipo de descanso entre ejercicios: 'ex' habitual → 'ss' dentro de bloque → 'block' fin de ronda.
-  const [restBetweenKind,setRestBetweenKind]=useState<'ex'|'ss'|'block'>('ex')
+  const [restBetweenKind, setRestBetweenKind] = useState<'ex' | 'ss' | 'block'>('ex');
 
   // Pain toggle state
 
   const load = async () => {
-      // `active` queda fuera del try: si algo revienta, el catch sabe si hay
-      // sesión (nunca expulsar) o no (redirigir como siempre).
-      let active: Awaited<ReturnType<typeof import('@/services/training/sessionStore').getActiveSession>> | null = null
-      try {
-      const { getActiveSession, getSessionExercises: getSE } = await import('@/services/training/sessionStore')
+    // `active` queda fuera del try: si algo revienta, el catch sabe si hay
+    // sesión (nunca expulsar) o no (redirigir como siempre).
+    let active: Awaited<
+      ReturnType<typeof import('@/services/training/sessionStore').getActiveSession>
+    > | null = null;
+    try {
+      const { getActiveSession, getSessionExercises: getSE } =
+        await import('@/services/training/sessionStore');
       // PRIORIDAD 1: sesion activa por activeSessionId (nunca calendario por encima).
-      active = await getActiveSession().catch(() => null)
-      if (active && active.calendarDate === today && ['READY', 'IN_PROGRESS', 'PAUSED', 'COMPLETING'].includes(active.sessionStatus)) {
+      active = await getActiveSession().catch(() => null);
+      if (
+        active &&
+        active.calendarDate === today &&
+        ['READY', 'IN_PROGRESS', 'PAUSED', 'COMPLETING'].includes(active.sessionStatus)
+      ) {
         // Verificar que la sesion tenga ejercicios en la DB antes de usarla.
-        const seCount = await getSE(active.sessionId).then(l => l.length).catch(() => 0)
+        const seCount = await getSE(active.sessionId)
+          .then(l => l.length)
+          .catch(() => 0);
         if (seCount > 0) {
           // La sesión activa de HOY es la fuente de verdad. Se adopta SIEMPRE,
           // aunque la planificación haya cambiado fuera (bug: limpiar + rebotar
           // a Inicio dejaba la pestaña inaccesible con la sesión en curso).
           if (active.sessionStatus === 'READY') {
-            setReadyPlan({ sessionId: active.sessionId, routineName: active.routineName || 'Rutina', plannedDayN: active.plannedDay, plannedName: active.plannedDayName || '', actualDayN: active.actualDay, actualName: active.actualDayName || '', isResume: false })
+            setReadyPlan({
+              sessionId: active.sessionId,
+              routineName: active.routineName || 'Rutina',
+              plannedDayN: active.plannedDay,
+              plannedName: active.plannedDayName || '',
+              actualDayN: active.actualDay,
+              actualName: active.actualDayName || '',
+              isResume: false,
+            });
           }
-          setSession(active)
-          setSessionStatus(active.sessionStatus)
-          setRutinaName(active.routineName || 'Rutina')
-          setRoutineId(active.routineId)
-          setDayName(active.actualDayName || (active.actualDay !== null && active.actualDay !== undefined ? `Día N°${active.actualDay}` : 'Descanso'))
-          setPlannedDayN(active.plannedDay)
-          setActualDayN(active.actualDay)
-          setPlannedName(active.plannedDayName || '')
-          setWeekNumber(active.weekNumber || 1)
-          setSessionStartTime(active.startedAt || active.createdAt)
-          setSessionId(active.sessionId)
-          setSessionStatus(active.sessionStatus)
-          await handleSessionLoaded(active as any)
-          return
+          setSession(active);
+          setSessionStatus(active.sessionStatus);
+          setRutinaName(active.routineName || 'Rutina');
+          setRoutineId(active.routineId);
+          setDayName(
+            active.actualDayName ||
+              (active.actualDay !== null && active.actualDay !== undefined
+                ? `Día N°${active.actualDay}`
+                : 'Descanso')
+          );
+          setPlannedDayN(active.plannedDay);
+          setActualDayN(active.actualDay);
+          setPlannedName(active.plannedDayName || '');
+          setWeekNumber(active.weekNumber || 1);
+          setSessionStartTime(active.startedAt || active.createdAt);
+          setSessionId(active.sessionId);
+          setSessionStatus(active.sessionStatus);
+          await handleSessionLoaded(active as any);
+          return;
         } else {
           // Sesión de HOY SIN ejercicios (día de descanso o sin rutina): no es
           // un entrenamiento en curso. No se adopta ni se muestra una sesión
           // vacía: se vuelve a Inicio, donde se elige el día o se navega.
-          setRedirectHome(true)
-          return
+          setRedirectHome(true);
+          return;
         }
       }
-      let hasCrossDateSession = false
-      if (active && active.calendarDate !== today && ['IN_PROGRESS', 'PAUSED', 'READY'].includes(active.sessionStatus)) {
+      let hasCrossDateSession = false;
+      if (
+        active &&
+        active.calendarDate !== today &&
+        ['IN_PROGRESS', 'PAUSED', 'READY'].includes(active.sessionStatus)
+      ) {
         // Banner por sessionId (no por fecha): continuar / finalizar / abandonar.
-        hasCrossDateSession = true
-        const { getSessionExercises } = await import('@/services/training/sessionStore')
-        const seList = await getSessionExercises(active.sessionId).catch(() => [])
-        setResumeBanner({ sessionId: active.sessionId, calendarDate: active.calendarDate, routineName: active.routineName || 'Rutina', dayName: active.actualDayName || '', status: active.sessionStatus, exerciseCount: seList.length } as never)
+        hasCrossDateSession = true;
+        const { getSessionExercises } = await import('@/services/training/sessionStore');
+        const seList = await getSessionExercises(active.sessionId).catch(() => []);
+        setResumeBanner({
+          sessionId: active.sessionId,
+          calendarDate: active.calendarDate,
+          routineName: active.routineName || 'Rutina',
+          dayName: active.actualDayName || '',
+          status: active.sessionStatus,
+          exerciseCount: seList.length,
+        } as never);
       }
       // (D) Sin sesión activa /entrenar NO crea nada: se limpia el espejo legacy
       // (hoy solo vivo en localStorage) y se vuelve a Inicio, único punto de
       // creación de sesiones. Si hay sesión activa de otra fecha ya se seteó el
       // banner de reanudación arriba.
-      try { localStorage.removeItem(`session:active:${today}`) } catch { /* noop */ }
-      if (hasCrossDateSession) { setExs([]); return }
-      // Solo se expulsa si de verdad NO hay sesión activa.
-      if (!active) { setRedirectHome(true) }
+      try {
+        localStorage.removeItem(`session:active:${today}`);
       } catch {
-        // Error de carga (red, Dexie, catálogo): si hay sesión, se queda en la
-        // pestaña y se muestra lo que haya (estado vacío navegable).
-        if (!active) { setRedirectHome(true) }
+        /* noop */
       }
-  }
+      if (hasCrossDateSession) {
+        setExs([]);
+        return;
+      }
+      // Solo se expulsa si de verdad NO hay sesión activa.
+      if (!active) {
+        setRedirectHome(true);
+      }
+    } catch {
+      // Error de carga (red, Dexie, catálogo): si hay sesión, se queda en la
+      // pestaña y se muestra lo que haya (estado vacío navegable).
+      if (!active) {
+        setRedirectHome(true);
+      }
+    }
+  };
 
   // carga inicial + escucha cambios de día desde Inicio
   // `load` se recrea en cada render: el efecto (y sus listeners) llaman siempre
   // a la versión más reciente vía ref, sin re-ejecutar el efecto por eso.
-  const loadRef = useRef(load)
-  loadRef.current = load
-  useEffect(()=>{
-    migrateSessionOverridesFromLocalStorage()
-    ensureSeeded().then(()=> loadRef.current())
-    const onFocus = ()=> loadRef.current()
-    const onCustom = ()=>{ loadedRef.current=''; loadRef.current() }
-    const onBeforeUnload = (e: BeforeUnloadEvent)=>{
-      if(['IN_PROGRESS','PAUSED','COMPLETING'].includes(sessionStatusRef.current)){
-        e.preventDefault(); e.returnValue = ''
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    migrateSessionOverridesFromLocalStorage();
+    ensureSeeded().then(() => loadRef.current());
+    const onFocus = () => loadRef.current();
+    const onCustom = () => {
+      loadedRef.current = '';
+      loadRef.current();
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (['IN_PROGRESS', 'PAUSED', 'COMPLETING'].includes(sessionStatusRef.current)) {
+        e.preventDefault();
+        e.returnValue = '';
       }
-    }
-    window.addEventListener('focus', onFocus)
-    window.addEventListener('routineChange', onCustom as EventListener)
-    window.addEventListener('beforeunload', onBeforeUnload)
-    return ()=>{ window.removeEventListener('focus', onFocus); window.removeEventListener('routineChange', onCustom as EventListener); window.removeEventListener('beforeunload', onBeforeUnload) }
-  },[loadSession])
+    };
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('routineChange', onCustom as EventListener);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('routineChange', onCustom as EventListener);
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+  }, [loadSession]);
 
   // Restaura painAskedRef desde painLogs para persistir el "ya respondió"
   // entre sesiones: si ya hay un registro de dolor para este ejercicio hoy,
   // no se volverá a preguntar al recuperar la sesión.
-  useEffect(()=>{
-    let alive = true
-    ;(async ()=>{
-      if(!alive || !sessionId) { return }
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      if (!alive || !sessionId) {
+        return;
+      }
       try {
-        import('@/services/storage/db').then(async ({db})=>{
-          if(!alive) { return }
-          const today = todayKey()
-          if(!exs || exs.length===0) { return }
-          const promises = exs.map(async (ex)=>{
-            if(!alive) { return }
-            const existing = await db.painLogs.where({ exerciseId: ex.exId, localDate: today }).first().catch(()=>null)
-            if(existing){ painAskedRef.current.add(ex.exId) }
+        import('@/services/storage/db')
+          .then(async ({ db }) => {
+            if (!alive) {
+              return;
+            }
+            const today = todayKey();
+            if (!exs || exs.length === 0) {
+              return;
+            }
+            const promises = exs.map(async ex => {
+              if (!alive) {
+                return;
+              }
+              const existing = await db.painLogs
+                .where({ exerciseId: ex.exId, localDate: today })
+                .first()
+                .catch(() => null);
+              if (existing) {
+                painAskedRef.current.add(ex.exId);
+              }
+            });
+            await Promise.all(promises);
           })
-          await Promise.all(promises)
-        }).catch(()=>{})
-      } catch { /* noop */ }
-    })()
-    return ()=>{ alive = false }
-  }, [sessionId, exs])
+          .catch(() => {});
+      } catch {
+        /* noop */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [sessionId, exs]);
 
-  const cur = exs[current]
-  const curExId = cur?.exId
+  const cur = exs[current];
+  const curExId = cur?.exId;
 
   // Última ejecución real del ejercicio actual (solo lectura del historial; sin duplicar estado).
-  useEffect(()=>{
-    let alive = true
-    setLastExec(null)
-    if(!curExId) {return}
-    import('@/services/history').then(async ({ getLastExecutionByExercise })=>{
-      const l = await getLastExecutionByExercise(curExId)
-      if(alive && l) {setLastExec(l)}
-    }).catch(()=>{ /* noop */ })
-    return ()=>{ alive = false }
-  }, [curExId])
+  useEffect(() => {
+    let alive = true;
+    setLastExec(null);
+    if (!curExId) {
+      return;
+    }
+    import('@/services/history')
+      .then(async ({ getLastExecutionByExercise }) => {
+        const l = await getLastExecutionByExercise(curExId);
+        if (alive && l) {
+          setLastExec(l);
+        }
+      })
+      .catch(() => {
+        /* noop */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [curExId]);
 
   // Pain alert hook
   const { painAlert, dismissPainAlert } = usePainAlert({
     currentExercise: cur,
-    enabled: true
-  })
+    enabled: true,
+  });
 
-  const tableInitial = useMemo(()=>{
-    const arr = logs[current] || []
-    const completed: Record<number,{weight:number|null;reps:number}> = {}
-    const skipped: number[] = []
-    arr.forEach((v: unknown, i: number)=>{
-      if(!v) {return}
-      const s = v as { skipped?: boolean; weight?: number|null; reps?: number; actualWeight?: number|null; actualReps?: number; status?: string }
+  const tableInitial = useMemo(() => {
+    const arr = logs[current] || [];
+    const completed: Record<number, { weight: number | null; reps: number }> = {};
+    const skipped: number[] = [];
+    arr.forEach((v: unknown, i: number) => {
+      if (!v) {
+        return;
+      }
+      const s = v as {
+        skipped?: boolean;
+        weight?: number | null;
+        reps?: number;
+        actualWeight?: number | null;
+        actualReps?: number;
+        status?: string;
+      };
       // Solo las series realmente CONFIRMADAS cuentan como hechas. Las
       // PENDING sembradas por createSession nunca se marcan como completadas.
-      if(s.status === 'SKIPPED' || s.skipped === true) {skipped.push(i); return}
-      if(s.status !== 'COMPLETED') {return}
-      const raw = s.actualWeight ?? s.weight ?? null
-      const weight = raw === null || raw === undefined ? null : Number(raw)
-      const reps = Number(s.actualReps ?? s.reps ?? 0)
-      completed[i] = { weight, reps }
-    })
-    return { completed, skipped }
-  },[logs, current])
-  const progress = exs.length ? Math.round(Object.keys(done).filter(k=>done[Number(k)]).length / exs.length * 100) : 0
-  const completedSets = Object.keys(logs).reduce((sum, k) => sum + (logs[Number(k)] || []).filter((s: unknown) => !!s && (s as { status?: string }).status === 'COMPLETED').length, 0)
-  const totalSets = exs.reduce((sum, ex) => sum + (ex.plannedSets ?? ex.sets), 0)
-  const defaultRest = methodIdRef.current ? (getMethod(methodIdRef.current)?.defaults.restSeconds ?? 90) : 90
+      if (s.status === 'SKIPPED' || s.skipped === true) {
+        skipped.push(i);
+        return;
+      }
+      if (s.status !== 'COMPLETED') {
+        return;
+      }
+      const raw = s.actualWeight ?? s.weight ?? null;
+      const weight = raw === null || raw === undefined ? null : Number(raw);
+      const reps = Number(s.actualReps ?? s.reps ?? 0);
+      completed[i] = { weight, reps };
+    });
+    return { completed, skipped };
+  }, [logs, current]);
+  const progress = exs.length
+    ? Math.round((Object.keys(done).filter(k => done[Number(k)]).length / exs.length) * 100)
+    : 0;
+  const completedSets = Object.keys(logs).reduce(
+    (sum, k) =>
+      sum +
+      (logs[Number(k)] || []).filter(
+        (s: unknown) => !!s && (s as { status?: string }).status === 'COMPLETED'
+      ).length,
+    0
+  );
+  const totalSets = exs.reduce((sum, ex) => sum + (ex.plannedSets ?? ex.sets), 0);
+  const defaultRest = methodIdRef.current
+    ? (getMethod(methodIdRef.current)?.defaults.restSeconds ?? 90)
+    : 90;
   // Descanso REAL del ejercicio: si la rutina definió uno, manda sobre el default del método.
-  const restForExercise = (cur?.restSec && cur.restSec > 0) ? cur.restSec : defaultRest
-  const restBetweenMax = restBetweenKind==='ss'
-    ? (cur?.transitionRestSec ?? 15)
-    : (cur?.restBetweenExercisesSec ?? cur?.restSec ?? 120)
-  const doneInCur = (logs[current] || []).filter((l: unknown) => !!l && (l as { status?: string }).status === 'COMPLETED').length
+  const restForExercise = cur?.restSec && cur.restSec > 0 ? cur.restSec : defaultRest;
+  const restBetweenMax =
+    restBetweenKind === 'ss'
+      ? (cur?.transitionRestSec ?? 15)
+      : (cur?.restBetweenExercisesSec ?? cur?.restSec ?? 120);
+  const doneInCur = (logs[current] || []).filter(
+    (l: unknown) => !!l && (l as { status?: string }).status === 'COMPLETED'
+  ).length;
 
   // Navegación entre ejercicios: solo cambia el índice visible, persiste la
   // posición en la sesión (reload/offline la recupera) y actualiza el coach.
   // Nunca reconstruye la sesión ni toca series.
   // BLOQUEO: no se puede avanzar hacia adelante si hay un descanso activo (entre series o entre ejercicios).
-  const goToExercise = (nextIdx:number, force=false)=>{
-    if(nextIdx<0 || nextIdx>=exs.length) {return}
-    const forward = nextIdx>current
+  const goToExercise = (nextIdx: number, force = false) => {
+    if (nextIdx < 0 || nextIdx >= exs.length) {
+      return;
+    }
+    const forward = nextIdx > current;
     // Si hay descanso activo (entre series O entre ejercicios), bloquear navegación hacia adelante
     // Con una consulta de dolor pendiente hay que responder antes de seguir.
-    if(!force && painQueue.length>0) {return}
-    if(!force && forward && (restSec > 0 || restBetweenExSec > 0)) {return}
-    setCurrent(nextIdx)
-    nextCoach(nextIdx)
-    const sid = sessionId
-    if(sid){
-      import('@/services/training/sessionStore').then(({ updateSession }) =>
-        updateSession(sid, { currentExerciseIndex: nextIdx }).catch(()=>null)
-      ).catch(()=>{})
+    if (!force && painQueue.length > 0) {
+      return;
     }
-  }
+    if (!force && forward && (restSec > 0 || restBetweenExSec > 0)) {
+      return;
+    }
+    setCurrent(nextIdx);
+    nextCoach(nextIdx);
+    const sid = sessionId;
+    if (sid) {
+      import('@/services/training/sessionStore')
+        .then(({ updateSession }) =>
+          updateSession(sid, { currentExerciseIndex: nextIdx }).catch(() => null)
+        )
+        .catch(() => {});
+    }
+  };
 
   // Indice del ejercicio de superserie al que pertenece i (null = suelto).
-  const supersetBlock = (i:number): number[] | null => {
-    const id = exs[i]?.supersetId
-    if(!id) {return null}
-    const blk = exs.map((e,j)=>({e,j}))
-      .filter(x=> x.e.supersetId===id)
-      .sort((a,b)=> (a.e.supersetOrder ?? 0)-(b.e.supersetOrder ?? 0))
-      .map(x=> x.j)
-    return blk.length>=2 ? blk : null
-  }
+  const supersetBlock = (i: number): number[] | null => {
+    const id = exs[i]?.supersetId;
+    if (!id) {
+      return null;
+    }
+    const blk = exs
+      .map((e, j) => ({ e, j }))
+      .filter(x => x.e.supersetId === id)
+      .sort((a, b) => (a.e.supersetOrder ?? 0) - (b.e.supersetOrder ?? 0))
+      .map(x => x.j);
+    return blk.length >= 2 ? blk : null;
+  };
 
   // Número de bloque en la sesión (1.º, 2.º…), derivado de los datos reales.
-  const supersetNumber = (i:number): number => {
-    const id = exs[i]?.supersetId
-    if(!id) {return 0}
-    const first = exs.findIndex(e=> e.supersetId===id)
-    const ids: string[] = []
-    for(const e of exs.slice(0, first)){ if(e.supersetId && e.supersetId!==id && !ids.includes(e.supersetId)) {ids.push(e.supersetId)} }
-    return ids.length + 1
-  }
+  const supersetNumber = (i: number): number => {
+    const id = exs[i]?.supersetId;
+    if (!id) {
+      return 0;
+    }
+    const first = exs.findIndex(e => e.supersetId === id);
+    const ids: string[] = [];
+    for (const e of exs.slice(0, first)) {
+      if (e.supersetId && e.supersetId !== id && !ids.includes(e.supersetId)) {
+        ids.push(e.supersetId);
+      }
+    }
+    return ids.length + 1;
+  };
 
   // ¿El ejercicio j todavía tiene series pendientes? (registros = fuente de verdad)
-  const hasPendingSets = async (j:number): Promise<boolean> => {
-    if(done[j]) {return false}
-    const sid = seIdByIndex[j]
-    if(!sid) {return !done[j]}
-    const rs = await import('@/services/training/sessionStore').then(({ getSetRecords }) => getSetRecords(sid)).catch(()=>[])
-    const doneN = rs.filter(x=> x.status==='COMPLETED' || x.status==='SKIPPED').length
+  const hasPendingSets = async (j: number): Promise<boolean> => {
+    if (done[j]) {
+      return false;
+    }
+    const sid = seIdByIndex[j];
+    if (!sid) {
+      return !done[j];
+    }
+    const rs = await import('@/services/training/sessionStore')
+      .then(({ getSetRecords }) => getSetRecords(sid))
+      .catch(() => []);
+    const doneN = rs.filter(x => x.status === 'COMPLETED' || x.status === 'SKIPPED').length;
     // El plan real es lo que dicen los registros (incluye series extra agregadas).
-    const planned = Math.max(exs[j]?.plannedSets ?? exs[j]?.sets ?? 0, rs.length)
-    return doneN < planned
-  }
+    const planned = Math.max(exs[j]?.plannedSets ?? exs[j]?.sets ?? 0, rs.length);
+    return doneN < planned;
+  };
 
   // Pide la(s) consulta(s) de dolor pendiente(s) y define a dónde seguir
   // cuando el usuario responda. Una sola vez por ejercicio.
-  const queuePain = (idxs:number[]) => {
-    const fresh = idxs.filter(i=> !painAskedRef.current.has(exs[i]?.exId || ''))
-    if(fresh.length===0) {return}
-    fresh.forEach(i=> painAskedRef.current.add(exs[i]?.exId || ''))
-    const blk = supersetBlock(fresh[0])
-    let target: number | null = null
-    if(blk){
-      const after = Math.max(...blk)+1
-      target = after < exs.length ? after : null
-    } else {
-      target = fresh[0]+1 < exs.length ? fresh[0]+1 : null
+  const queuePain = (idxs: number[]) => {
+    const fresh = idxs.filter(i => !painAskedRef.current.has(exs[i]?.exId || ''));
+    if (fresh.length === 0) {
+      return;
     }
-    pendingAdvanceRef.current = target
+    fresh.forEach(i => painAskedRef.current.add(exs[i]?.exId || ''));
+    const blk = supersetBlock(fresh[0]);
+    let target: number | null = null;
+    if (blk) {
+      const after = Math.max(...blk) + 1;
+      target = after < exs.length ? after : null;
+    } else {
+      target = fresh[0] + 1 < exs.length ? fresh[0] + 1 : null;
+    }
+    pendingAdvanceRef.current = target;
     // El descanso arranca YA al terminar el ejercicio: la pregunta de dolor se
     // muestra dentro del reloj (arriba) y el temporizador corre sin esperar la
     // respuesta. Mismo destino y duración que al responder.
-    if(target !== null && restSec <= 0 && restBetweenExSec <= 0){
-      const nextEx = exs[target]
-      const d = (nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0) ? nextEx.restBetweenExercisesSec : 120
-      setRestBetweenKind('ex')
-      startRestBetweenEx(d)
+    if (target !== null && restSec <= 0 && restBetweenExSec <= 0) {
+      const nextEx = exs[target];
+      const d =
+        nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0
+          ? nextEx.restBetweenExercisesSec
+          : 120;
+      setRestBetweenKind('ex');
+      startRestBetweenEx(d);
     }
-    setPainQueue(prev=> [...prev, ...fresh.filter(i=> !prev.includes(i))])
-    if(fresh[0] !== current) { setCurrent(fresh[0]) }
-  }
+    setPainQueue(prev => [...prev, ...fresh.filter(i => !prev.includes(i))]);
+    if (fresh[0] !== current) {
+      setCurrent(fresh[0]);
+    }
+  };
 
   // Avance DENTRO de un bloque de superserie: alterna en orden A→B→C con
   // vuelta al primero que tenga pendientes (nueva ronda). Transición corta
   // dentro de la ronda, descanso principal al cerrarla y consulta de dolor
   // al completar el bloque. Usa los registros (fuente de verdad) para decidir.
   const advanceInBlock = async (isExDone: boolean): Promise<boolean> => {
-    const blk = supersetBlock(current)
-    if(!blk) {return false}
-    const pos = blk.indexOf(current)
-    const forward: number[] = []
-    for(const j of blk.slice(pos+1)){ if(await hasPendingSets(j)) {forward.push(j)} }
-    if(forward.length>0){
-      const d = exs[forward[0]]?.transitionRestSec ?? 15
-      if(d>0){ setRestBetweenKind('ss'); startRestBetweenEx(d) }
-      goToExercise(forward[0], true)
-      return true
+    const blk = supersetBlock(current);
+    if (!blk) {
+      return false;
     }
-    const before: number[] = []
-    for(const j of blk.slice(0,pos)){ if(await hasPendingSets(j)) {before.push(j)} }
-    if(before.length>0){
-      const first = exs[before[0]]
-      const d = first?.restBetweenExercisesSec ?? first?.restSec ?? 120
-      setRestBetweenKind('block'); startRestBetweenEx(d)
-      goToExercise(before[0], true)
-      return true
+    const pos = blk.indexOf(current);
+    const forward: number[] = [];
+    for (const j of blk.slice(pos + 1)) {
+      if (await hasPendingSets(j)) {
+        forward.push(j);
+      }
     }
-    if(!isExDone){ startRest(restForExercise); return true }
-    queuePain(blk)
-    return true
-  }
+    if (forward.length > 0) {
+      const d = exs[forward[0]]?.transitionRestSec ?? 15;
+      if (d > 0) {
+        setRestBetweenKind('ss');
+        startRestBetweenEx(d);
+      }
+      goToExercise(forward[0], true);
+      return true;
+    }
+    const before: number[] = [];
+    for (const j of blk.slice(0, pos)) {
+      if (await hasPendingSets(j)) {
+        before.push(j);
+      }
+    }
+    if (before.length > 0) {
+      const first = exs[before[0]];
+      const d = first?.restBetweenExercisesSec ?? first?.restSec ?? 120;
+      setRestBetweenKind('block');
+      startRestBetweenEx(d);
+      goToExercise(before[0], true);
+      return true;
+    }
+    if (!isExDone) {
+      startRest(restForExercise);
+      return true;
+    }
+    queuePain(blk);
+    return true;
+  };
 
   // Tras responder la última consulta: arrancar el descanso y pasar al siguiente.
-  const handlePainAnswered = ()=>{
-    const rest = painQueue[0] !== undefined ? painQueue : []
-    const next = rest.slice(1)
-    if(next.length>0){
-      setPainQueue(next)
-      setCurrent(next[0])
-      const sid = sessionId
-      if(sid){
-        import('@/services/training/sessionStore').then(({ updateSession }) =>
-          updateSession(sid, { currentExerciseIndex: next[0] }).catch(()=>null)
-        ).catch(()=>{})
+  const handlePainAnswered = () => {
+    const rest = painQueue[0] !== undefined ? painQueue : [];
+    const next = rest.slice(1);
+    if (next.length > 0) {
+      setPainQueue(next);
+      setCurrent(next[0]);
+      const sid = sessionId;
+      if (sid) {
+        import('@/services/training/sessionStore')
+          .then(({ updateSession }) =>
+            updateSession(sid, { currentExerciseIndex: next[0] }).catch(() => null)
+          )
+          .catch(() => {});
       }
-      return
+      return;
     }
-    setPainQueue([])
-    const target = pendingAdvanceRef.current
-    pendingAdvanceRef.current = null
-    if(target!==null && target < exs.length){
-      const nextEx = exs[target]
-      const d = (nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0) ? nextEx.restBetweenExercisesSec : 120
+    setPainQueue([]);
+    const target = pendingAdvanceRef.current;
+    pendingAdvanceRef.current = null;
+    if (target !== null && target < exs.length) {
+      const nextEx = exs[target];
+      const d =
+        nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0
+          ? nextEx.restBetweenExercisesSec
+          : 120;
       // El descanso suele estar corriendo ya (arrancó al terminar el ejercicio);
       // solo se arranca si terminó — o no hubo — antes de responder.
-      if(restBetweenExSec <= 0 && restSec <= 0){
-        setRestBetweenKind('ex')
-        startRestBetweenEx(d)
+      if (restBetweenExSec <= 0 && restSec <= 0) {
+        setRestBetweenKind('ex');
+        startRestBetweenEx(d);
       }
-      setCurrent(target)
-      const sid = sessionId
-      if(sid){
-        import('@/services/training/sessionStore').then(({ updateSession }) =>
-          updateSession(sid, { currentExerciseIndex: target }).catch(()=>null)
-        ).catch(()=>{})
+      setCurrent(target);
+      const sid = sessionId;
+      if (sid) {
+        import('@/services/training/sessionStore')
+          .then(({ updateSession }) =>
+            updateSession(sid, { currentExerciseIndex: target }).catch(() => null)
+          )
+          .catch(() => {});
       }
     }
-  }
+  };
 
   // Overlay de descanso bloqueante (mobile y desktop): un único punto de montaje.
   // Con una consulta de dolor pendiente, la pregunta vive ARRIBA del reloj en el
   // mismo diálogo: el temporizador corre mientras se responde.
-  const painForOverlay = painQueue.length > 0 && exs[painQueue[0]] ? (
-    <ExercisePainPrompt
-      key={exs[painQueue[0]].exId}
-      exerciseId={exs[painQueue[0]].exId}
-      exerciseName={exs[painQueue[0]].name}
-      onAnswered={handlePainAnswered}
-    />
-  ) : null
-  const restOverlay = restBetweenExSec > 0 || restSec > 0 ? (
-    <RestTimerOverlay
-      seconds={restBetweenExSec > 0 ? restBetweenExSec : restSec}
-      label={restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso entre series'}
-      onAdjust={restBetweenExSec > 0 ? adjustRestBetweenEx : adjustRest}
-      onFinish={restBetweenExSec > 0 ? skipRestBetweenEx : skipRest}
-      question={painForOverlay ?? undefined}
-    />
-  ) : null
+  const painForOverlay =
+    painQueue.length > 0 && exs[painQueue[0]] ? (
+      <ExercisePainPrompt
+        key={exs[painQueue[0]].exId}
+        exerciseId={exs[painQueue[0]].exId}
+        exerciseName={exs[painQueue[0]].name}
+        onAnswered={handlePainAnswered}
+      />
+    ) : null;
+  const restOverlay =
+    restBetweenExSec > 0 || restSec > 0 ? (
+      <RestTimerOverlay
+        seconds={restBetweenExSec > 0 ? restBetweenExSec : restSec}
+        label={restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso entre series'}
+        onAdjust={restBetweenExSec > 0 ? adjustRestBetweenEx : adjustRest}
+        onFinish={restBetweenExSec > 0 ? skipRestBetweenEx : skipRest}
+        question={painForOverlay ?? undefined}
+      />
+    ) : null;
 
-  const nextCoach = async (nextIdx:number)=>{
-    if(nextIdx>=exs.length) {return}
-    const nxt = exs[nextIdx]
-    const { unifiedCompletedSets } = await import('@/services/history')
-    const hist = (await unifiedCompletedSets(nxt.exId)).slice(-3)
-    if(hist.length===0){
-      setCoach({ reason:`Primera vez con ${nxt.name}. Empezamos conservador con ${nxt.weight ?? 0}kg y vemos cómo respondés.`, suggested_weight: nxt.weight ?? undefined, isQuestion:false })
-    } else {
-      const ctx:any = await buildTrainingContext(nxt.exId, nxt.name)
-      // fatiga acumulada
-      const totalDone = Object.keys(done).length
-      ctx.fatiga = totalDone>=2 ? 'moderada' : ctx.fatiga
-      const { aiService } = await import('@/services/ai/aiService')
-      const rec = await aiService.generateRecommendation(ctx).catch(()=> ({reason:`Vamos con ${nxt.weight ?? 0}kg × ${nxt.reps}.`, suggested_weight: nxt.weight ?? undefined}))
-      setCoach(rec)
+  const nextCoach = async (nextIdx: number) => {
+    if (nextIdx >= exs.length) {
+      return;
     }
-  }
+    const nxt = exs[nextIdx];
+    const { unifiedCompletedSets } = await import('@/services/history');
+    const hist = (await unifiedCompletedSets(nxt.exId)).slice(-3);
+    if (hist.length === 0) {
+      setCoach({
+        reason: `Primera vez con ${nxt.name}. Empezamos conservador con ${nxt.weight ?? 0}kg y vemos cómo respondés.`,
+        suggested_weight: nxt.weight ?? undefined,
+        isQuestion: false,
+      });
+    } else {
+      const ctx: any = await buildTrainingContext(nxt.exId, nxt.name);
+      // fatiga acumulada
+      const totalDone = Object.keys(done).length;
+      ctx.fatiga = totalDone >= 2 ? 'moderada' : ctx.fatiga;
+      const { aiService } = await import('@/services/ai/aiService');
+      const rec = await aiService
+        .generateRecommendation(ctx)
+        .catch(() => ({
+          reason: `Vamos con ${nxt.weight ?? 0}kg × ${nxt.reps}.`,
+          suggested_weight: nxt.weight ?? undefined,
+        }));
+      setCoach(rec);
+    }
+  };
 
-  const handleSetDone = async (setIdx:number, w:number|null, r:number, neg?:{reps:number; weight:number}, obs?:string, loadText?:string, modeR?:boolean): Promise<boolean> => {
-    if(!cur || !session) {return false}
-    const seId = seIdByIndex[current] || cur.seId
-    if(!seId) { setFinishError('Sin SessionExercise para este ejercicio: recargá la pestaña.'); return false }
-    const { confirmSetRecord, saveNegatives, saveExerciseObservation, updateSession, getSetRecords } = await import('@/services/training/sessionStore')
-    const { resolveSetType } = await import('@/services/training/setPlanner')
+  const handleSetDone = async (
+    setIdx: number,
+    w: number | null,
+    r: number,
+    neg?: { reps: number; weight: number },
+    obs?: string,
+    loadText?: string,
+    modeR?: boolean
+  ): Promise<boolean> => {
+    if (!cur || !session) {
+      return false;
+    }
+    const seId = seIdByIndex[current] || cur.seId;
+    if (!seId) {
+      setFinishError('Sin SessionExercise para este ejercicio: recargá la pestaña.');
+      return false;
+    }
+    const {
+      confirmSetRecord,
+      saveNegatives,
+      saveExerciseObservation,
+      updateSession,
+      getSetRecords,
+    } = await import('@/services/training/sessionStore');
+    const { resolveSetType } = await import('@/services/training/setPlanner');
     // Primera confirmación de la sesión: READY → IN_PROGRESS (la máquina de
     // estados exige pasar por IN_PROGRESS antes de cualquier avance).
-    if(sessionStatusRef.current === 'READY'){
-      try{
-        const nx = await transitionSession(session.sessionId, 'IN_PROGRESS')
-        setSession(nx); setSessionStatus('IN_PROGRESS')
-      }catch{ /* noop */ }
+    if (sessionStatusRef.current === 'READY') {
+      try {
+        const nx = await transitionSession(session.sessionId, 'IN_PROGRESS');
+        setSession(nx);
+        setSessionStatus('IN_PROGRESS');
+      } catch {
+        /* noop */
+      }
     }
     // Tipo de serie de ESTA serie: el plan por serie es la fuente de verdad;
     // si no lo define, se usa el tipo planificado del ejercicio en la rutina.
     // Nunca se sobrescribe a NORMAL un plan de pirámide/descenso.
-    const setType = cur.plannedSetValues?.[setIdx]?.setType ?? resolveSetType(cur.seriesType)
+    const setType = cur.plannedSetValues?.[setIdx]?.setType ?? resolveSetType(cur.seriesType);
     // Peso vacío → null real. Nunca ""→0 ni Number("")→0.
-    const weightOrNull = w === undefined ? null : w
+    const weightOrNull = w === undefined ? null : w;
     // upsert idempotente por setRecordId: recargar nunca duplica (§18)
     await confirmSetRecord({
-      sessionId: session.sessionId, sessionExerciseId: seId, exerciseId: cur.exId,
-      order: setIdx + 1, actualReps: r, actualWeight: weightOrNull, setType, observation: obs || undefined,
+      sessionId: session.sessionId,
+      sessionExerciseId: seId,
+      exerciseId: cur.exId,
+      order: setIdx + 1,
+      actualReps: r,
+      actualWeight: weightOrNull,
+      setType,
+      observation: obs || undefined,
       // Valor + unidad originales tipeados (ej: "45 lb"): loadModel hace la
       // conversión y aquí se conserva la entrada tal cual.
       actualLoadText: loadText,
       modeR: !!modeR,
-    })
+    });
     // negativas: solo existen si el usuario las registra; una por ejercicio (§27)
-    if(neg && (Number(neg.reps) > 0 || Number(neg.weight) > 0)){
-      const existing = await db.negativeSets.where('sessionExerciseId').equals(seId).toArray().catch(()=>[])
-      if(existing.length===0){
-        await saveNegatives({ sessionId: session.sessionId, sessionExerciseId: seId, exerciseId: cur.exId, quantity: Number(neg.reps)||0, weight: Number(neg.weight)||0, observation: obs || undefined })
+    if (neg && (Number(neg.reps) > 0 || Number(neg.weight) > 0)) {
+      const existing = await db.negativeSets
+        .where('sessionExerciseId')
+        .equals(seId)
+        .toArray()
+        .catch(() => []);
+      if (existing.length === 0) {
+        await saveNegatives({
+          sessionId: session.sessionId,
+          sessionExerciseId: seId,
+          exerciseId: cur.exId,
+          quantity: Number(neg.reps) || 0,
+          weight: Number(neg.weight) || 0,
+          observation: obs || undefined,
+        });
       }
     }
-    if(obs) {await saveExerciseObservation({ sessionId: session.sessionId, sessionExerciseId: seId, exerciseId: cur.exId, text: obs }).catch(()=>null)}
+    if (obs) {
+      await saveExerciseObservation({
+        sessionId: session.sessionId,
+        sessionExerciseId: seId,
+        exerciseId: cur.exId,
+        text: obs,
+      }).catch(() => null);
+    }
     // vista local
-    const arr = [...(logs[current] || [])]
-    const now = new Date().toISOString()
-    const planForSet = cur.plannedSetValues?.[setIdx]
-    arr[setIdx] = { 
-      weight: weightOrNull, 
-      reps: r, 
+    const arr = [...(logs[current] || [])];
+    const now = new Date().toISOString();
+    const planForSet = cur.plannedSetValues?.[setIdx];
+    arr[setIdx] = {
+      weight: weightOrNull,
+      reps: r,
       setType,
       modeR: !!modeR,
       obs,
@@ -704,670 +1093,1304 @@ const exercises: SessionEx[] = seList.map((se) => {
       status: 'COMPLETED' as const,
       createdAt: now,
       updatedAt: now,
-    }
-    const nlogs = {...logs, [current]: arr}
-    setLogs(nlogs)
-    await updateSession(session.sessionId, { currentExerciseId: cur.exId, currentExerciseIndex: current, currentSetIndex: setIdx + 1 }).catch(()=>null)
-    const recs = await getSetRecords(seId).catch(()=>[])
+    };
+    const nlogs = { ...logs, [current]: arr };
+    setLogs(nlogs);
+    await updateSession(session.sessionId, {
+      currentExerciseId: cur.exId,
+      currentExerciseIndex: current,
+      currentSetIndex: setIdx + 1,
+    }).catch(() => null);
+    const recs = await getSetRecords(seId).catch(() => []);
     // Plan incluye series extra agregadas: los registros son la fuente de verdad.
-    const plannedCount = Math.max(exs[current]?.plannedSets ?? cur.sets, recs.length)
-    const doneCount = recs.filter(x=> x.status==='COMPLETED').length
-    const isExDone = doneCount>=plannedCount && plannedCount>0
-    const blk = supersetBlock(current)
-    if(blk){
+    const plannedCount = Math.max(exs[current]?.plannedSets ?? cur.sets, recs.length);
+    const doneCount = recs.filter(x => x.status === 'COMPLETED').length;
+    const isExDone = doneCount >= plannedCount && plannedCount > 0;
+    const blk = supersetBlock(current);
+    if (blk) {
       // SUPERSSERIE: alterna los ejercicios del bloque en orden (A1→B1→C1),
       // descanso al fin de la ronda, y la consulta de dolor al cerrar el bloque.
-      if(isExDone){
-        setDone({...done, [current]: true})
-      saveDecision({ date: today, type:'accept', exercise: cur.name, reason: coach?.reason, contextSnapshot:{weight:weightOrNull,reps:r}})
-        try{ if(navigator.vibrate) {navigator.vibrate(12)} }catch{ /* noop */ }
+      if (isExDone) {
+        setDone({ ...done, [current]: true });
+        saveDecision({
+          date: today,
+          type: 'accept',
+          exercise: cur.name,
+          reason: coach?.reason,
+          contextSnapshot: { weight: weightOrNull, reps: r },
+        });
+        try {
+          if (navigator.vibrate) {
+            navigator.vibrate(12);
+          }
+        } catch {
+          /* noop */
+        }
       }
-      await advanceInBlock(isExDone)
-    } else if(isExDone){
-      setDone({...done, [current]: true})
-      saveDecision({ date: today, type:'accept', exercise: cur.name, reason: coach?.reason, contextSnapshot:{weight:weightOrNull,reps:r}})
-      try{ if(navigator.vibrate) {navigator.vibrate(12)} }catch{ /* noop */ }
+      await advanceInBlock(isExDone);
+    } else if (isExDone) {
+      setDone({ ...done, [current]: true });
+      saveDecision({
+        date: today,
+        type: 'accept',
+        exercise: cur.name,
+        reason: coach?.reason,
+        contextSnapshot: { weight: weightOrNull, reps: r },
+      });
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate(12);
+        }
+      } catch {
+        /* noop */
+      }
       // Ejercicio terminado: consultar dolor UNA vez, antes del siguiente.
       // El descanso y el avance se resuelven cuando el usuario responde.
-      if(!painAskedRef.current.has(cur.exId)){
-        queuePain([current])
-      } else if(current < exs.length - 1) {
-        const nextEx = exs[current + 1]
-        const restBetweenEx = (nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0) ? nextEx.restBetweenExercisesSec : 120
-        setRestBetweenKind('ex')
-        startRestBetweenEx(restBetweenEx)
+      if (!painAskedRef.current.has(cur.exId)) {
+        queuePain([current]);
+      } else if (current < exs.length - 1) {
+        const nextEx = exs[current + 1];
+        const restBetweenEx =
+          nextEx?.restBetweenExercisesSec && nextEx.restBetweenExercisesSec > 0
+            ? nextEx.restBetweenExercisesSec
+            : 120;
+        setRestBetweenKind('ex');
+        startRestBetweenEx(restBetweenEx);
       }
     } else if (setIdx < plannedCount - 1) {
       // Serie completada pero no es la última: iniciar descanso entre series
-      startRest(restForExercise)
+      startRest(restForExercise);
     }
     // true = el registro de la serie se guardó (el botón puede mostrar éxito).
-    return true
-  }
+    return true;
+  };
 
   const runSafetyCheck = async (painValue?: number) => {
-    try{
-      const profile = await db.userProfile.get('me')
-      const rec: any = await db.recoveryChecks.get(today) || null
-      const { check } = await import('@/services/ai/safetyLayer')
+    try {
+      const profile = await db.userProfile.get('me');
+      const rec: any = (await db.recoveryChecks.get(today)) || null;
+      const { check } = await import('@/services/ai/safetyLayer');
       const result = await check({
-        recovery: rec ? { pain: rec.pain ?? 0, fatigue: rec.fatigue ?? 5, energy: rec.energy ?? 5 } : undefined,
+        recovery: rec
+          ? { pain: rec.pain ?? 0, fatigue: rec.fatigue ?? 5, energy: rec.energy ?? 5 }
+          : undefined,
         sessionPain: painValue,
         userProfile: profile || {},
         qaHistory: undefined,
-      })
-      if(result.severity !== 'info'){
-        setSafetyAlert({ severity: result.severity, message: result.message, referral: result.professionalReferral })
+      });
+      if (result.severity !== 'info') {
+        setSafetyAlert({
+          severity: result.severity,
+          message: result.message,
+          referral: result.professionalReferral,
+        });
       } else {
-        setSafetyAlert(null)
+        setSafetyAlert(null);
       }
-    }catch{ /* noop */ }
-  }
-
-  const openViewer = async ()=>{
-    if(!cur) {return}
-    if(cur.exId.startsWith('custom/')){
-      try{
-        const { getCustomExercise } = await import('@/services/training/customExercises')
-        const c = await getCustomExercise(cur.exId)
-        if(c){ setViewer({ ...c, gifUrl: c.gifUrl || c.imageDataUrl || '' } as unknown as Gym.Exercise); return }
-      }catch{ /* noop */ }
+    } catch {
+      /* noop */
     }
-    if(cur.exId.includes('/')){
-      try{
-        const [mm,slug]=cur.exId.split('/')
-        const direct = await Gym.fetchOne(mm,slug).catch(()=>null)
-        if(direct?.gifUrl){ setViewer(direct); return }
-      }catch{}
+  };
+
+  const openViewer = async () => {
+    if (!cur) {
+      return;
+    }
+    if (cur.exId.startsWith('custom/')) {
+      try {
+        const { getCustomExercise } = await import('@/services/training/customExercises');
+        const c = await getCustomExercise(cur.exId);
+        if (c) {
+          setViewer({ ...c, gifUrl: c.gifUrl || c.imageDataUrl || '' } as unknown as Gym.Exercise);
+          return;
+        }
+      } catch {
+        /* noop */
+      }
+    }
+    if (cur.exId.includes('/')) {
+      try {
+        const [mm, slug] = cur.exId.split('/');
+        const direct = await Gym.fetchOne(mm, slug).catch(() => null);
+        if (direct?.gifUrl) {
+          setViewer(direct);
+          return;
+        }
+      } catch {}
     }
     // Identidad por ID estable (§2). El nombre sólo sirve como fallback
     // EXACTO y controlado, y siempre queda etiquetado con su fuente.
     // Ver src/services/training/exerciseIdentity.ts
     const { resolveExerciseIdentity, apiMuscleFor, LEGACY_ID_ALIASES, scoreNameMatch } =
-      await import('@/services/training/exerciseIdentity')
-    const identity = await resolveExerciseIdentity(cur.exId, { legacyName: cur.name })
-    const m = apiMuscleFor(identity.muscle || cur.muscle)
-    try{
-      const aliasId = LEGACY_ID_ALIASES[cur.exId] || LEGACY_ID_ALIASES[identity.exerciseId]
-      if(aliasId){
-        const [mm,slug]=aliasId.split('/')
-        const ex = await Gym.fetchOne(mm,slug).catch(()=>null)
-        if(ex?.gifUrl){ setViewer(ex); return }
+      await import('@/services/training/exerciseIdentity');
+    const identity = await resolveExerciseIdentity(cur.exId, { legacyName: cur.name });
+    const m = apiMuscleFor(identity.muscle || cur.muscle);
+    try {
+      const aliasId = LEGACY_ID_ALIASES[cur.exId] || LEGACY_ID_ALIASES[identity.exerciseId];
+      if (aliasId) {
+        const [mm, slug] = aliasId.split('/');
+        const ex = await Gym.fetchOne(mm, slug).catch(() => null);
+        if (ex?.gifUrl) {
+          setViewer(ex);
+          return;
+        }
       }
-      const res = await Gym.fetchByMuscle(m)
+      const res = await Gym.fetchByMuscle(m);
       // Pista SÓLO de visualización: elige qué GIF mostrar. Nunca cambia
       // cur.exId ni ningún registro de sesión.
-      let best:Gym.Exercise|null=null, bestScore=-1
-      for(const ex of res.exercises){
-        const score = scoreNameMatch(cur.name, ex)
-        if(score>bestScore){ bestScore=score; best=ex }
+      let best: Gym.Exercise | null = null,
+        bestScore = -1;
+      for (const ex of res.exercises) {
+        const score = scoreNameMatch(cur.name, ex);
+        if (score > bestScore) {
+          bestScore = score;
+          best = ex;
+        }
       }
-      if(best && bestScore>0) {setViewer(best)}
-      else {setViewer({ id: cur.exId, slug: cur.exId, name: identity.name || cur.name, muscle:m, bodyPart:'chest', equipment:'barbell', category:'strength', secondaryMuscles:[], instructions:[], file:'', gifUrl: cur.gifUrl||'' } as Gym.Exercise)}
-    }catch{
-      setViewer({ id: cur.exId, slug: cur.exId, name: cur.name, muscle:m, bodyPart:'chest', equipment:'barbell', category:'strength', secondaryMuscles:[], instructions:[], file:'', gifUrl:''} as Gym.Exercise)
+      if (best && bestScore > 0) {
+        setViewer(best);
+      } else {
+        setViewer({
+          id: cur.exId,
+          slug: cur.exId,
+          name: identity.name || cur.name,
+          muscle: m,
+          bodyPart: 'chest',
+          equipment: 'barbell',
+          category: 'strength',
+          secondaryMuscles: [],
+          instructions: [],
+          file: '',
+          gifUrl: cur.gifUrl || '',
+        } as Gym.Exercise);
+      }
+    } catch {
+      setViewer({
+        id: cur.exId,
+        slug: cur.exId,
+        name: cur.name,
+        muscle: m,
+        bodyPart: 'chest',
+        equipment: 'barbell',
+        category: 'strength',
+        secondaryMuscles: [],
+        instructions: [],
+        file: '',
+        gifUrl: '',
+      } as Gym.Exercise);
     }
-  }
+  };
 
-  const loadSwapOptions = useCallback(async ()=>{
-    if(!cur) {return}
-    setSwapLoading(true); setSwapExplain(null)
-    try{
-    // Mapa ES→API consolidado (§2): antes estaba duplicado inline acá y en openViewer.
-    const { apiMuscleFor, resolveExerciseIdentity } = await import('@/services/training/exerciseIdentity')
-      const m = apiMuscleFor(cur.muscle)
-      const res = await Gym.fetchByMuscle(m)
+  const loadSwapOptions = useCallback(async () => {
+    if (!cur) {
+      return;
+    }
+    setSwapLoading(true);
+    setSwapExplain(null);
+    try {
+      // Mapa ES→API consolidado (§2): antes estaba duplicado inline acá y en openViewer.
+      const { apiMuscleFor, resolveExerciseIdentity } =
+        await import('@/services/training/exerciseIdentity');
+      const m = apiMuscleFor(cur.muscle);
+      const res = await Gym.fetchByMuscle(m);
       // Identidad por ID estable: el nombre sólo como fallback exacto controlado.
-      const identity = await resolveExerciseIdentity(cur.exId, { legacyName: cur.name })
-      let original: Gym.Exercise | null = null
-      if(cur.exId.startsWith('custom/')){
-        try{ const { getCustomExercise } = await import('@/services/training/customExercises'); original = await getCustomExercise(cur.exId) as unknown as Gym.Exercise }catch{ /* noop */ }
+      const identity = await resolveExerciseIdentity(cur.exId, { legacyName: cur.name });
+      let original: Gym.Exercise | null = null;
+      if (cur.exId.startsWith('custom/')) {
+        try {
+          const { getCustomExercise } = await import('@/services/training/customExercises');
+          original = (await getCustomExercise(cur.exId)) as unknown as Gym.Exercise;
+        } catch {
+          /* noop */
+        }
+      } else if (identity.exerciseId.includes('/')) {
+        try {
+          const [mm, slug] = identity.exerciseId.split('/');
+          original = (await Gym.fetchOne(mm, slug).catch(() => null)) as unknown as Gym.Exercise;
+        } catch {
+          /* noop */
+        }
       }
-      else if(identity.exerciseId.includes('/')){
-        try{ const [mm,slug]=identity.exerciseId.split('/'); original = await Gym.fetchOne(mm,slug).catch(()=>null) as unknown as Gym.Exercise }catch{ /* noop */ }
-      }
-      const orig: Gym.Exercise = original || { id: cur.exId, slug: cur.exId, name: identity.name || cur.name, muscle: identity.muscle || cur.muscle || m, bodyPart: '', equipment: '', category: '', secondaryMuscles: [], instructions: [], file: '', gifUrl: cur.gifUrl || '' }
-      const ids = res.exercises.map(e=>e.id)
+      const orig: Gym.Exercise = original || {
+        id: cur.exId,
+        slug: cur.exId,
+        name: identity.name || cur.name,
+        muscle: identity.muscle || cur.muscle || m,
+        bodyPart: '',
+        equipment: '',
+        category: '',
+        secondaryMuscles: [],
+        instructions: [],
+        file: '',
+        gifUrl: cur.gifUrl || '',
+      };
+      const ids = res.exercises.map(e => e.id);
       const [recs, logs] = await Promise.all([
-        db.setRecords.where('exerciseId').anyOf(ids).toArray().catch(()=>[]),
-        db.setLogs.where('exerciseId').anyOf(ids).toArray().catch(()=>[]),
-      ])
-      const counts: Record<string,number> = {}
-      for(const r of [...recs, ...logs]){ const k=(r as {exerciseId:string}).exerciseId; counts[k]=(counts[k]||0)+1 }
-      const { listCustomExercises } = await import('@/services/training/customExercises')
-      const customs = await listCustomExercises('muscle', orig.muscle).catch(()=>[])
-      const pool = [...res.exercises, ...(customs as unknown as Gym.Exercise[])]
-      const { rankReplacements } = await import('@/services/training/similarity')
-      let ranked = rankReplacements(orig, pool, (id)=> counts[id]||0).slice(0, 12)
+        db.setRecords
+          .where('exerciseId')
+          .anyOf(ids)
+          .toArray()
+          .catch(() => []),
+        db.setLogs
+          .where('exerciseId')
+          .anyOf(ids)
+          .toArray()
+          .catch(() => []),
+      ]);
+      const counts: Record<string, number> = {};
+      for (const r of [...recs, ...logs]) {
+        const k = (r as { exerciseId: string }).exerciseId;
+        counts[k] = (counts[k] || 0) + 1;
+      }
+      const { listCustomExercises } = await import('@/services/training/customExercises');
+      const customs = await listCustomExercises('muscle', orig.muscle).catch(() => []);
+      const pool = [...res.exercises, ...(customs as unknown as Gym.Exercise[])];
+      const { rankReplacements } = await import('@/services/training/similarity');
+      let ranked = rankReplacements(orig, pool, id => counts[id] || 0).slice(0, 12);
       // Fallback: si similarity no da buenos resultados, usar substitutionEngine multi-factor
-      if(ranked.length === 0 || ranked[0].score < 40){
-        try{
-          const { findAlternatives } = await import('@/services/ai/substitutionEngine')
-          const profile = await db.userProfile.get('me')
-          const reason = (swapReason === 'Molestia / dolor' ? 'pain' : swapReason === 'Falta de equipamiento' ? 'equipment' : 'user_request') as SubstitutionReason
-          const subResult = await findAlternatives(cur.exId, pool, reason, profile || {})
+      if (ranked.length === 0 || ranked[0].score < 40) {
+        try {
+          const { findAlternatives } = await import('@/services/ai/substitutionEngine');
+          const profile = await db.userProfile.get('me');
+          const reason = (
+            swapReason === 'Molestia / dolor'
+              ? 'pain'
+              : swapReason === 'Falta de equipamiento'
+                ? 'equipment'
+                : 'user_request'
+          ) as SubstitutionReason;
+          const subResult = await findAlternatives(cur.exId, pool, reason, profile || {});
           const mapped = subResult.alternatives.map(a => ({
             exercise: { ...a.exercise, gifUrl: a.exercise.gifUrl || '' } as Gym.Exercise,
             score: a.score,
-            factors: [{ key:'reason', label:'Razón', detail:a.reason, state:'match' as const }],
+            factors: [{ key: 'reason', label: 'Razón', detail: a.reason, state: 'match' as const }],
             sharedMuscles: 1,
             sameEquipment: true,
             historyCount: 0,
-          }))
-          if(mapped.length > ranked.length) {ranked = mapped}
-        }catch{ /* noop */ }
+          }));
+          if (mapped.length > ranked.length) {
+            ranked = mapped;
+          }
+        } catch {
+          /* noop */
+        }
       }
-      setSwapOptions(ranked)
-      setShowSwap(true)
-    }catch{ /* noop */ }finally{ setSwapLoading(false) }
-  }, [cur, swapReason])
+      setSwapOptions(ranked);
+      setShowSwap(true);
+    } catch {
+      /* noop */
+    } finally {
+      setSwapLoading(false);
+    }
+  }, [cur, swapReason]);
 
-  const handleSwap = async (newEx:Gym.Exercise)=>{
-    if(!cur || !session) {return}
-    const seId = seIdByIndex[current]
-    if(!seId) {return}
-    const reason = swapReason || 'Cambio durante la sesión'
-    const { replaceSessionExercise } = await import('@/services/training/sessionStore')
+  const handleSwap = async (newEx: Gym.Exercise) => {
+    if (!cur || !session) {
+      return;
+    }
+    const seId = seIdByIndex[current];
+    if (!seId) {
+      return;
+    }
+    const reason = swapReason || 'Cambio durante la sesión';
+    const { replaceSessionExercise } = await import('@/services/training/sessionStore');
     // historial separado: el original conserva el suyo; el nuevo muestra el propio (§23)
-    await replaceSessionExercise(seId, newEx.id, reason, swapComment || undefined, newEx.name)
-    saveDecision({ date: today, type:'swap', exercise: cur.name, reason:`Cambiado a ${newEx.name}: ${reason}`, contextSnapshot:{ from:cur.exId, to:newEx.id }})
-    setExs(prev=> prev.map((ex,i)=> i===current ? { ...ex, exId: newEx.id, name: newEx.name, muscle: newEx.muscle, gifUrl: newEx.gifUrl, swappedFrom: cur.exId, replaced: true, plannedSets: ex.plannedSets ?? ex.sets, seId } : ex ))
-    setLogs((p)=>{ const n={...p}; delete n[current]; return n })
-    setDone((p)=>{ const n={...p}; delete n[current]; return n })
-    setShowSwap(false)
-    setSwapOptions([])
-    setSwapReason(''); setSwapComment('')
-    try{ localStorage.removeItem(`exstate:${today}:${cur.exId}`) }catch{ /* noop */ }
-    const ctx = await buildTrainingContext(newEx.id, newEx.name)
-    const { aiService } = await import('@/services/ai/aiService')
-    const rec = await aiService.generateRecommendation(ctx).catch(()=> ({reason:`Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`, suggested_weight: cur.weight ?? undefined}))
-    setCoach(rec)
-  }
+    await replaceSessionExercise(seId, newEx.id, reason, swapComment || undefined, newEx.name);
+    saveDecision({
+      date: today,
+      type: 'swap',
+      exercise: cur.name,
+      reason: `Cambiado a ${newEx.name}: ${reason}`,
+      contextSnapshot: { from: cur.exId, to: newEx.id },
+    });
+    setExs(prev =>
+      prev.map((ex, i) =>
+        i === current
+          ? {
+              ...ex,
+              exId: newEx.id,
+              name: newEx.name,
+              muscle: newEx.muscle,
+              gifUrl: newEx.gifUrl,
+              swappedFrom: cur.exId,
+              replaced: true,
+              plannedSets: ex.plannedSets ?? ex.sets,
+              seId,
+            }
+          : ex
+      )
+    );
+    setLogs(p => {
+      const n = { ...p };
+      delete n[current];
+      return n;
+    });
+    setDone(p => {
+      const n = { ...p };
+      delete n[current];
+      return n;
+    });
+    setShowSwap(false);
+    setSwapOptions([]);
+    setSwapReason('');
+    setSwapComment('');
+    try {
+      localStorage.removeItem(`exstate:${today}:${cur.exId}`);
+    } catch {
+      /* noop */
+    }
+    const ctx = await buildTrainingContext(newEx.id, newEx.name);
+    const { aiService } = await import('@/services/ai/aiService');
+    const rec = await aiService
+      .generateRecommendation(ctx)
+      .catch(() => ({
+        reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
+        suggested_weight: cur.weight ?? undefined,
+      }));
+    setCoach(rec);
+  };
 
   // Variant Picker Handlers
-  const handleVariantSelect = useCallback(async (variant: VariantOption) => {
-    if (!cur || !session) {return}
-    const seId = seIdByIndex[current]
-    if (!seId) {return}
+  const handleVariantSelect = useCallback(
+    async (variant: VariantOption) => {
+      if (!cur || !session) {
+        return;
+      }
+      const seId = seIdByIndex[current];
+      if (!seId) {
+        return;
+      }
 
-    const reason = variantContext?.reason === 'pain' ? 'Molestia / dolor' : 'Cambio durante la sesión'
-    const { replaceSessionExercise } = await import('@/services/training/sessionStore')
-    await replaceSessionExercise(seIdByIndex[current], variant.exerciseId, reason, `Variante seleccionada: ${variant.name} (${variant.reason})`, variant.name)
+      const reason =
+        variantContext?.reason === 'pain' ? 'Molestia / dolor' : 'Cambio durante la sesión';
+      const { replaceSessionExercise } = await import('@/services/training/sessionStore');
+      await replaceSessionExercise(
+        seIdByIndex[current],
+        variant.exerciseId,
+        reason,
+        `Variante seleccionada: ${variant.name} (${variant.reason})`,
+        variant.name
+      );
 
-    saveDecision({ 
-      date: today, 
-      type: 'swap', 
-      exercise: cur.name, 
-      reason: `Variante por ${variantContext?.reason}: ${variant.name} (score: ${variant.score}%)`, 
-      contextSnapshot: { from: cur.exId, to: variant.exerciseId, variant: variant.name, score: variant.score }
-    })
+      saveDecision({
+        date: today,
+        type: 'swap',
+        exercise: cur.name,
+        reason: `Variante por ${variantContext?.reason}: ${variant.name} (score: ${variant.score}%)`,
+        contextSnapshot: {
+          from: cur.exId,
+          to: variant.exerciseId,
+          variant: variant.name,
+          score: variant.score,
+        },
+      });
 
-    // Update local state
-    const variantEx = exs.find(e => e.exId === variant.exerciseId)
-    setExs(prev => prev.map((ex, i) => i === current ? { 
-      ...ex, 
-      exId: variant.exerciseId, 
-      name: variant.name, 
-      muscle: variantEx?.muscle || '', 
-      gifUrl: variantEx?.gifUrl, 
-      swappedFrom: cur.exId, 
-      replaced: true, 
-      plannedSets: ex.plannedSets ?? ex.sets, 
-      seId 
-    } : ex ))
-    setLogs((p) => { const n = {...p}; delete n[current]; return n })
-    setDone((p) => { const n = {...p}; delete n[current]; return n })
-    
-    setShowVariantPicker(false)
-    setVariantContext(null)
-    
-    // Refresh coach recommendation
-    const ctx = await buildTrainingContext(variant.exerciseId, variant.name)
-    const { aiService } = await import('@/services/ai/aiService')
-    const rec = await aiService.generateRecommendation(ctx).catch(() => ({ reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`, suggested_weight: cur.weight ?? undefined }))
-    setCoach(rec)
-  }, [cur, session, current, today, variantContext, exs, seIdByIndex, setCoach, setDone, setExs, setLogs])
+      // Update local state
+      const variantEx = exs.find(e => e.exId === variant.exerciseId);
+      setExs(prev =>
+        prev.map((ex, i) =>
+          i === current
+            ? {
+                ...ex,
+                exId: variant.exerciseId,
+                name: variant.name,
+                muscle: variantEx?.muscle || '',
+                gifUrl: variantEx?.gifUrl,
+                swappedFrom: cur.exId,
+                replaced: true,
+                plannedSets: ex.plannedSets ?? ex.sets,
+                seId,
+              }
+            : ex
+        )
+      );
+      setLogs(p => {
+        const n = { ...p };
+        delete n[current];
+        return n;
+      });
+      setDone(p => {
+        const n = { ...p };
+        delete n[current];
+        return n;
+      });
 
-  const handleSkipWithReason = ()=>{
-    setShowSkipReason(true)
-  }
+      setShowVariantPicker(false);
+      setVariantContext(null);
 
-  const confirmSkip = async ()=>{
-    if(!cur || !session) {return}
-    const seId = seIdByIndex[current]
-    const reason = skipReason.trim() || 'Decidí no realizarlo'
-    if(seId){
-      const { skipSessionExercise } = await import('@/services/training/sessionStore')
-      await skipSessionExercise(seId, reason, undefined).catch(()=>null)
+      // Refresh coach recommendation
+      const ctx = await buildTrainingContext(variant.exerciseId, variant.name);
+      const { aiService } = await import('@/services/ai/aiService');
+      const rec = await aiService
+        .generateRecommendation(ctx)
+        .catch(() => ({
+          reason: `Vamos con ${cur.weight ?? 0}kg x ${cur.reps}.`,
+          suggested_weight: cur.weight ?? undefined,
+        }));
+      setCoach(rec);
+    },
+    [
+      cur,
+      session,
+      current,
+      today,
+      variantContext,
+      exs,
+      seIdByIndex,
+      setCoach,
+      setDone,
+      setExs,
+      setLogs,
+    ]
+  );
+
+  const handleSkipWithReason = () => {
+    setShowSkipReason(true);
+  };
+
+  const confirmSkip = async () => {
+    if (!cur || !session) {
+      return;
     }
-    saveDecision({ date: today, type:'skip', exercise: cur.name, motive: reason, reason: coach?.reason, contextSnapshot:{} })
-    setSkipReasons((p)=> ({...p, [current]: reason}))
-    setSkipped((p)=> ({...p, [current]: true}))
-    setDone({...done, [current]: true})
-    try{ localStorage.removeItem(`exstate:${today}:${cur.exId}`) }catch{ /* noop */ }
-    setShowSkipReason(false)
-    setSkipReason('')
+    const seId = seIdByIndex[current];
+    const reason = skipReason.trim() || 'Decidí no realizarlo';
+    if (seId) {
+      const { skipSessionExercise } = await import('@/services/training/sessionStore');
+      await skipSessionExercise(seId, reason, undefined).catch(() => null);
+    }
+    saveDecision({
+      date: today,
+      type: 'skip',
+      exercise: cur.name,
+      motive: reason,
+      reason: coach?.reason,
+      contextSnapshot: {},
+    });
+    setSkipReasons(p => ({ ...p, [current]: reason }));
+    setSkipped(p => ({ ...p, [current]: true }));
+    setDone({ ...done, [current]: true });
+    try {
+      localStorage.removeItem(`exstate:${today}:${cur.exId}`);
+    } catch {
+      /* noop */
+    }
+    setShowSkipReason(false);
+    setSkipReason('');
     // En superserie, saltar un integrante sigue la secuencia del bloque
     // (con transición corta), nunca salta al siguiente suelto del día.
-    const blk = supersetBlock(current)
-    if(blk){
-      const pos = blk.indexOf(current)
-      const forward: number[] = []
-      for(const j of blk.slice(pos+1)){ if(await hasPendingSets(j)) {forward.push(j)} }
-      if(forward.length>0){ goToExercise(forward[0], true); return }
-      const before: number[] = []
-      for(const j of blk.slice(0,pos)){ if(await hasPendingSets(j)) {before.push(j)} }
-      if(before.length>0){
-        const d = exs[before[0]]?.transitionRestSec ?? 15
-        if(d>0){ setRestBetweenKind('ss'); startRestBetweenEx(d) }
-        goToExercise(before[0], true); return
+    const blk = supersetBlock(current);
+    if (blk) {
+      const pos = blk.indexOf(current);
+      const forward: number[] = [];
+      for (const j of blk.slice(pos + 1)) {
+        if (await hasPendingSets(j)) {
+          forward.push(j);
+        }
       }
-      const after = Math.max(...blk)+1
-      if(after < exs.length) { goToExercise(after, true) }
-      return
+      if (forward.length > 0) {
+        goToExercise(forward[0], true);
+        return;
+      }
+      const before: number[] = [];
+      for (const j of blk.slice(0, pos)) {
+        if (await hasPendingSets(j)) {
+          before.push(j);
+        }
+      }
+      if (before.length > 0) {
+        const d = exs[before[0]]?.transitionRestSec ?? 15;
+        if (d > 0) {
+          setRestBetweenKind('ss');
+          startRestBetweenEx(d);
+        }
+        goToExercise(before[0], true);
+        return;
+      }
+      const after = Math.max(...blk) + 1;
+      if (after < exs.length) {
+        goToExercise(after, true);
+      }
+      return;
     }
-    if(current < exs.length-1) { goToExercise(current+1) }
+    if (current < exs.length - 1) {
+      goToExercise(current + 1);
+    }
     // si era el ultimo, el usuario finaliza con el boton FINALIZAR ENTRENAMIENTO
-  }
+  };
 
   // Resumen calculado: ejercicios/series planificadas vs realizadas, reps, volumen, duracion
   const computeSummary = () => {
-    const plannedEx = exs.length
-    const doneIdx: number[] = []
-    const pendingIdx: number[] = []
-    const skippedIdx: number[] = []
-    exs.forEach((_,i)=> { if(skipped[i]) {skippedIdx.push(i);} else if(done[i]) {doneIdx.push(i);} else {pendingIdx.push(i)} })
-    let plannedSets = 0, completedSets = 0, totalReps = 0, totalVol = 0
-    const perEx = exs.map((ex,i)=>{
-      const planned = ex.plannedSets ?? ex.sets
-      plannedSets += planned
-      const arr = logs[i] || []
-      // Solo CONFIRMADAS: createSession pre-crea todos los SetRecords en PENDING.
-      const real = arr.filter((s) => !!s && s.status === 'COMPLETED')
-      completedSets += real.length
-      let r = 0, v = 0
-      for(const s of real){ const rr = Number(s?.reps ?? s?.actualReps ?? 0), ww = Number(s?.weight ?? s?.actualWeight ?? 0); r += rr; v += rr*ww }
-      totalReps += r; totalVol += v
-      return {
-        i, exId: ex.exId, name: ex.name, plannedSets: planned, completedSets: real.length,
-        reps: r, volume: Math.round(v*10)/10, done: !!done[i],
-        replaced: !!ex.swappedFrom, swappedFrom: ex.swappedFrom, skipped: !!skipped[i],
-        modified: (ex.plannedSets ?? ex.sets) !== ex.sets,
+    const plannedEx = exs.length;
+    const doneIdx: number[] = [];
+    const pendingIdx: number[] = [];
+    const skippedIdx: number[] = [];
+    exs.forEach((_, i) => {
+      if (skipped[i]) {
+        skippedIdx.push(i);
+      } else if (done[i]) {
+        doneIdx.push(i);
+      } else {
+        pendingIdx.push(i);
       }
-    })
-    const exPct = plannedEx ? Math.round(doneIdx.length/plannedEx*100) : 0
-    const setPct = plannedSets ? Math.round(completedSets/plannedSets*100) : 0
-    const durMin = Math.max(0, Math.round((Date.now()-new Date(sessionStartTime).getTime())/60000))
+    });
+    let plannedSets = 0,
+      completedSets = 0,
+      totalReps = 0,
+      totalVol = 0;
+    const perEx = exs.map((ex, i) => {
+      const planned = ex.plannedSets ?? ex.sets;
+      plannedSets += planned;
+      const arr = logs[i] || [];
+      // Solo CONFIRMADAS: createSession pre-crea todos los SetRecords en PENDING.
+      const real = arr.filter(s => !!s && s.status === 'COMPLETED');
+      completedSets += real.length;
+      let r = 0,
+        v = 0;
+      for (const s of real) {
+        const rr = Number(s?.reps ?? s?.actualReps ?? 0),
+          ww = Number(s?.weight ?? s?.actualWeight ?? 0);
+        r += rr;
+        v += rr * ww;
+      }
+      totalReps += r;
+      totalVol += v;
+      return {
+        i,
+        exId: ex.exId,
+        name: ex.name,
+        plannedSets: planned,
+        completedSets: real.length,
+        reps: r,
+        volume: Math.round(v * 10) / 10,
+        done: !!done[i],
+        replaced: !!ex.swappedFrom,
+        swappedFrom: ex.swappedFrom,
+        skipped: !!skipped[i],
+        modified: (ex.plannedSets ?? ex.sets) !== ex.sets,
+      };
+    });
+    const exPct = plannedEx ? Math.round((doneIdx.length / plannedEx) * 100) : 0;
+    const setPct = plannedSets ? Math.round((completedSets / plannedSets) * 100) : 0;
+    const durMin = Math.max(
+      0,
+      Math.round((Date.now() - new Date(sessionStartTime).getTime()) / 60000)
+    );
     return {
-      plannedEx, completedEx: doneIdx.length, pendingIdx, skippedIdx, perEx,
-      plannedSets, completedSets, totalReps, totalVol: Math.round(totalVol*10)/10,
-      exPct, setPct, durMin,
-      replaced: exs.filter(e=>e.swappedFrom).length,
-      modified: exs.filter(e=> (e.plannedSets ?? e.sets) !== e.sets).length,
-    }
-  }
+      plannedEx,
+      completedEx: doneIdx.length,
+      pendingIdx,
+      skippedIdx,
+      perEx,
+      plannedSets,
+      completedSets,
+      totalReps,
+      totalVol: Math.round(totalVol * 10) / 10,
+      exPct,
+      setPct,
+      durMin,
+      replaced: exs.filter(e => e.swappedFrom).length,
+      modified: exs.filter(e => (e.plannedSets ?? e.sets) !== e.sets).length,
+    };
+  };
 
   // IN_PROGRESS -> COMPLETING: calcula resumen, detecta pendientes, % muscular, alertas, progreso
   const openFinishModal = async () => {
-    if(exs.length===0) {return}
-    if(Date.now()-finishingAt.current<3000) {return}
-    finishingAt.current = Date.now()
-    setFinishError('')
-    const s = computeSummary()
-    const skippedWithReason: Record<number,string> = {}
-    for(const i of s.skippedIdx){ skippedWithReason[i] = skipReasons[i] || '' }
-    const init: Record<number,{reason:string; comment:string}> = { ...pendingReasons }
-    for(const i of s.pendingIdx){
-      if(!init[i]) {init[i] = { reason: '', comment: skipReasons[i] || '' }}
-      else if(!init[i].comment && skipReasons[i]) {init[i] = { ...init[i], comment: skipReasons[i] }}
+    if (exs.length === 0) {
+      return;
     }
-    setPendingReasons(init)
+    if (Date.now() - finishingAt.current < 3000) {
+      return;
+    }
+    finishingAt.current = Date.now();
+    setFinishError('');
+    const s = computeSummary();
+    const skippedWithReason: Record<number, string> = {};
+    for (const i of s.skippedIdx) {
+      skippedWithReason[i] = skipReasons[i] || '';
+    }
+    const init: Record<number, { reason: string; comment: string }> = { ...pendingReasons };
+    for (const i of s.pendingIdx) {
+      if (!init[i]) {
+        init[i] = { reason: '', comment: skipReasons[i] || '' };
+      } else if (!init[i].comment && skipReasons[i]) {
+        init[i] = { ...init[i], comment: skipReasons[i] };
+      }
+    }
+    setPendingReasons(init);
     // % muscular real (volumen por musculo de series ejecutadas)
-    try{
-      const volByMuscle: Record<string,number> = {}
-      exs.forEach((ex,i)=>{
-        const arr = (logs[i]||[]).filter((s) => !!s && s.status === 'COMPLETED')
-        if(arr.length===0) {return}
-        let v = 0
-        for(const st of arr) {v += Number(st?.reps ?? st?.actualReps ?? 0)*Number(st?.weight ?? st?.actualWeight ?? 0)}
-        const m = (ex.muscle || 'general').toLowerCase()
-        volByMuscle[m] = (volByMuscle[m]||0)+v
-      })
-      const tot = Object.values(volByMuscle).reduce((a,b)=>a+b,0)
-      setMusclePct(Object.entries(volByMuscle).map(([m,v])=> ({ m, pct: tot? Math.round(v/tot*100):0 })).sort((a,b)=>b.pct-a.pct))
-    }catch{}
+    try {
+      const volByMuscle: Record<string, number> = {};
+      exs.forEach((ex, i) => {
+        const arr = (logs[i] || []).filter(s => !!s && s.status === 'COMPLETED');
+        if (arr.length === 0) {
+          return;
+        }
+        let v = 0;
+        for (const st of arr) {
+          v +=
+            Number(st?.reps ?? st?.actualReps ?? 0) * Number(st?.weight ?? st?.actualWeight ?? 0);
+        }
+        const m = (ex.muscle || 'general').toLowerCase();
+        volByMuscle[m] = (volByMuscle[m] || 0) + v;
+      });
+      const tot = Object.values(volByMuscle).reduce((a, b) => a + b, 0);
+      setMusclePct(
+        Object.entries(volByMuscle)
+          .map(([m, v]) => ({ m, pct: tot ? Math.round((v / tot) * 100) : 0 }))
+          .sort((a, b) => b.pct - a.pct)
+      );
+    } catch {}
     // Alertas volumen/frecuencia vs historial (ultimas 3 sesiones del mismo musculo)
-    try{
-      const alerts: string[] = []
-      const muscles = Array.from(new Set(exs.map(e=> (e.muscle||'general').toLowerCase())))
-      for(const m of muscles){
-        const exIds = exs.filter(e=> (e.muscle||'general').toLowerCase()===m).map(e=>e.exId)
-        if(exIds.length===0) {continue}
-        const legacyPast = await db.setLogs.where('exerciseId').anyOf(exIds).filter(l=> l.completed && toDateKey(l.createdAt) !== today).toArray().catch(()=>[])
-        const officialPast = await db.setRecords.where('exerciseId').anyOf(exIds).toArray().then((rows)=> (rows as Array<{status:string; completedAt?:string; createdAt:string}>).filter(r=> r.status==='COMPLETED' && toDateKey(r.completedAt || r.createdAt) !== today).map(r=> ({ createdAt: r.completedAt || r.createdAt }))).catch(()=>[])
-        const past = [...legacyPast, ...officialPast]
-        const byDay: Record<string,number> = {}
-        for(const l of past){ const d = toDateKey(l.createdAt); byDay[d]=(byDay[d]||0)+1 }
-        const days = Object.keys(byDay).sort().slice(-3)
-        if(days.length>=2){
-          const avg = days.reduce((a,d)=>a+byDay[d],0)/days.length
-          const todaySets = exs.reduce((a,ex,i)=> a + (((ex.muscle||'general').toLowerCase()===m) ? (logs[i]||[]).filter((s) => !!s && (s as { status?: string }).status === 'COMPLETED').length : 0), 0)
-          if(todaySets > avg*1.5) {alerts.push(`Volumen elevado en ${m}: ${todaySets} series hoy vs prom. ${avg.toFixed(1)} por sesión.`)}
-          const lastDay = days[days.length-1]
-          const gapDays = daysBetween(lastDay, today)
-          if(gapDays<=1) {alerts.push(`Frecuencia alta en ${m}: última sesión ${lastDay} (hace ${gapDays} día(s)).`)}
+    try {
+      const alerts: string[] = [];
+      const muscles = Array.from(new Set(exs.map(e => (e.muscle || 'general').toLowerCase())));
+      for (const m of muscles) {
+        const exIds = exs.filter(e => (e.muscle || 'general').toLowerCase() === m).map(e => e.exId);
+        if (exIds.length === 0) {
+          continue;
+        }
+        const legacyPast = await db.setLogs
+          .where('exerciseId')
+          .anyOf(exIds)
+          .filter(l => l.completed && toDateKey(l.createdAt) !== today)
+          .toArray()
+          .catch(() => []);
+        const officialPast = await db.setRecords
+          .where('exerciseId')
+          .anyOf(exIds)
+          .toArray()
+          .then(rows =>
+            (rows as Array<{ status: string; completedAt?: string; createdAt: string }>)
+              .filter(
+                r => r.status === 'COMPLETED' && toDateKey(r.completedAt || r.createdAt) !== today
+              )
+              .map(r => ({ createdAt: r.completedAt || r.createdAt }))
+          )
+          .catch(() => []);
+        const past = [...legacyPast, ...officialPast];
+        const byDay: Record<string, number> = {};
+        for (const l of past) {
+          const d = toDateKey(l.createdAt);
+          byDay[d] = (byDay[d] || 0) + 1;
+        }
+        const days = Object.keys(byDay).sort().slice(-3);
+        if (days.length >= 2) {
+          const avg = days.reduce((a, d) => a + byDay[d], 0) / days.length;
+          const todaySets = exs.reduce(
+            (a, ex, i) =>
+              a +
+              ((ex.muscle || 'general').toLowerCase() === m
+                ? (logs[i] || []).filter(
+                    s => !!s && (s as { status?: string }).status === 'COMPLETED'
+                  ).length
+                : 0),
+            0
+          );
+          if (todaySets > avg * 1.5) {
+            alerts.push(
+              `Volumen elevado en ${m}: ${todaySets} series hoy vs prom. ${avg.toFixed(1)} por sesión.`
+            );
+          }
+          const lastDay = days[days.length - 1];
+          const gapDays = daysBetween(lastDay, today);
+          if (gapDays <= 1) {
+            alerts.push(
+              `Frecuencia alta en ${m}: última sesión ${lastDay} (hace ${gapDays} día(s)).`
+            );
+          }
         }
       }
       // progreso por ejercicio vs ultima ejecucion real (excluye hoy)
-      const prog: Record<string,string> = {}
-      for(const ex of exs){
-        try{
-          const { getLastExecutionByExercise } = await import('@/services/history')
-          const last:any = await getLastExecutionByExercise(ex.exId)
-          if(last && last.date!==today && last.sets?.length){
-            const arr = (logs[exs.indexOf(ex)]||[]).filter((s) => !!s && (s as { status?: string }).status === 'COMPLETED')
-            if(arr.length>0){
-              const lw = Number(last.sets[0]?.weight||0), lr = Number(last.sets[0]?.reps||0)
-              const cw = Number(arr[0]?.weight ?? arr[0]?.actualWeight ?? 0), cr = Number(arr[0]?.reps ?? arr[0]?.actualReps ?? 0)
-              const dw = Math.round((cw-lw)*10)/10, dr = cr-lr
-              prog[ex.exId] = `Última vez ${last.date}: ${lr}x${lw}kg → hoy ${cr}x${cw}kg (${dr>=0?'+':''}${dr} reps, ${dw>=0?'+':''}${dw} kg)`
-            } else {prog[ex.exId] = `Última vez ${last.date}: ${last.sets[0]?.reps}x${last.sets[0]?.weight}kg`}
-          } else if(!last) {prog[ex.exId] = 'Sin registros anteriores.'}
-        }catch{}
+      const prog: Record<string, string> = {};
+      for (const ex of exs) {
+        try {
+          const { getLastExecutionByExercise } = await import('@/services/history');
+          const last: any = await getLastExecutionByExercise(ex.exId);
+          if (last && last.date !== today && last.sets?.length) {
+            const arr = (logs[exs.indexOf(ex)] || []).filter(
+              s => !!s && (s as { status?: string }).status === 'COMPLETED'
+            );
+            if (arr.length > 0) {
+              const lw = Number(last.sets[0]?.weight || 0),
+                lr = Number(last.sets[0]?.reps || 0);
+              const cw = Number(arr[0]?.weight ?? arr[0]?.actualWeight ?? 0),
+                cr = Number(arr[0]?.reps ?? arr[0]?.actualReps ?? 0);
+              const dw = Math.round((cw - lw) * 10) / 10,
+                dr = cr - lr;
+              prog[ex.exId] =
+                `Última vez ${last.date}: ${lr}x${lw}kg → hoy ${cr}x${cw}kg (${dr >= 0 ? '+' : ''}${dr} reps, ${dw >= 0 ? '+' : ''}${dw} kg)`;
+            } else {
+              prog[ex.exId] =
+                `Última vez ${last.date}: ${last.sets[0]?.reps}x${last.sets[0]?.weight}kg`;
+            }
+          } else if (!last) {
+            prog[ex.exId] = 'Sin registros anteriores.';
+          }
+        } catch {}
       }
-      setProgressLines(prog)
-      setVolumeAlerts(alerts)
-    }catch{}
+      setProgressLines(prog);
+      setVolumeAlerts(alerts);
+    } catch {}
     // transicion controlada a COMPLETING via store central (idempotente si ya esta)
-    try{
-      const store = await import('@/services/training/sessionStore')
-      const targetId = session?.sessionId || sessionId
-      if(targetId){
-        const cur = await store.getSession(targetId).catch(()=>null)
-        if(cur && (cur.sessionStatus==='IN_PROGRESS' || cur.sessionStatus==='PAUSED' || cur.sessionStatus==='READY')){
-          const nx = await store.transitionSession(targetId, 'COMPLETING')
-          setSession(nx); setSessionStatus('COMPLETING'); setSessionId(nx.sessionId)
-        } else {setSessionStatus('COMPLETING')}
-      } else {setSessionStatus('COMPLETING')}
-    }catch(e:any){ setFinishError(e?.message || 'No se pudo pasar a COMPLETING') }
-    setShowFinishModal(true)
-  }
+    try {
+      const store = await import('@/services/training/sessionStore');
+      const targetId = session?.sessionId || sessionId;
+      if (targetId) {
+        const cur = await store.getSession(targetId).catch(() => null);
+        if (
+          cur &&
+          (cur.sessionStatus === 'IN_PROGRESS' ||
+            cur.sessionStatus === 'PAUSED' ||
+            cur.sessionStatus === 'READY')
+        ) {
+          const nx = await store.transitionSession(targetId, 'COMPLETING');
+          setSession(nx);
+          setSessionStatus('COMPLETING');
+          setSessionId(nx.sessionId);
+        } else {
+          setSessionStatus('COMPLETING');
+        }
+      } else {
+        setSessionStatus('COMPLETING');
+      }
+    } catch (e: any) {
+      setFinishError(e?.message || 'No se pudo pasar a COMPLETING');
+    }
+    setShowFinishModal(true);
+  };
 
   // Cierre atomico COMPLETING -> COMPLETED/PARTIAL. Si falla el guardado NO finaliza.
   // Cierre atomico COMPLETING -> COMPLETED/PARTIAL (§17: si falla, queda COMPLETING y reintentable).
   // Guard anti doble finalización: el clic repetido (o dos confirmaciones en
   // paralelo) no re-ejecuta el guardado mientras está en vuelo.
-  const finishingRef = useRef(false)
+  const finishingRef = useRef(false);
   // `opts` permite el cierre anticipado: motivo único para todos los pendientes
   // y sin cuestionario (los valores por defecto de la encuesta son válidos).
-  const confirmFinish = async (opts?: { pendingReason?: string; pendingComment?: string; surveyComment?: string }) => {
-    if(isSaving || finishingRef.current) {return}
-    finishingRef.current = true
-    setIsSaving(true)
-    setFinishError('')
-    try{
-      const store = await import('@/services/training/sessionStore')
+  const confirmFinish = async (opts?: {
+    pendingReason?: string;
+    pendingComment?: string;
+    surveyComment?: string;
+  }) => {
+    if (isSaving || finishingRef.current) {
+      return;
+    }
+    finishingRef.current = true;
+    setIsSaving(true);
+    setFinishError('');
+    try {
+      const store = await import('@/services/training/sessionStore');
       // 0) Resolver sesion aunque el estado local se haya perdido (recarga, foco, etc.)
-      let sess = session
-      const targetId = sess?.sessionId || sessionId
-      if(!sess && targetId){
-        sess = await store.getSession(targetId).catch(()=>null)
-        if(sess){ setSession(sess); setSessionId(sess.sessionId) }
+      let sess = session;
+      const targetId = sess?.sessionId || sessionId;
+      if (!sess && targetId) {
+        sess = await store.getSession(targetId).catch(() => null);
+        if (sess) {
+          setSession(sess);
+          setSessionId(sess.sessionId);
+        }
       }
-      if(!sess){
+      if (!sess) {
         // Recuperacion: crea la sesion desde lo visible para no perder el trabajo
-        if(!routineId || exs.length===0) {throw new Error('Sin sesión activa: recargá la pestaña Entrenamiento antes de finalizar.')}
-        const created = await store.createSession({ routineId, routineName: rutinaName||'Rutina', plannedDay: plannedDayN, plannedDayName: plannedName||null, actualDay: actualDayN, actualDayName: dayName||null, calendarDate: today, weekNumber, plannedExercises: exs.map(x=>({exId:x.exId,name:x.name,sets:x.plannedSets??x.sets,reps:x.reps,weight:x.weight,muscle:x.muscle,gifUrl:x.gifUrl, restSec:x.restSec, restBetweenExercisesSec:x.restBetweenExercisesSec, transitionRestSec:x.transitionRestSec, supersetId:x.supersetId ?? null, supersetOrder:x.supersetOrder ?? null, plannedSets: x.plannedSetValues?.map((p,k)=>({ order: p.order ?? (k+1), reps: p.reps, weight: p.weight ?? null }))})) })
-        sess = await store.transitionSession(created.sessionId,'IN_PROGRESS')
-        setSession(sess); setSessionId(sess.sessionId)
+        if (!routineId || exs.length === 0) {
+          throw new Error(
+            'Sin sesión activa: recargá la pestaña Entrenamiento antes de finalizar.'
+          );
+        }
+        const created = await store.createSession({
+          routineId,
+          routineName: rutinaName || 'Rutina',
+          plannedDay: plannedDayN,
+          plannedDayName: plannedName || null,
+          actualDay: actualDayN,
+          actualDayName: dayName || null,
+          calendarDate: today,
+          weekNumber,
+          plannedExercises: exs.map(x => ({
+            exId: x.exId,
+            name: x.name,
+            sets: x.plannedSets ?? x.sets,
+            reps: x.reps,
+            weight: x.weight,
+            muscle: x.muscle,
+            gifUrl: x.gifUrl,
+            restSec: x.restSec,
+            restBetweenExercisesSec: x.restBetweenExercisesSec,
+            transitionRestSec: x.transitionRestSec,
+            supersetId: x.supersetId ?? null,
+            supersetOrder: x.supersetOrder ?? null,
+            plannedSets: x.plannedSetValues?.map((p, k) => ({
+              order: p.order ?? k + 1,
+              reps: p.reps,
+              weight: p.weight ?? null,
+            })),
+          })),
+        });
+        sess = await store.transitionSession(created.sessionId, 'IN_PROGRESS');
+        setSession(sess);
+        setSessionId(sess.sessionId);
       }
       // Asegurar COMPLETING de forma idempotente antes de cerrar
-      const fresh0 = await store.getSession(sess.sessionId).catch(()=>null)
+      const fresh0 = await store.getSession(sess.sessionId).catch(() => null);
       // Doble finalización: si la sesión ya está finalizada, no se repite el
       // guardado; se limpia el estado activo y se vuelve a Inicio.
-      if(fresh0 && (store.FINAL_STATES as string[]).includes(fresh0.sessionStatus)){
-        try{ await store.clearActiveSession() }catch{ /* noop */ }
-        localStorage.removeItem(`session:active:${today}`)
-        setSessionStatus(fresh0.sessionStatus)
-        setShowFinishModal(false); setIsSaving(false)
-        navigate('/', { replace: true })
-        return
+      if (fresh0 && (store.FINAL_STATES as string[]).includes(fresh0.sessionStatus)) {
+        try {
+          await store.clearActiveSession();
+        } catch {
+          /* noop */
+        }
+        localStorage.removeItem(`session:active:${today}`);
+        setSessionStatus(fresh0.sessionStatus);
+        setShowFinishModal(false);
+        setIsSaving(false);
+        navigate('/', { replace: true });
+        return;
       }
-      if(fresh0 && (fresh0.sessionStatus==='IN_PROGRESS'||fresh0.sessionStatus==='PAUSED'||fresh0.sessionStatus==='READY')){
-        sess = await store.transitionSession(sess.sessionId,'COMPLETING'); setSession(sess); setSessionStatus('COMPLETING')
-      } else if(fresh0 && fresh0.sessionStatus!=='COMPLETING'){
-        throw new Error(`La sesión está en estado ${fresh0.sessionStatus}: no se puede finalizar desde ahí.`)
+      if (
+        fresh0 &&
+        (fresh0.sessionStatus === 'IN_PROGRESS' ||
+          fresh0.sessionStatus === 'PAUSED' ||
+          fresh0.sessionStatus === 'READY')
+      ) {
+        sess = await store.transitionSession(sess.sessionId, 'COMPLETING');
+        setSession(sess);
+        setSessionStatus('COMPLETING');
+      } else if (fresh0 && fresh0.sessionStatus !== 'COMPLETING') {
+        throw new Error(
+          `La sesión está en estado ${fresh0.sessionStatus}: no se puede finalizar desde ahí.`
+        );
       }
-      const seList = await store.getSessionExercises(sess.sessionId)
-      const allSets: import('@/services/training/domain').SetRecord[] = []
-      for(const se of seList){ const rs = await store.getSetRecords(se.sessionExerciseId).catch(()=>[]); allSets.push(...rs) }
-      const s = computeSummary()
-      for(const i of s.pendingIdx){
-        const pr = pendingReasons[i]
-        const reason = opts?.pendingReason ?? pr?.reason
-        if(!reason){ setFinishError(`Falta motivo para "${exs[i]?.name || 'ejercicio'}".`); setIsSaving(false); return }
+      const seList = await store.getSessionExercises(sess.sessionId);
+      const allSets: import('@/services/training/domain').SetRecord[] = [];
+      for (const se of seList) {
+        const rs = await store.getSetRecords(se.sessionExerciseId).catch(() => []);
+        allSets.push(...rs);
+      }
+      const s = computeSummary();
+      for (const i of s.pendingIdx) {
+        const pr = pendingReasons[i];
+        const reason = opts?.pendingReason ?? pr?.reason;
+        if (!reason) {
+          setFinishError(`Falta motivo para "${exs[i]?.name || 'ejercicio'}".`);
+          setIsSaving(false);
+          return;
+        }
       }
       // pendientes declarados -> SKIPPED con motivo (conserva series hechas, §6)
-      for(const i of s.pendingIdx){
-        const seId = seIdByIndex[i]
-        const pr = pendingReasons[i]
-        const reason = opts?.pendingReason ?? pr?.reason
-        const comment = opts?.pendingComment ?? pr?.comment
-        if(seId && reason) {await store.skipSessionExercise(seId, reason, comment || undefined).catch(()=>null)}
+      for (const i of s.pendingIdx) {
+        const seId = seIdByIndex[i];
+        const pr = pendingReasons[i];
+        const reason = opts?.pendingReason ?? pr?.reason;
+        const comment = opts?.pendingComment ?? pr?.comment;
+        if (seId && reason) {
+          await store.skipSessionExercise(seId, reason, comment || undefined).catch(() => null);
+        }
       }
-      const { validateSurvey } = await import('@/services/training/domain')
-      const fs = finishSurvey || {}
+      const { validateSurvey } = await import('@/services/training/domain');
+      const fs = finishSurvey || {};
       const surveyInput = {
-        sessionId: sess.sessionId, userId: 'me', calendarDate: today,
+        sessionId: sess.sessionId,
+        userId: 'me',
+        calendarDate: today,
         sessionRating: Number(fs.sessionRating ?? 3),
         pain: Number(fs.pain ?? 0),
         painZone: String(fs.painZone || ''),
         painDetail: String(fs.painDetail || ''),
         comment: String(opts?.surveyComment ?? fs.comment ?? ''),
+      };
+      const surveyErrs = validateSurvey(surveyInput);
+      if (surveyErrs.length > 0) {
+        setFinishError('Encuesta incompleta: ' + surveyErrs.join(', '));
+        setIsSaving(false);
+        return;
       }
-      const surveyErrs = validateSurvey(surveyInput)
-      if(surveyErrs.length>0){ setFinishError('Encuesta incompleta: ' + surveyErrs.join(', ')); setIsSaving(false); return }
-      const status = (s.pendingIdx.length===0 && s.skippedIdx.length===0) ? 'COMPLETED' : 'PARTIAL'
+      const status =
+        s.pendingIdx.length === 0 && s.skippedIdx.length === 0 ? 'COMPLETED' : 'PARTIAL';
       // 1) encuesta primero (fuente única PostWorkoutSurvey)
-      const survey = await store.saveSurvey(surveyInput)
+      const survey = await store.saveSurvey(surveyInput);
       // 2) contadores recalculados desde registros (no de la vista)
-      const { completionOf, volumeOf } = await import('@/services/training/metrics')
-      const freshSE = await store.getSessionExercises(sess.sessionId)
-      const freshSets: import('@/services/training/domain').SetRecord[] = []
-      for(const se of freshSE){ freshSets.push(...await store.getSetRecords(se.sessionExerciseId).catch(()=>[])) }
-      const comp = completionOf(freshSE, freshSets)
-      const vol = volumeOf(freshSets)
-      const changed = await getChangedData(today) as { changeReason?: string; changeComment?: string } | null
+      const { completionOf, volumeOf } = await import('@/services/training/metrics');
+      const freshSE = await store.getSessionExercises(sess.sessionId);
+      const freshSets: import('@/services/training/domain').SetRecord[] = [];
+      for (const se of freshSE) {
+        freshSets.push(...(await store.getSetRecords(se.sessionExerciseId).catch(() => [])));
+      }
+      const comp = completionOf(freshSE, freshSets);
+      const vol = volumeOf(freshSets);
+      const changed = (await getChangedData(today)) as {
+        changeReason?: string;
+        changeComment?: string;
+      } | null;
       await store.updateSession(sess.sessionId, {
         completedExerciseCount: comp.completedEx,
-        skippedExerciseCount: freshSE.filter(e=> e.status==='SKIPPED').length,
+        skippedExerciseCount: freshSE.filter(e => e.status === 'SKIPPED').length,
         modifiedExerciseCount: s.modified,
-        replacedExerciseCount: freshSE.filter(e=> e.status==='REPLACED').length,
-        extraExerciseCount: freshSE.filter(e=> e.status==='EXTRA').length,
-        plannedSets: comp.plannedSets, completedSets: comp.completedSets,
-        totalReps: vol.reps, totalVolume: vol.volume,
-        actualMuscleGroups: Array.from(new Set(exs.map(e=> e.muscle || 'general'))),
+        replacedExerciseCount: freshSE.filter(e => e.status === 'REPLACED').length,
+        extraExerciseCount: freshSE.filter(e => e.status === 'EXTRA').length,
+        plannedSets: comp.plannedSets,
+        completedSets: comp.completedSets,
+        totalReps: vol.reps,
+        totalVolume: vol.volume,
+        actualMuscleGroups: Array.from(new Set(exs.map(e => e.muscle || 'general'))),
         generalObservation: String(opts?.surveyComment ?? fs.comment ?? ''),
         surveyId: survey.surveyId,
-        dayChange: (changed?.changeReason || sess.dayChange?.reason) ? { reason: changed?.changeReason || sess.dayChange?.reason || '', comment: changed?.changeComment ?? sess.dayChange?.comment, at: new Date().toISOString() } : sess.dayChange,
-      })
+        dayChange:
+          changed?.changeReason || sess.dayChange?.reason
+            ? {
+                reason: changed?.changeReason || sess.dayChange?.reason || '',
+                comment: changed?.changeComment ?? sess.dayChange?.comment,
+                at: new Date().toISOString(),
+              }
+            : sess.dayChange,
+      });
       // 3) Tanner: regla §12 antes de transicionar
-      const { validateBeforeFinish } = await import('@/services/training/domain')
-      const cur = await store.getSession(sess.sessionId)
-      if(!cur) {throw new Error('La sesión desapareció del almacén.')}
-      if(!cur.startedAt){
-        cur.startedAt = sess.startedAt || cur.createdAt || new Date().toISOString()
-        await db.trainingSessions.update(cur.sessionId, { startedAt: cur.startedAt }).catch(()=>{})
+      const { validateBeforeFinish } = await import('@/services/training/domain');
+      const cur = await store.getSession(sess.sessionId);
+      if (!cur) {
+        throw new Error('La sesión desapareció del almacén.');
       }
-      let finalStatus: SessionStatus = status as SessionStatus
-      const items = await store.getSessionExercises(sess.sessionId)
-      if(finalStatus === 'PARTIAL' && !items.some(e => e.status === 'SKIPPED' || e.status === 'PARTIAL' || e.status === 'PENDING')){
-        const uncompleted = items.filter(e => e.status !== 'COMPLETED')
-        if(uncompleted.length === 0){
-          finalStatus = 'COMPLETED'
+      if (!cur.startedAt) {
+        cur.startedAt = sess.startedAt || cur.createdAt || new Date().toISOString();
+        await db.trainingSessions
+          .update(cur.sessionId, { startedAt: cur.startedAt })
+          .catch(() => {});
+      }
+      let finalStatus: SessionStatus = status as SessionStatus;
+      const items = await store.getSessionExercises(sess.sessionId);
+      if (
+        finalStatus === 'PARTIAL' &&
+        !items.some(e => e.status === 'SKIPPED' || e.status === 'PARTIAL' || e.status === 'PENDING')
+      ) {
+        const uncompleted = items.filter(e => e.status !== 'COMPLETED');
+        if (uncompleted.length === 0) {
+          finalStatus = 'COMPLETED';
         } else {
-          for(const u of uncompleted){
-            u.status = 'PARTIAL'
-            await db.sessionExercises.update(u.sessionExerciseId, { status: 'PARTIAL' }).catch(()=>{})
+          for (const u of uncompleted) {
+            u.status = 'PARTIAL';
+            await db.sessionExercises
+              .update(u.sessionExerciseId, { status: 'PARTIAL' })
+              .catch(() => {});
           }
         }
       }
-      const preErrs = validateBeforeFinish({ ...cur, sessionStatus: finalStatus }, items)
-      if(preErrs.length>0 && preErrs.some(err => err.includes('startedAt'))){
-        cur.startedAt = new Date().toISOString()
-        await db.trainingSessions.update(cur.sessionId, { startedAt: cur.startedAt }).catch(()=>{})
+      const preErrs = validateBeforeFinish({ ...cur, sessionStatus: finalStatus }, items);
+      if (preErrs.length > 0 && preErrs.some(err => err.includes('startedAt'))) {
+        cur.startedAt = new Date().toISOString();
+        await db.trainingSessions
+          .update(cur.sessionId, { startedAt: cur.startedAt })
+          .catch(() => {});
       }
       // 4) transicion final + semana + memoria (si algo falla acá, el catch mantiene COMPLETING)
-      await store.transitionSession(sess.sessionId, finalStatus)
-      try{
-        const seqId = `seq-${routineId}-w${weekNumber}`
-        const prev: unknown = await db.weeklySequences.get(seqId).catch(()=>null)
-        const p = (prev || {}) as { completedDays?: number[]; partialDays?: number[]; plannedDays?: number[]; createdAt?: string }
-        const done_days = Array.from(new Set([...(p.completedDays||[]), ...(actualDayN!==null&&actualDayN!==undefined?[actualDayN]:[])]))
-        await db.weeklySequences.put({ id: seqId, cycleId: routineId, weekNumber, startDate: '', plannedDays: p.plannedDays||[], completedDays: done_days, partialDays: status==='PARTIAL' ? [...(p.partialDays||[]), ...(actualDayN!==null&&actualDayN!==undefined?[actualDayN]:[])] : (p.partialDays||[]), createdAt: p.createdAt || new Date().toISOString() })
-      }catch{ /* noop */ }
-      try{ await db.coachMemory.put({ id: `obs-${today}`, type: 'observation', date: today, sessionId: sess.sessionId, sessionStatus: status, routineName: rutinaName }) }catch{ /* noop */ }
-      for(const ex of exs){ try{ localStorage.removeItem(`exstate:${today}:${ex.exId}`) }catch{ /* noop */ } }
+      await store.transitionSession(sess.sessionId, finalStatus);
+      try {
+        const seqId = `seq-${routineId}-w${weekNumber}`;
+        const prev: unknown = await db.weeklySequences.get(seqId).catch(() => null);
+        const p = (prev || {}) as {
+          completedDays?: number[];
+          partialDays?: number[];
+          plannedDays?: number[];
+          createdAt?: string;
+        };
+        const done_days = Array.from(
+          new Set([
+            ...(p.completedDays || []),
+            ...(actualDayN !== null && actualDayN !== undefined ? [actualDayN] : []),
+          ])
+        );
+        await db.weeklySequences.put({
+          id: seqId,
+          cycleId: routineId,
+          weekNumber,
+          startDate: '',
+          plannedDays: p.plannedDays || [],
+          completedDays: done_days,
+          partialDays:
+            status === 'PARTIAL'
+              ? [
+                  ...(p.partialDays || []),
+                  ...(actualDayN !== null && actualDayN !== undefined ? [actualDayN] : []),
+                ]
+              : p.partialDays || [],
+          createdAt: p.createdAt || new Date().toISOString(),
+        });
+      } catch {
+        /* noop */
+      }
+      try {
+        await db.coachMemory.put({
+          id: `obs-${today}`,
+          type: 'observation',
+          date: today,
+          sessionId: sess.sessionId,
+          sessionStatus: status,
+          routineName: rutinaName,
+        });
+      } catch {
+        /* noop */
+      }
+      for (const ex of exs) {
+        try {
+          localStorage.removeItem(`exstate:${today}:${ex.exId}`);
+        } catch {
+          /* noop */
+        }
+      }
       // Sin espejo althea:result — ResultPanel deriva todo desde Dexie.
-      try{ if(navigator.vibrate) {navigator.vibrate([20,40,20])} }catch{ /* noop */ }
-      localStorage.removeItem(`session:active:${today}`)
-      try{
-        const { clearActiveSession } = await import('@/services/training/sessionStore')
-        clearActiveSession()
-      }catch{ /* noop */ }
-      setSessionStatus(status)
-      setShowFinishModal(false)
-      setIsSaving(false)
-      saveDecision({ date: today, type: status==='COMPLETED'?'accept':'skip', exercise: `Sesión ${rutinaName}`, reason: `Finalizada ${status} — Ej ${s.completedEx}/${s.plannedEx} (${s.exPct}%), Series ${s.completedSets}/${s.plannedSets} (${s.setPct}%)`, contextSnapshot:{} })
+      try {
+        if (navigator.vibrate) {
+          navigator.vibrate([20, 40, 20]);
+        }
+      } catch {
+        /* noop */
+      }
+      localStorage.removeItem(`session:active:${today}`);
+      try {
+        const { clearActiveSession } = await import('@/services/training/sessionStore');
+        clearActiveSession();
+      } catch {
+        /* noop */
+      }
+      setSessionStatus(status);
+      setShowFinishModal(false);
+      setIsSaving(false);
+      saveDecision({
+        date: today,
+        type: status === 'COMPLETED' ? 'accept' : 'skip',
+        exercise: `Sesión ${rutinaName}`,
+        reason: `Finalizada ${status} — Ej ${s.completedEx}/${s.plannedEx} (${s.exPct}%), Series ${s.completedSets}/${s.plannedSets} (${s.setPct}%)`,
+        contextSnapshot: {},
+      });
       // Guardado local confirmado → regreso automático a Inicio (sin reload).
-      navigate('/', { replace: true })
-    }catch(e: unknown){ setFinishError(e instanceof Error ? e.message : 'Error al guardar. Reintentá sin perder datos.'); setIsSaving(false) }
-    finally{ finishingRef.current = false }
-  }
+      navigate('/', { replace: true });
+    } catch (e: unknown) {
+      setFinishError(
+        e instanceof Error ? e.message : 'Error al guardar. Reintentá sin perder datos.'
+      );
+      setIsSaving(false);
+    } finally {
+      finishingRef.current = false;
+    }
+  };
 
   // Cierre anticipado: guarda lo realizado, marca lo restante como no
   // realizado y deja la sesión PARTIAL. No muestra el cuestionario completo.
   const confirmEarlyFinish = async () => {
-    setShowEarlyFinish(false)
-    setFinishSurvey(prev => ({ ...prev, comment: earlyFinishComment }))
+    setShowEarlyFinish(false);
+    setFinishSurvey(prev => ({ ...prev, comment: earlyFinishComment }));
     await confirmFinish({
       pendingReason: 'Finalización anticipada',
       pendingComment: earlyFinishComment,
       surveyComment: earlyFinishComment,
-    })
-    setEarlyFinishComment('')
-  }
+    });
+    setEarlyFinishComment('');
+  };
 
   const localAdoptResumeSession = async (sess: { sessionId: string }, andFinish: boolean) => {
     // Reanudación EXCLUSIVA por sessionId (§11). Misma sesión, sin duplicar.
-    try{
-      const store = await import('@/services/training/sessionStore')
-      const full = await store.getSession(sess.sessionId)
-      if(!full){ setFinishError('La sesión a retomar ya no existe.'); return }
-      if(full.sessionStatus==='PAUSED') {await store.transitionSession(full.sessionId, 'IN_PROGRESS')}
-      setResumeBanner(null)
-      const fresh = await store.getSession(sess.sessionId)
-      if(fresh) {
-        setSession(fresh)
-        setSessionStatus(fresh.sessionStatus)
-        setRutinaName(fresh.routineName || 'Rutina')
-        setRoutineId(fresh.routineId)
-        setDayName(fresh.actualDayName || (fresh.actualDay !== null && fresh.actualDay !== undefined ? `Día N°${fresh.actualDay}` : 'Descanso'))
-        setPlannedDayN(fresh.plannedDay)
-        setActualDayN(fresh.actualDay)
-        setPlannedName(fresh.plannedDayName || '')
-        setWeekNumber(fresh.weekNumber || 1)
-        setSessionStartTime(fresh.startedAt || fresh.createdAt)
-        setSessionId(fresh.sessionId)
-        setSessionStatus(fresh.sessionStatus)
+    try {
+      const store = await import('@/services/training/sessionStore');
+      const full = await store.getSession(sess.sessionId);
+      if (!full) {
+        setFinishError('La sesión a retomar ya no existe.');
+        return;
+      }
+      if (full.sessionStatus === 'PAUSED') {
+        await store.transitionSession(full.sessionId, 'IN_PROGRESS');
+      }
+      setResumeBanner(null);
+      const fresh = await store.getSession(sess.sessionId);
+      if (fresh) {
+        setSession(fresh);
+        setSessionStatus(fresh.sessionStatus);
+        setRutinaName(fresh.routineName || 'Rutina');
+        setRoutineId(fresh.routineId);
+        setDayName(
+          fresh.actualDayName ||
+            (fresh.actualDay !== null && fresh.actualDay !== undefined
+              ? `Día N°${fresh.actualDay}`
+              : 'Descanso')
+        );
+        setPlannedDayN(fresh.plannedDay);
+        setActualDayN(fresh.actualDay);
+        setPlannedName(fresh.plannedDayName || '');
+        setWeekNumber(fresh.weekNumber || 1);
+        setSessionStartTime(fresh.startedAt || fresh.createdAt);
+        setSessionId(fresh.sessionId);
+        setSessionStatus(fresh.sessionStatus);
         // Reanudar DEBE hidratar ejercicios/series/OK: sin esto exs queda vacía
         // y la pantalla adoptada no sería operativa (seIdByIndex vacío = OK perdido).
-        await handleSessionLoaded(fresh as { sessionId: string; currentExerciseIndex?: number | null })
+        await handleSessionLoaded(
+          fresh as { sessionId: string; currentExerciseIndex?: number | null }
+        );
       }
-      try{
-        const { saveActiveSession } = await import('@/services/training/sessionStore')
-        const cur = await store.getSession(sess.sessionId)
-        if(cur) {await saveActiveSession({ sessionId: cur.sessionId, calendarDate: cur.calendarDate, routineId: cur.routineId, routineName: cur.routineName || '', plannedDay: cur.plannedDay, plannedDayName: cur.plannedDayName, actualDay: cur.actualDay, actualDayName: cur.actualDayName, plannedMuscleGroups: [], actualMuscleGroups: [], exercises: [], sessionStatus: cur.sessionStatus, statusHistory: [], createdAt: cur.createdAt, updatedAt: cur.updatedAt } as ActiveSession)}
-      }catch{ /* noop */ }
-      if(andFinish) {setTimeout(()=> openFinishModal(), 400)}
-    }catch(e: unknown){ setFinishError(e instanceof Error ? e.message : 'No se pudo retomar la sesión.') }
-  }
+      try {
+        const { saveActiveSession } = await import('@/services/training/sessionStore');
+        const cur = await store.getSession(sess.sessionId);
+        if (cur) {
+          await saveActiveSession({
+            sessionId: cur.sessionId,
+            calendarDate: cur.calendarDate,
+            routineId: cur.routineId,
+            routineName: cur.routineName || '',
+            plannedDay: cur.plannedDay,
+            plannedDayName: cur.plannedDayName,
+            actualDay: cur.actualDay,
+            actualDayName: cur.actualDayName,
+            plannedMuscleGroups: [],
+            actualMuscleGroups: [],
+            exercises: [],
+            sessionStatus: cur.sessionStatus,
+            statusHistory: [],
+            createdAt: cur.createdAt,
+            updatedAt: cur.updatedAt,
+          } as ActiveSession);
+        }
+      } catch {
+        /* noop */
+      }
+      if (andFinish) {
+        setTimeout(() => openFinishModal(), 400);
+      }
+    } catch (e: unknown) {
+      setFinishError(e instanceof Error ? e.message : 'No se pudo retomar la sesión.');
+    }
+  };
 
   const localAbandonResume = async () => {
-    setShowAbandon(true)
-  }
+    setShowAbandon(true);
+  };
 
   const confirmAbandon = async () => {
-    if(!abandonReason.trim()){ setFinishError('Indicá el motivo del abandono.'); return }
-    try{
-      const store = await import('@/services/training/sessionStore')
-      const targetId = resumeBanner?.sessionId || session?.sessionId
-      if(!targetId) {return}
-      await store.transitionSession(targetId, 'ABANDONED', { reason: abandonReason.trim(), comment: abandonComment.trim() || undefined })
-      try{
-        const { clearActiveSession } = await import('@/services/training/sessionStore')
-        clearActiveSession()
-      }catch{ /* noop */ }
-      setResumeBanner(null)
-      setShowAbandon(false)
-      setAbandonReason(''); setAbandonComment('')
-      setSession(null); setSessionId(''); setSessionStatus('ABANDONED')
-      setExs([]); setDone({}); setSkipped({}); setLogs({})
-      setRedirectHome(true)
-    }catch(e: unknown){ setFinishError(e instanceof Error ? e.message : 'No se pudo abandonar la sesión.') }
-  }
+    if (!abandonReason.trim()) {
+      setFinishError('Indicá el motivo del abandono.');
+      return;
+    }
+    try {
+      const store = await import('@/services/training/sessionStore');
+      const targetId = resumeBanner?.sessionId || session?.sessionId;
+      if (!targetId) {
+        return;
+      }
+      await store.transitionSession(targetId, 'ABANDONED', {
+        reason: abandonReason.trim(),
+        comment: abandonComment.trim() || undefined,
+      });
+      try {
+        const { clearActiveSession } = await import('@/services/training/sessionStore');
+        clearActiveSession();
+      } catch {
+        /* noop */
+      }
+      setResumeBanner(null);
+      setShowAbandon(false);
+      setAbandonReason('');
+      setAbandonComment('');
+      setSession(null);
+      setSessionId('');
+      setSessionStatus('ABANDONED');
+      setExs([]);
+      setDone({});
+      setSkipped({});
+      setLogs({});
+      setRedirectHome(true);
+    } catch (e: unknown) {
+      setFinishError(e instanceof Error ? e.message : 'No se pudo abandonar la sesión.');
+    }
+  };
 
-  const openCancelModal = () => { setCancelReason(''); setCancelComment(''); setShowCancel(true) }
+  const openCancelModal = () => {
+    setCancelReason('');
+    setCancelComment('');
+    setShowCancel(true);
+  };
 
   const confirmCancel = async () => {
-    if(!cancelReason.trim()){ setFinishError('Indicá el motivo de la cancelación.'); return }
-    try{
-      const store = await import('@/services/training/sessionStore')
-      const targetId = session?.sessionId || readyPlan?.sessionId || null
-      if(targetId){
-        const cur = await store.getSession(targetId)
-        if(cur && (cur.sessionStatus==='READY' || cur.sessionStatus==='IN_PROGRESS' || cur.sessionStatus==='PAUSED')){
-          await store.transitionSession(targetId, 'CANCELLED', { reason: cancelReason.trim(), comment: cancelComment.trim() || undefined })
+    if (!cancelReason.trim()) {
+      setFinishError('Indicá el motivo de la cancelación.');
+      return;
+    }
+    try {
+      const store = await import('@/services/training/sessionStore');
+      const targetId = session?.sessionId || readyPlan?.sessionId || null;
+      if (targetId) {
+        const cur = await store.getSession(targetId);
+        if (
+          cur &&
+          (cur.sessionStatus === 'READY' ||
+            cur.sessionStatus === 'IN_PROGRESS' ||
+            cur.sessionStatus === 'PAUSED')
+        ) {
+          await store.transitionSession(targetId, 'CANCELLED', {
+            reason: cancelReason.trim(),
+            comment: cancelComment.trim() || undefined,
+          });
         }
       }
-      try{
-        const { clearActiveSession } = await import('@/services/training/sessionStore')
-        clearActiveSession()
-      }catch{ /* noop */ }
-      setShowCancel(false)
-      setSession(null); setSessionId(''); setSessionStatus('CANCELLED'); setReadyPlan(null)
-      setExs([]); setDone({}); setSkipped({}); setLogs({})
-      setRedirectHome(true)
-    }catch(e: unknown){ setFinishError(e instanceof Error ? e.message : 'No se pudo cancelar la sesión.') }
-  }
+      try {
+        const { clearActiveSession } = await import('@/services/training/sessionStore');
+        clearActiveSession();
+      } catch {
+        /* noop */
+      }
+      setShowCancel(false);
+      setSession(null);
+      setSessionId('');
+      setSessionStatus('CANCELLED');
+      setReadyPlan(null);
+      setExs([]);
+      setDone({});
+      setSkipped({});
+      setLogs({});
+      setRedirectHome(true);
+    } catch (e: unknown) {
+      setFinishError(e instanceof Error ? e.message : 'No se pudo cancelar la sesión.');
+    }
+  };
 
   const togglePause = async () => {
-    try{
-      if(!session) {return}
-      const store = await import('@/services/training/sessionStore')
-      const cur = await store.getSession(session.sessionId)
-      if(!cur) {return}
-      if(cur.sessionStatus==='IN_PROGRESS'){ const nx = await store.transitionSession(cur.sessionId,'PAUSED'); setSession(nx); setSessionStatus('PAUSED') }
-      else if(cur.sessionStatus==='PAUSED'){ const nx = await store.transitionSession(cur.sessionId,'IN_PROGRESS'); setSession(nx); setSessionStatus('IN_PROGRESS') }
-    }catch(e: unknown){ setFinishError(e instanceof Error ? e.message : 'No se pudo pausar') }
-  }
+    try {
+      if (!session) {
+        return;
+      }
+      const store = await import('@/services/training/sessionStore');
+      const cur = await store.getSession(session.sessionId);
+      if (!cur) {
+        return;
+      }
+      if (cur.sessionStatus === 'IN_PROGRESS') {
+        const nx = await store.transitionSession(cur.sessionId, 'PAUSED');
+        setSession(nx);
+        setSessionStatus('PAUSED');
+      } else if (cur.sessionStatus === 'PAUSED') {
+        const nx = await store.transitionSession(cur.sessionId, 'IN_PROGRESS');
+        setSession(nx);
+        setSessionStatus('IN_PROGRESS');
+      }
+    } catch (e: unknown) {
+      setFinishError(e instanceof Error ? e.message : 'No se pudo pausar');
+    }
+  };
 
   // Serie individual omitida (SKIPPED) sin saltear todo el ejercicio.
   const skipSetRow = async (setIdx: number) => {
-    if(!session) {return}
-    const seId = seIdByIndex[current]
-    if(!seId) {return}
-    const { skipSetRecord, getSetRecords } = await import('@/services/training/sessionStore')
-    await skipSetRecord(seId, setIdx + 1).catch(()=>null)
-    const recs = await getSetRecords(seId).catch(()=>[])
-    const arr = [...(logs[current] || [])]
-    const now = new Date().toISOString()
-    arr[setIdx] = { 
-      skipped: true, 
-      setRecordId: '', 
-      sessionId: session?.sessionId || '', 
-      sessionExerciseId: seId, 
-      exerciseId: cur?.exId || '', 
+    if (!session) {
+      return;
+    }
+    const seId = seIdByIndex[current];
+    if (!seId) {
+      return;
+    }
+    const { skipSetRecord, getSetRecords } = await import('@/services/training/sessionStore');
+    await skipSetRecord(seId, setIdx + 1).catch(() => null);
+    const recs = await getSetRecords(seId).catch(() => []);
+    const arr = [...(logs[current] || [])];
+    const now = new Date().toISOString();
+    arr[setIdx] = {
+      skipped: true,
+      setRecordId: '',
+      sessionId: session?.sessionId || '',
+      sessionExerciseId: seId,
+      exerciseId: cur?.exId || '',
       order: setIdx,
       setType: 'NORMAL' as const,
       plannedReps: cur?.reps ?? 0,
@@ -1377,202 +2400,534 @@ const exercises: SessionEx[] = seList.map((se) => {
       status: 'SKIPPED' as const,
       createdAt: now,
       updatedAt: now,
-    }
-    setLogs({ ...logs, [current]: arr })
-    const plannedCount = Math.max(exs[current]?.plannedSets ?? cur.sets, recs.length)
-    const resolvedCount = recs.filter(x=> x.status==='COMPLETED').length + recs.filter(x=> x.status==='SKIPPED').length
-    if(resolvedCount >= plannedCount && plannedCount>0){
-      const allSkipped = recs.length>0 && recs.every(x=> x.status==='SKIPPED')
-      if(!allSkipped) { setDone({ ...done, [current]: true }) }
-      const blk = supersetBlock(current)
-      if(blk){
-        // En superserie el salto de serie también alterna: sigue el bloque.
-        await advanceInBlock(!allSkipped)
-        return
+    };
+    setLogs({ ...logs, [current]: arr });
+    const plannedCount = Math.max(exs[current]?.plannedSets ?? cur.sets, recs.length);
+    const resolvedCount =
+      recs.filter(x => x.status === 'COMPLETED').length +
+      recs.filter(x => x.status === 'SKIPPED').length;
+    if (resolvedCount >= plannedCount && plannedCount > 0) {
+      const allSkipped = recs.length > 0 && recs.every(x => x.status === 'SKIPPED');
+      if (!allSkipped) {
+        setDone({ ...done, [current]: true });
       }
-      if(!allSkipped && !painAskedRef.current.has(exs[current]?.exId || '')) { queuePain([current]) }
+      const blk = supersetBlock(current);
+      if (blk) {
+        // En superserie el salto de serie también alterna: sigue el bloque.
+        await advanceInBlock(!allSkipped);
+        return;
+      }
+      if (!allSkipped && !painAskedRef.current.has(exs[current]?.exId || '')) {
+        queuePain([current]);
+      }
     }
-  }
+  };
 
   // Agregar serie extra a la sesión (la rutina no cambia, §24).
   const addSetRow = async () => {
-    if(!session || !cur) {return}
-    const seId = seIdByIndex[current]
-    if(!seId) {return}
-    const { addExtraSet } = await import('@/services/training/sessionStore')
-    await addExtraSet(seId, cur.reps, cur.weight, 'NORMAL').catch(()=>null)
-    setExs(prev => prev.map((ex, i) => i === current ? { ...ex, sets: ex.sets + 1 } : ex))
-    setDone((p)=>{ const n={...p}; delete n[current]; return n })
-  }
+    if (!session || !cur) {
+      return;
+    }
+    const seId = seIdByIndex[current];
+    if (!seId) {
+      return;
+    }
+    const { addExtraSet } = await import('@/services/training/sessionStore');
+    await addExtraSet(seId, cur.reps, cur.weight, 'NORMAL').catch(() => null);
+    setExs(prev => prev.map((ex, i) => (i === current ? { ...ex, sets: ex.sets + 1 } : ex)));
+    setDone(p => {
+      const n = { ...p };
+      delete n[current];
+      return n;
+    });
+  };
 
   // Agregar ejercicio EXTRA (no planificado, §22): picker del mismo grupo + motivo.
   // Siempre abre el modal (aunque falle la red o no haya `cur`): las opciones
   // propias/compartidas se suman y en modo offline queda el botón de crear.
   const openAddExtra = async () => {
-    setAddExReason(''); setAddExComment('')
-    const muscleMap: Record<string,string> = { pecho:'pectorals', espalda:'lats', biceps:'biceps', triceps:'triceps', hombros:'delts', piernas:'quads', cuadriceps:'quads', gluteos:'glutes', isquios:'hamstrings' }
-    const m = cur ? (muscleMap[(cur.muscle||'').toLowerCase()] || 'pectorals') : 'pectorals'
-    setShowAddEx(true)
-    const opts: Gym.Exercise[] = []
-    try{
-      const res = await Gym.fetchByMuscle(m)
-      opts.push(...res.exercises.filter((e: { id: string; category?: string })=> exercisePurpose(e) === 'conventional'))
-    }catch{ /* offline: siguen las propias/compartidas */ }
-    try{
-      const { listCustomExercises } = await import('@/services/training/customExercises')
-      const { listSharedExercises } = await import('@/services/training/sharedExercises')
-      const [own, shared] = await Promise.all([listCustomExercises().catch(()=>[]), listSharedExercises().catch(()=>[])])
-      opts.push(...(own as Gym.Exercise[]), ...(shared as Gym.Exercise[]))
-    }catch{ /* noop */ }
-    const existing = new Set(exs.map(e=> e.exId))
-    const seen = new Set<string>()
-    setAddExOptions(opts.filter((e)=>{
-      if(existing.has(e.id) || seen.has(e.id)) {return false}
-      seen.add(e.id)
-      return true
-    }).slice(0, 24))
-  }
+    setAddExReason('');
+    setAddExComment('');
+    const muscleMap: Record<string, string> = {
+      pecho: 'pectorals',
+      espalda: 'lats',
+      biceps: 'biceps',
+      triceps: 'triceps',
+      hombros: 'delts',
+      piernas: 'quads',
+      cuadriceps: 'quads',
+      gluteos: 'glutes',
+      isquios: 'hamstrings',
+    };
+    const m = cur ? muscleMap[(cur.muscle || '').toLowerCase()] || 'pectorals' : 'pectorals';
+    setShowAddEx(true);
+    const opts: Gym.Exercise[] = [];
+    try {
+      const res = await Gym.fetchByMuscle(m);
+      opts.push(
+        ...res.exercises.filter(
+          (e: { id: string; category?: string }) => exercisePurpose(e) === 'conventional'
+        )
+      );
+    } catch {
+      /* offline: siguen las propias/compartidas */
+    }
+    try {
+      const { listCustomExercises } = await import('@/services/training/customExercises');
+      const { listSharedExercises } = await import('@/services/training/sharedExercises');
+      const [own, shared] = await Promise.all([
+        listCustomExercises().catch(() => []),
+        listSharedExercises().catch(() => []),
+      ]);
+      opts.push(...(own as Gym.Exercise[]), ...(shared as Gym.Exercise[]));
+    } catch {
+      /* noop */
+    }
+    const existing = new Set(exs.map(e => e.exId));
+    const seen = new Set<string>();
+    setAddExOptions(
+      opts
+        .filter(e => {
+          if (existing.has(e.id) || seen.has(e.id)) {
+            return false;
+          }
+          seen.add(e.id);
+          return true;
+        })
+        .slice(0, 24)
+    );
+  };
 
   const confirmAddExtra = async (opt: Gym.Exercise) => {
-    if(!session) {return}
+    if (!session) {
+      return;
+    }
     // Con la sesión vacía no se pide motivo: es el primer ejercicio del día.
-    if(!addExReason.trim() && exs.length>0){ setFinishError('Indicá el motivo del ejercicio extra.'); return }
-    const { addExtraExercise, logEvent } = await import('@/services/training/sessionStore')
-    const methodDef = methodIdRef.current ? getMethod(methodIdRef.current)?.defaults : undefined
-    const exSets = methodDef?.setsPerExercise ?? 3
-    const exReps = methodDef?.repsRange?.[1] ?? 10
-    const created = await addExtraExercise(session.sessionId, { exId: opt.id, name: opt.name, sets: exSets, reps: exReps, weight: null, muscle: opt.muscle })
-    await logEvent(session.sessionId, 'EXERCISE_ADDED', { metadata: { reason: addExReason.trim() || 'Primer ejercicio del día', comment: addExComment.trim() || undefined } }).catch(()=>null)
-    saveDecision({ date: today, type:'modify', exercise: opt.name, reason:`EXTRA: ${addExReason.trim() || 'Primer ejercicio del día'}`, contextSnapshot:{} })
-    setExs(prev => [...prev, { exId: opt.id, name: opt.name, sets: exSets, reps: exReps, weight: null, muscle: opt.muscle, gifUrl: opt.gifUrl, plannedSets: 0, seId: created.sessionExerciseId, extra: true }])
-    setSeIdByIndex(prev => ({ ...prev, [Object.keys(prev).length]: created.sessionExerciseId }))
-    setShowAddEx(false)
-    setAddExReason(''); setAddExComment('')
-  }
+    if (!addExReason.trim() && exs.length > 0) {
+      setFinishError('Indicá el motivo del ejercicio extra.');
+      return;
+    }
+    const { addExtraExercise, logEvent } = await import('@/services/training/sessionStore');
+    const methodDef = methodIdRef.current ? getMethod(methodIdRef.current)?.defaults : undefined;
+    const exSets = methodDef?.setsPerExercise ?? 3;
+    const exReps = methodDef?.repsRange?.[1] ?? 10;
+    const created = await addExtraExercise(session.sessionId, {
+      exId: opt.id,
+      name: opt.name,
+      sets: exSets,
+      reps: exReps,
+      weight: null,
+      muscle: opt.muscle,
+    });
+    await logEvent(session.sessionId, 'EXERCISE_ADDED', {
+      metadata: {
+        reason: addExReason.trim() || 'Primer ejercicio del día',
+        comment: addExComment.trim() || undefined,
+      },
+    }).catch(() => null);
+    saveDecision({
+      date: today,
+      type: 'modify',
+      exercise: opt.name,
+      reason: `EXTRA: ${addExReason.trim() || 'Primer ejercicio del día'}`,
+      contextSnapshot: {},
+    });
+    setExs(prev => [
+      ...prev,
+      {
+        exId: opt.id,
+        name: opt.name,
+        sets: exSets,
+        reps: exReps,
+        weight: null,
+        muscle: opt.muscle,
+        gifUrl: opt.gifUrl,
+        plannedSets: 0,
+        seId: created.sessionExerciseId,
+        extra: true,
+      },
+    ]);
+    setSeIdByIndex(prev => ({ ...prev, [Object.keys(prev).length]: created.sessionExerciseId }));
+    setShowAddEx(false);
+    setAddExReason('');
+    setAddExComment('');
+  };
 
   // Crear ejercicio propio desde la sesión: va a la biblioteca (y a la
   // compartida vía createCustomExercise) y se agrega EXTRA a la sesión.
-  const createCustomForSession = async (draft: { name:string; equipment:string; muscles:string[]; description:string }, opts?: { confirmDuplicate?: boolean }) => {
-    if(!session) {return}
-    const bodyByMuscle: Record<string,string> = { quads:'legs', hamstrings:'legs', glutes:'legs', calves:'legs', pectorals:'chest', lats:'back', 'upper-back':'back', traps:'back', spine:'back', abs:'core', delts:'shoulders', biceps:'arms', triceps:'arms', cardio:'cardio' }
-    const primary = draft.muscles[0]
-    const secs = draft.muscles.slice(1)
-    const secPct = secs.length>0? Math.floor(30/secs.length) : 0
-    const { createCustomExercise } = await import('@/services/training/customExercises')
-    const created = await createCustomExercise({
-      name: draft.name, description: draft.description,
-      bodyPart: bodyByMuscle[primary] || 'core', muscle: primary,
-      secondaryMuscles: secs, primaryPct: 100 - secPct*secs.length, secondaryPcts: secs.map(()=>secPct),
-      category: 'strength', equipment: draft.equipment,
-    }, opts)
-    const { addExtraExercise, logEvent } = await import('@/services/training/sessionStore')
-    const methodDef = methodIdRef.current ? getMethod(methodIdRef.current)?.defaults : undefined
-    const exSets = methodDef?.setsPerExercise ?? 3
-    const exReps = methodDef?.repsRange?.[1] ?? 10
-    const se = await addExtraExercise(session.sessionId, { exId: created.id, name: created.name, sets: exSets, reps: exReps, weight: null, muscle: created.muscle })
-    await logEvent(session.sessionId, 'EXERCISE_ADDED', { metadata: { reason: 'Ejercicio creado en sesión', comment: draft.description || undefined } }).catch(()=>null)
-    saveDecision({ date: today, type:'modify', exercise: created.name, reason:'EXTRA: ejercicio creado en sesión', contextSnapshot:{} })
-    setExs(prev => [...prev, { exId: created.id, name: created.name, sets: exSets, reps: exReps, weight: null, muscle: created.muscle, gifUrl: created.gifUrl || undefined, imageDataUrl: created.imageDataUrl, plannedSets: 0, seId: se.sessionExerciseId, extra: true }])
-    setSeIdByIndex(prev => ({ ...prev, [Object.keys(prev).length]: se.sessionExerciseId }))
-    setShowAddEx(false)
-  }
+  const createCustomForSession = async (
+    draft: { name: string; equipment: string; muscles: string[]; description: string },
+    opts?: { confirmDuplicate?: boolean }
+  ) => {
+    if (!session) {
+      return;
+    }
+    const bodyByMuscle: Record<string, string> = {
+      quads: 'legs',
+      hamstrings: 'legs',
+      glutes: 'legs',
+      calves: 'legs',
+      pectorals: 'chest',
+      lats: 'back',
+      'upper-back': 'back',
+      traps: 'back',
+      spine: 'back',
+      abs: 'core',
+      delts: 'shoulders',
+      biceps: 'arms',
+      triceps: 'arms',
+      cardio: 'cardio',
+    };
+    const primary = draft.muscles[0];
+    const secs = draft.muscles.slice(1);
+    const secPct = secs.length > 0 ? Math.floor(30 / secs.length) : 0;
+    const { createCustomExercise } = await import('@/services/training/customExercises');
+    const created = await createCustomExercise(
+      {
+        name: draft.name,
+        description: draft.description,
+        bodyPart: bodyByMuscle[primary] || 'core',
+        muscle: primary,
+        secondaryMuscles: secs,
+        primaryPct: 100 - secPct * secs.length,
+        secondaryPcts: secs.map(() => secPct),
+        category: 'strength',
+        equipment: draft.equipment,
+      },
+      opts
+    );
+    const { addExtraExercise, logEvent } = await import('@/services/training/sessionStore');
+    const methodDef = methodIdRef.current ? getMethod(methodIdRef.current)?.defaults : undefined;
+    const exSets = methodDef?.setsPerExercise ?? 3;
+    const exReps = methodDef?.repsRange?.[1] ?? 10;
+    const se = await addExtraExercise(session.sessionId, {
+      exId: created.id,
+      name: created.name,
+      sets: exSets,
+      reps: exReps,
+      weight: null,
+      muscle: created.muscle,
+    });
+    await logEvent(session.sessionId, 'EXERCISE_ADDED', {
+      metadata: { reason: 'Ejercicio creado en sesión', comment: draft.description || undefined },
+    }).catch(() => null);
+    saveDecision({
+      date: today,
+      type: 'modify',
+      exercise: created.name,
+      reason: 'EXTRA: ejercicio creado en sesión',
+      contextSnapshot: {},
+    });
+    setExs(prev => [
+      ...prev,
+      {
+        exId: created.id,
+        name: created.name,
+        sets: exSets,
+        reps: exReps,
+        weight: null,
+        muscle: created.muscle,
+        gifUrl: created.gifUrl || undefined,
+        imageDataUrl: created.imageDataUrl,
+        plannedSets: 0,
+        seId: se.sessionExerciseId,
+        extra: true,
+      },
+    ]);
+    setSeIdByIndex(prev => ({ ...prev, [Object.keys(prev).length]: se.sessionExerciseId }));
+    setShowAddEx(false);
+  };
 
   // (D) Fuente de verdad = sesión activa. Sin sesión activa, /entrenar no
   // ofrece creación (único punto: Inicio) y redirige a Inicio. Excepción: si ya
   // hay un resultado (COMPLETED/PARTIAL/CANCELLED) se conserva la pantalla.
-  const showsResult = sessionStatus==='COMPLETED' || sessionStatus==='PARTIAL'
-  if(redirectHome && !showsResult){ return <Navigate to="/" replace /> }
+  const showsResult = sessionStatus === 'COMPLETED' || sessionStatus === 'PARTIAL';
+  if (redirectHome && !showsResult) {
+    return <Navigate to="/" replace />;
+  }
 
   // Reanudación: sesión ACTIVA de otra fecha (continuar / finalizar / abandonar).
-  if(resumeBanner && !session){
+  if (resumeBanner && !session) {
     return (
       <div className="min-h-screen bg-transparent pb-24">
         <div className="w-full p-4 md:p-6 lg:p-8 sm:px-5 xl:px-10 space-y-4">
-          <div className="font-label-caps text-[10px] uppercase tracking-widest text-on-surface-variant">ENTRENAR · REANUDAR</div>
+          <div className="font-label-caps text-[10px] uppercase tracking-widest text-on-surface-variant">
+            ENTRENAR · REANUDAR
+          </div>
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-4 space-y-2">
-            <div className="font-body-md text-[15px] text-on-surface font-medium">Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).</div>
-            <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">{resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} · {resumeBanner.exerciseCount} ejercicios</div>
+            <div className="font-body-md text-[15px] text-on-surface font-medium">
+              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+            </div>
+            <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">
+              {resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} ·{' '}
+              {resumeBanner.exerciseCount} ejercicios
+            </div>
             <div className="flex gap-2">
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, false)} className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold">Continuar</button>
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, true)} className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Finalizar</button>
-              <button onClick={localAbandonResume} className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Abandonar</button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, false)}
+                className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
+              >
+                Continuar
+              </button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, true)}
+                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+              >
+                Finalizar
+              </button>
+              <button
+                onClick={localAbandonResume}
+                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+              >
+                Abandonar
+              </button>
             </div>
           </div>
         </div>
       </div>
-    )
+    );
   }
 
-  if(exs.length===0) {return (
-    <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 pb-24 w-full mx-auto sm:px-5 xl:px-6 2xl:px-8 space-y-4">
-      <p className="font-body-md text-[15px] text-on-surface">No se pudieron cargar los ejercicios de la sesión.</p>
-      {session? <button onClick={()=>{ void openAddExtra() }} className="px-4 py-2 rounded bg-primary text-on-primary">Agregar o crear ejercicio</button> : null}
-      <AddExtraModal show={showAddEx} onClose={()=>setShowAddEx(false)} options={addExOptions} reason={addExReason} setReason={setAddExReason} comment={addExComment} setComment={setAddExComment} onAdd={(opt)=>{ void confirmAddExtra(opt) }} onCreate={createCustomForSession} />
-    </div>
-  )}
-  if(sessionStatus==='COMPLETED' || sessionStatus==='PARTIAL') {return (
-    <div className="min-h-screen bg-transparent pb-24">
-      <div className="w-full p-4 md:p-6 lg:p-8 sm:px-5 xl:px-10 space-y-4">
-        <ResultPanel today={today} sessionStatus={sessionStatus} sessionId={sessionId} />
+  if (exs.length === 0) {
+    return (
+      <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 pb-24 w-full mx-auto sm:px-5 xl:px-6 2xl:px-8 space-y-4">
+        <p className="font-body-md text-[15px] text-on-surface">
+          No se pudieron cargar los ejercicios de la sesión.
+        </p>
+        {session ? (
+          <button
+            onClick={() => {
+              void openAddExtra();
+            }}
+            className="px-4 py-2 rounded bg-primary text-on-primary"
+          >
+            Agregar o crear ejercicio
+          </button>
+        ) : null}
+        <AddExtraModal
+          show={showAddEx}
+          onClose={() => setShowAddEx(false)}
+          options={addExOptions}
+          reason={addExReason}
+          setReason={setAddExReason}
+          comment={addExComment}
+          setComment={setAddExComment}
+          onAdd={opt => {
+            void confirmAddExtra(opt);
+          }}
+          onCreate={createCustomForSession}
+        />
       </div>
-    </div>
-  )}
+    );
+  }
+  if (sessionStatus === 'COMPLETED' || sessionStatus === 'PARTIAL') {
+    return (
+      <div className="min-h-screen bg-transparent pb-24">
+        <div className="w-full p-4 md:p-6 lg:p-8 sm:px-5 xl:px-10 space-y-4">
+          <ResultPanel today={today} sessionStatus={sessionStatus} sessionId={sessionId} />
+        </div>
+      </div>
+    );
+  }
 
   // Modales compartidos por la presentación desktop y mobile (misma lógica).
   const sessionModals = (
     <>
-      <ModifyModal show={showModify && !!cur} onClose={()=>setShowModify(false)} exerciseName={cur?.name||''} mod={mod} setMod={setMod} onApply={async ()=>{
-        const { generatePlannedSets } = await import('@/services/training/setPlanner')
-        // Empty string = sin peso/sin reps (null)
-        const baseWeight = mod.weight === '' ? null : Number(mod.weight)
-        const baseReps = mod.reps === '' ? 0 : Number(mod.reps)
-        const newPlannedSets = generatePlannedSets({
-          sets: mod.sets,
-          baseWeight: baseWeight ?? 0,
-          baseReps,
-          seriesType: mod.seriesType || 'Normal',
-        })
-        setExs(prev => prev.map((ex, i) => i === current ? { ...ex, weight: baseWeight, reps: baseReps, sets: mod.sets, plannedSets: mod.sets, plannedSetValues: newPlannedSets } : ex))
-        const seId = seIdByIndex[current]
-        if(seId){
-          const se = await db.sessionExercises.get(seId).catch(()=>null)
-          if(se){
-            const { resolveSetType } = await import('@/services/training/setPlanner')
-            await db.sessionExercises.put({ ...se, plannedSetCount: mod.sets, plannedSets: newPlannedSets, seriesType: resolveSetType(mod.seriesType), updatedAt: new Date().toISOString() })
-            // Actualizar solo SetRecords PENDING, no tocar COMPLETED.
-            const records = await db.setRecords.where('sessionExerciseId').equals(se.sessionExerciseId).toArray().catch(()=>[])
-            for(const ps of newPlannedSets){
-              const existing = records.find(r=> r.order === ps.order)
-              if(existing && existing.status === 'PENDING'){
-                await db.setRecords.put({ ...existing, plannedReps: ps.reps, plannedWeight: ps.weight, actualWeight: null, setType: ps.setType, updatedAt: new Date().toISOString() })
-              } else if(!existing){
-                const { setRecordIdFor } = await import('@/services/training/domain')
-                const nid = setRecordIdFor(se.sessionExerciseId, ps.order)
-                await db.setRecords.put({ setRecordId: nid, sessionId: se.sessionId, sessionExerciseId: se.sessionExerciseId, exerciseId: se.exerciseId, order: ps.order, setType: ps.setType, plannedReps: ps.reps, plannedWeight: ps.weight, actualReps: ps.reps, actualWeight: null, status: 'PENDING', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
+      <ModifyModal
+        show={showModify && !!cur}
+        onClose={() => setShowModify(false)}
+        exerciseName={cur?.name || ''}
+        mod={mod}
+        setMod={setMod}
+        onApply={async () => {
+          const { generatePlannedSets } = await import('@/services/training/setPlanner');
+          // Empty string = sin peso/sin reps (null)
+          const baseWeight = mod.weight === '' ? null : Number(mod.weight);
+          const baseReps = mod.reps === '' ? 0 : Number(mod.reps);
+          const newPlannedSets = generatePlannedSets({
+            sets: mod.sets,
+            baseWeight: baseWeight ?? 0,
+            baseReps,
+            seriesType: mod.seriesType || 'Normal',
+          });
+          setExs(prev =>
+            prev.map((ex, i) =>
+              i === current
+                ? {
+                    ...ex,
+                    weight: baseWeight,
+                    reps: baseReps,
+                    sets: mod.sets,
+                    plannedSets: mod.sets,
+                    plannedSetValues: newPlannedSets,
+                  }
+                : ex
+            )
+          );
+          const seId = seIdByIndex[current];
+          if (seId) {
+            const se = await db.sessionExercises.get(seId).catch(() => null);
+            if (se) {
+              const { resolveSetType } = await import('@/services/training/setPlanner');
+              await db.sessionExercises.put({
+                ...se,
+                plannedSetCount: mod.sets,
+                plannedSets: newPlannedSets,
+                seriesType: resolveSetType(mod.seriesType),
+                updatedAt: new Date().toISOString(),
+              });
+              // Actualizar solo SetRecords PENDING, no tocar COMPLETED.
+              const records = await db.setRecords
+                .where('sessionExerciseId')
+                .equals(se.sessionExerciseId)
+                .toArray()
+                .catch(() => []);
+              for (const ps of newPlannedSets) {
+                const existing = records.find(r => r.order === ps.order);
+                if (existing && existing.status === 'PENDING') {
+                  await db.setRecords.put({
+                    ...existing,
+                    plannedReps: ps.reps,
+                    plannedWeight: ps.weight,
+                    actualWeight: null,
+                    setType: ps.setType,
+                    updatedAt: new Date().toISOString(),
+                  });
+                } else if (!existing) {
+                  const { setRecordIdFor } = await import('@/services/training/domain');
+                  const nid = setRecordIdFor(se.sessionExerciseId, ps.order);
+                  await db.setRecords.put({
+                    setRecordId: nid,
+                    sessionId: se.sessionId,
+                    sessionExerciseId: se.sessionExerciseId,
+                    exerciseId: se.exerciseId,
+                    order: ps.order,
+                    setType: ps.setType,
+                    plannedReps: ps.reps,
+                    plannedWeight: ps.weight,
+                    actualReps: ps.reps,
+                    actualWeight: null,
+                    status: 'PENDING',
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                  });
+                }
               }
+              const { prunePendingSetRecords } = await import('@/services/training/sessionStore');
+              await prunePendingSetRecords(
+                se.sessionExerciseId,
+                newPlannedSets.map(ps => ps.order)
+              );
             }
-            const { prunePendingSetRecords } = await import('@/services/training/sessionStore')
-            await prunePendingSetRecords(se.sessionExerciseId, newPlannedSets.map(ps=> ps.order))
           }
-        }
-        saveDecision({ date: today, type:'modify', exercise: cur!.name, reason:`Modificado a ${mod.weight}kg × ${mod.reps} × ${mod.sets}`, contextSnapshot:{mod}})
-        setShowModify(false)
-      }} />
+          saveDecision({
+            date: today,
+            type: 'modify',
+            exercise: cur!.name,
+            reason: `Modificado a ${mod.weight}kg × ${mod.reps} × ${mod.sets}`,
+            contextSnapshot: { mod },
+          });
+          setShowModify(false);
+        }}
+      />
 
-      <ViewerModal viewer={viewer} onClose={()=>setViewer(null)} />
+      <ViewerModal viewer={viewer} onClose={() => setViewer(null)} />
 
-      <SwapModal show={showSwap} onClose={()=>{setShowSwap(false); setSwapOptions([])}} muscleName={cur?.muscle} swapLoading={swapLoading} swapOptions={swapOptions} swapExplain={swapExplain} setSwapExplain={setSwapExplain} onSwap={handleSwap} swapReason={swapReason} setSwapReason={setSwapReason} swapComment={swapComment} setSwapComment={setSwapComment} />
+      <SwapModal
+        show={showSwap}
+        onClose={() => {
+          setShowSwap(false);
+          setSwapOptions([]);
+        }}
+        muscleName={cur?.muscle}
+        swapLoading={swapLoading}
+        swapOptions={swapOptions}
+        swapExplain={swapExplain}
+        setSwapExplain={setSwapExplain}
+        onSwap={handleSwap}
+        swapReason={swapReason}
+        setSwapReason={setSwapReason}
+        swapComment={swapComment}
+        setSwapComment={setSwapComment}
+      />
 
-      <SkipReasonModal show={showSkipReason} onClose={()=>setShowSkipReason(false)} exerciseName={cur?.name} skipReason={skipReason} setSkipReason={setSkipReason} onConfirm={confirmSkip} />
+      <SkipReasonModal
+        show={showSkipReason}
+        onClose={() => setShowSkipReason(false)}
+        exerciseName={cur?.name}
+        skipReason={skipReason}
+        setSkipReason={setSkipReason}
+        onConfirm={confirmSkip}
+      />
 
-      <CancelModal show={showCancel} onClose={()=>setShowCancel(false)} reason={cancelReason} setReason={setCancelReason} comment={cancelComment} setComment={setCancelComment} onConfirm={confirmCancel} />
+      <CancelModal
+        show={showCancel}
+        onClose={() => setShowCancel(false)}
+        reason={cancelReason}
+        setReason={setCancelReason}
+        comment={cancelComment}
+        setComment={setCancelComment}
+        onConfirm={confirmCancel}
+      />
 
-      <AbandonModal show={showAbandon} onClose={()=>setShowAbandon(false)} reason={abandonReason} setReason={setAbandonReason} comment={abandonComment} setComment={setAbandonComment} onConfirm={confirmAbandon} />
+      <AbandonModal
+        show={showAbandon}
+        onClose={() => setShowAbandon(false)}
+        reason={abandonReason}
+        setReason={setAbandonReason}
+        comment={abandonComment}
+        setComment={setAbandonComment}
+        onConfirm={confirmAbandon}
+      />
 
-      <EarlyFinishModal show={showEarlyFinish} onClose={()=>setShowEarlyFinish(false)} comment={earlyFinishComment} setComment={setEarlyFinishComment} onConfirm={confirmEarlyFinish} isSaving={isSaving} />
+      <EarlyFinishModal
+        show={showEarlyFinish}
+        onClose={() => setShowEarlyFinish(false)}
+        comment={earlyFinishComment}
+        setComment={setEarlyFinishComment}
+        onConfirm={confirmEarlyFinish}
+        isSaving={isSaving}
+      />
 
-      <AddExtraModal show={showAddEx} onClose={()=>setShowAddEx(false)} options={addExOptions} reason={addExReason} setReason={setAddExReason} comment={addExComment} setComment={setAddExComment} onAdd={confirmAddExtra} onCreate={createCustomForSession} />
-      <FinishModal show={showFinishModal} onClose={()=>setShowFinishModal(false)} summary={computeSummary()} rutinaName={rutinaName} weekNumber={weekNumber} plannedDayN={plannedDayN} plannedName={plannedName} actualDayN={actualDayN} dayName={dayName} exs={exs} logs={logs} pendingReasons={pendingReasons} setPendingReasons={setPendingReasons} skipReasons={skipReasons} musclePct={musclePct} volumeAlerts={volumeAlerts} progressLines={progressLines} finishSurvey={finishSurvey} setFinishSurvey={setFinishSurvey} finishError={finishError} isSaving={isSaving} onConfirm={confirmFinish} session={session} sessionId={sessionId} setSession={setSession} setSessionStatus={setSessionStatus} />
+      <AddExtraModal
+        show={showAddEx}
+        onClose={() => setShowAddEx(false)}
+        options={addExOptions}
+        reason={addExReason}
+        setReason={setAddExReason}
+        comment={addExComment}
+        setComment={setAddExComment}
+        onAdd={confirmAddExtra}
+        onCreate={createCustomForSession}
+      />
+      <FinishModal
+        show={showFinishModal}
+        onClose={() => setShowFinishModal(false)}
+        summary={computeSummary()}
+        rutinaName={rutinaName}
+        weekNumber={weekNumber}
+        plannedDayN={plannedDayN}
+        plannedName={plannedName}
+        actualDayN={actualDayN}
+        dayName={dayName}
+        exs={exs}
+        logs={logs}
+        pendingReasons={pendingReasons}
+        setPendingReasons={setPendingReasons}
+        skipReasons={skipReasons}
+        musclePct={musclePct}
+        volumeAlerts={volumeAlerts}
+        progressLines={progressLines}
+        finishSurvey={finishSurvey}
+        setFinishSurvey={setFinishSurvey}
+        finishError={finishError}
+        isSaving={isSaving}
+        onConfirm={confirmFinish}
+        session={session}
+        sessionId={sessionId}
+        setSession={setSession}
+        setSessionStatus={setSessionStatus}
+      />
 
       {/* Variant Picker Modal: solo ante sustitución explícita con contexto válido */}
       {showVariantPicker && variantContext && (
@@ -1580,55 +2935,108 @@ const exercises: SessionEx[] = seList.map((se) => {
           context={variantContext}
           userProfile={null}
           onSelectVariant={handleVariantSelect}
-          onClose={() => { setShowVariantPicker(false); setVariantContext(null) }}
+          onClose={() => {
+            setShowVariantPicker(false);
+            setVariantContext(null);
+          }}
         />
       )}
     </>
-  )
+  );
 
   // Presentación mobile "Gym Mode": mismo estado, mismos handlers, misma sesión.
-  const curBlock = supersetBlock(current)
-  const blockNumber = curBlock ? supersetNumber(curBlock[0]) : 0
+  const curBlock = supersetBlock(current);
+  const blockNumber = curBlock ? supersetNumber(curBlock[0]) : 0;
   if (isMobile) {
     return (
       <div className="space-y-2">
         {restOverlay}
         {resumeBanner && (
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
-            <div className="text-[13px] text-on-surface font-medium">Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).</div>
-              <div className="font-label-caps text-[11px] uppercase text-on-surface-variant tracking-wider">{resumeBanner.routineName} — {resumeBanner.dayName} · {resumeBanner.exerciseCount} ejercicios</div>
+            <div className="text-[13px] text-on-surface font-medium">
+              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+            </div>
+            <div className="font-label-caps text-[11px] uppercase text-on-surface-variant tracking-wider">
+              {resumeBanner.routineName} — {resumeBanner.dayName} · {resumeBanner.exerciseCount}{' '}
+              ejercicios
+            </div>
             <div className="flex gap-2">
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, false)} className="flex-1 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[11px] uppercase font-bold">Continuar</button>
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, true)} className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant">Finalizar</button>
-              <button onClick={localAbandonResume} className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant">Abandonar</button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, false)}
+                className="flex-1 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[11px] uppercase font-bold"
+              >
+                Continuar
+              </button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, true)}
+                className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant"
+              >
+                Finalizar
+              </button>
+              <button
+                onClick={localAbandonResume}
+                className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant"
+              >
+                Abandonar
+              </button>
             </div>
           </div>
         )}
 
         <section className="domain-training rounded-xl border border-outline-variant/40 bg-surface-container/70 backdrop-blur-md p-3 space-y-2">
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 rounded-lg bg-accent/10 border border-accent/40 text-accent font-label-caps text-[10px] uppercase tracking-widest">ENTRENAR · {rutinaName}</span>
+            <span className="px-2 py-0.5 rounded-lg bg-accent/10 border border-accent/40 text-accent font-label-caps text-[10px] uppercase tracking-widest">
+              ENTRENAR · {rutinaName}
+            </span>
             <span className="font-metric-mobile text-[11px] text-outline">Sem {weekNumber}</span>
           </div>
-          <h1 className="font-headline-lg text-2xl font-semibold text-on-surface tracking-tight">{dayName}</h1>
+          <h1 className="font-headline-lg text-2xl font-semibold text-on-surface tracking-tight">
+            {dayName}
+          </h1>
           <div className="flex items-center gap-2">
-            <span className="font-metric-mobile text-[12px] text-on-surface-variant">{Object.keys(done).length}/{exs.length} ej · {completedSets}/{totalSets} series</span>
-            {(sessionStatus==='IN_PROGRESS' || sessionStatus==='PAUSED') && (
-              <button onClick={togglePause} className={`ml-auto min-h-[44px] px-3 rounded-full border font-label-caps text-[10px] uppercase ${sessionStatus==='PAUSED' ? 'bg-secondary-container/20 border-secondary/30 text-secondary' : 'bg-primary-container/20 border-primary/30 text-primary'}`}>{sessionStatus==='PAUSED' ? 'Reanudar' : 'Pausar'}</button>
+            <span className="font-metric-mobile text-[12px] text-on-surface-variant">
+              {Object.keys(done).length}/{exs.length} ej · {completedSets}/{totalSets} series
+            </span>
+            {(sessionStatus === 'IN_PROGRESS' || sessionStatus === 'PAUSED') && (
+              <button
+                onClick={togglePause}
+                className={`ml-auto min-h-[44px] px-3 rounded-full border font-label-caps text-[10px] uppercase ${sessionStatus === 'PAUSED' ? 'bg-secondary-container/20 border-secondary/30 text-secondary' : 'bg-primary-container/20 border-primary/30 text-primary'}`}
+              >
+                {sessionStatus === 'PAUSED' ? 'Reanudar' : 'Pausar'}
+              </button>
             )}
           </div>
           <div className="w-full bg-surface-container-lowest h-2 rounded-full overflow-hidden flex gap-1 p-0.5 border border-outline-variant/40">
-            {exs.map((_,i)=> <div key={i} className={`h-full rounded-full transition-all ${done[i]?'bg-primary': i===current?'bg-secondary animate-pulse':'bg-surface-container-high'}`} style={{flex:1}} />)}
+            {exs.map((_, i) => (
+              <div
+                key={i}
+                className={`h-full rounded-full transition-all ${done[i] ? 'bg-primary' : i === current ? 'bg-secondary animate-pulse' : 'bg-surface-container-high'}`}
+                style={{ flex: 1 }}
+              />
+            ))}
           </div>
         </section>
 
-        {(restFlash && restSec===0) || (restBetweenExFlash && restBetweenExSec===0) ? (
-          <button onClick={()=> { if(restFlash) {dismissFlash()} if(restBetweenExFlash) {dismissFlashBetweenEx()} }} className="w-full flex items-center justify-center gap-2 text-[14px] text-on-surface border border-secondary/40 rounded p-2">
-            <Check size={14}/> {restBetweenExFlash && restBetweenExSec===0 ? 'Descanso entre ejercicios terminado — a entrenar' : 'Descanso terminado — a entrenar'}
+        {(restFlash && restSec === 0) || (restBetweenExFlash && restBetweenExSec === 0) ? (
+          <button
+            onClick={() => {
+              if (restFlash) {
+                dismissFlash();
+              }
+              if (restBetweenExFlash) {
+                dismissFlashBetweenEx();
+              }
+            }}
+            className="w-full flex items-center justify-center gap-2 text-[14px] text-on-surface border border-secondary/40 rounded p-2"
+          >
+            <Check size={14} />{' '}
+            {restBetweenExFlash && restBetweenExSec === 0
+              ? 'Descanso entre ejercicios terminado — a entrenar'
+              : 'Descanso terminado — a entrenar'}
           </button>
         ) : null}
 
-        {!restOverlay && painQueue.length>0 && exs[painQueue[0]] && (
+        {!restOverlay && painQueue.length > 0 && exs[painQueue[0]] && (
           <ExercisePainPrompt
             // key: cada ejercicio de la cola monta una instancia nueva (si no,
             // la anterior conserva answer='no' y no pinta los botones).
@@ -1643,22 +3051,58 @@ const exercises: SessionEx[] = seList.map((se) => {
           <div className="domain-training rounded-xl border border-secondary/40 bg-surface-container-low/70 backdrop-blur-md overflow-hidden">
             <div className="p-3 border-b border-outline-variant/30 space-y-2">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-2 py-0.5 rounded bg-accent/10 border border-accent/40 font-label-caps text-[10px] text-accent uppercase font-semibold">EJERCICIO {current+1} DE {exs.length}</span>
-                {curBlock && <span className="px-2 py-0.5 rounded bg-secondary/10 border border-secondary/40 font-label-caps text-[10px] text-secondary uppercase font-semibold">SUPERSERIE {(cur.supersetOrder ?? 0)+1}/{curBlock.length}</span>}
+                <span className="px-2 py-0.5 rounded bg-accent/10 border border-accent/40 font-label-caps text-[10px] text-accent uppercase font-semibold">
+                  EJERCICIO {current + 1} DE {exs.length}
+                </span>
+                {curBlock && (
+                  <span className="px-2 py-0.5 rounded bg-secondary/10 border border-secondary/40 font-label-caps text-[10px] text-secondary uppercase font-semibold">
+                    SUPERSERIE {(cur.supersetOrder ?? 0) + 1}/{curBlock.length}
+                  </span>
+                )}
                 <span className="text-outline text-[12px]">• {cur.sets} series</span>
-                {done[current] && <span className="px-2 py-0.5 rounded bg-accent/15 border border-accent/40 font-label-caps text-[10px] text-accent uppercase font-semibold">Completado</span>}
-                {cur.replaced && <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">Reemplazado</span>}
-                {cur.extra && <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">Extra</span>}
+                {done[current] && (
+                  <span className="px-2 py-0.5 rounded bg-accent/15 border border-accent/40 font-label-caps text-[10px] text-accent uppercase font-semibold">
+                    Completado
+                  </span>
+                )}
+                {cur.replaced && (
+                  <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">
+                    Reemplazado
+                  </span>
+                )}
+                {cur.extra && (
+                  <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">
+                    Extra
+                  </span>
+                )}
               </div>
               <h2 className="font-headline-md text-xl text-on-surface">{cur.name}</h2>
               <div className="flex items-center gap-2 flex-wrap">
-                {cur.muscle && <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">{cur.muscle}</span>}
-                {(cur.weight ?? 0) > 0 && <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">Plan {cur.weight}kg × {cur.reps}</span>}
-                <span className="px-2 py-0.5 rounded-full bg-secondary-container/20 border border-secondary/30 font-label-caps text-[10px] text-secondary uppercase">Serie {Math.min(doneInCur, cur.sets)}/{cur.sets}</span>
-                {lastExec && lastExec.date && <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">Última {lastExec.date}</span>}
+                {cur.muscle && (
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                    {cur.muscle}
+                  </span>
+                )}
+                {(cur.weight ?? 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                    Plan {cur.weight}kg × {cur.reps}
+                  </span>
+                )}
+                <span className="px-2 py-0.5 rounded-full bg-secondary-container/20 border border-secondary/30 font-label-caps text-[10px] text-secondary uppercase">
+                  Serie {Math.min(doneInCur, cur.sets)}/{cur.sets}
+                </span>
+                {lastExec && lastExec.date && (
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                    Última {lastExec.date}
+                  </span>
+                )}
               </div>
               <div className="flex gap-2 pt-1 justify-end">
-                <button onClick={openViewer} aria-label="Ver GIF del ejercicio" className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-secondary font-label-caps text-[10px] uppercase">
+                <button
+                  onClick={openViewer}
+                  aria-label="Ver GIF del ejercicio"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-secondary font-label-caps text-[10px] uppercase"
+                >
                   <SemanticIcon name="visibility" size={18} className="text-[18px]" />
                   Ver ejercicio
                 </button>
@@ -1666,65 +3110,124 @@ const exercises: SessionEx[] = seList.map((se) => {
             </div>
 
             {curBlock && (
-              <SupersetPanel blockNumber={blockNumber} block={curBlock} current={current} exercises={exs} logs={logs} done={done} />
+              <SupersetPanel
+                blockNumber={blockNumber}
+                block={curBlock}
+                current={current}
+                exercises={exs}
+                logs={logs}
+                done={done}
+              />
             )}
 
             {safetyAlert && (
-              <div className={`mx-3 mt-3 rounded border p-3 flex items-start gap-2 ${safetyAlert.severity==='critical' ? 'bg-error/10 border-error' : 'bg-secondary-container/20 border-secondary/30'}`}>
-                <AlertTriangle size={14} className={`mt-0.5 shrink-0 ${safetyAlert.severity==='critical'?'text-error':'text-secondary'}`}/>
+              <div
+                className={`mx-3 mt-3 rounded border p-3 flex items-start gap-2 ${safetyAlert.severity === 'critical' ? 'bg-error/10 border-error' : 'bg-secondary-container/20 border-secondary/30'}`}
+              >
+                <AlertTriangle
+                  size={14}
+                  className={`mt-0.5 shrink-0 ${safetyAlert.severity === 'critical' ? 'text-error' : 'text-secondary'}`}
+                />
                 <div className="text-[13px] text-on-surface">
                   <span className="font-medium">{safetyAlert.message}</span>
-                  {safetyAlert.referral && <span className="font-label-caps text-[10px] uppercase text-on-surface-variant"> Consultá con {safetyAlert.referral}.</span>}
+                  {safetyAlert.referral && (
+                    <span className="font-label-caps text-[10px] uppercase text-on-surface-variant">
+                      {' '}
+                      Consultá con {safetyAlert.referral}.
+                    </span>
+                  )}
                 </div>
               </div>
             )}
-
-            {showMore && (<>
-            <div className="px-3 py-2.5 bg-surface-container border-b border-outline-variant/30 flex items-center gap-2.5">
-              <SemanticIcon name="lightbulb" className="text-secondary shrink-0" />
-              <p className="text-[12px] text-on-surface-variant min-w-0">
-                <strong className="text-secondary font-medium">Clave:</strong>{' '}
-                {coach ? (coach.suggested_weight ? `${coach.suggested_weight}kg — ${coach.reason}` : coach.reason) : `Vamos con ${cur.weight ?? 0}kg × ${cur.reps}.`}
-              </p>
-              <button onClick={()=>setShowWhy(s=>!s)} className="ml-auto shrink-0 min-h-[44px] min-w-[44px] px-2 font-label-caps text-[10px] text-secondary underline">¿Por qué?</button>
-            </div>
-            {showWhy && (
-              <div className="px-3 py-2 bg-surface-container-high/30 border-b border-outline-variant/30">
-                <p className="text-[12px] text-on-surface-variant italic">{coach?.factors?.join(' · ') || 'Volumen y técnica estables.'}</p>
-              </div>
-            )}
-
-            {painAlert && (
-              <div className="mx-3 mt-3 rounded bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
-                <div className="text-[13px] text-on-surface font-medium">La última vez registraste molestias en {painAlert.zone}. ¿Cómo está hoy?</div>
-                <div className="flex gap-1">
-                  <input value={painAns} onChange={e=>setPainAns(e.target.value)} placeholder="Bien / sigue molestando…" maxLength={200} className="flex-1 min-h-[44px] bg-surface-container border border-outline-variant rounded p-2 text-[13px] text-on-surface"/>
-                  <button onClick={async()=>{ const v=painAns.trim(); if(!v) {return;} const { saveAnswer } = await import('@/services/ai/coachMemory'); await saveAnswer(`pain:${painAlert.zone.toLowerCase()}`, `¿Cómo está hoy la molestia en ${painAlert.zone}?`, v); dismissPainAlert(); setPainAns(''); runSafetyCheck() }} className="px-3 min-h-[44px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold">Guardar</button>
-                </div>
-              </div>
-            )}
-            </>)}
 
             {showMore && (
-            <div className="px-3 py-2">
-              <PainToggle
-                sessionId={sessionId}
-                exerciseId={cur.exId}
-                exerciseName={cur.name}
-                initialLevel="none"
-                onOpenVariants={(level, zone) => {
-                  if (!cur) {return}
-                  const context: VariantContext = {
-                    originalExerciseId: cur.exId,
-                    reason: 'pain',
-                    painZone: zone || cur.name,
-                    painLevel: level === 'none' ? undefined : level,
-                  }
-                  setVariantContext(context)
-                  setShowVariantPicker(true)
-                }}
-              />
-            </div>
+              <>
+                <div className="px-3 py-2.5 bg-surface-container border-b border-outline-variant/30 flex items-center gap-2.5">
+                  <SemanticIcon name="lightbulb" className="text-secondary shrink-0" />
+                  <p className="text-[12px] text-on-surface-variant min-w-0">
+                    <strong className="text-secondary font-medium">Clave:</strong>{' '}
+                    {coach
+                      ? coach.suggested_weight
+                        ? `${coach.suggested_weight}kg — ${coach.reason}`
+                        : coach.reason
+                      : `Vamos con ${cur.weight ?? 0}kg × ${cur.reps}.`}
+                  </p>
+                  <button
+                    onClick={() => setShowWhy(s => !s)}
+                    className="ml-auto shrink-0 min-h-[44px] min-w-[44px] px-2 font-label-caps text-[10px] text-secondary underline"
+                  >
+                    ¿Por qué?
+                  </button>
+                </div>
+                {showWhy && (
+                  <div className="px-3 py-2 bg-surface-container-high/30 border-b border-outline-variant/30">
+                    <p className="text-[12px] text-on-surface-variant italic">
+                      {coach?.factors?.join(' · ') || 'Volumen y técnica estables.'}
+                    </p>
+                  </div>
+                )}
+
+                {painAlert && (
+                  <div className="mx-3 mt-3 rounded bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
+                    <div className="text-[13px] text-on-surface font-medium">
+                      La última vez registraste molestias en {painAlert.zone}. ¿Cómo está hoy?
+                    </div>
+                    <div className="flex gap-1">
+                      <input
+                        value={painAns}
+                        onChange={e => setPainAns(e.target.value)}
+                        placeholder="Bien / sigue molestando…"
+                        maxLength={200}
+                        className="flex-1 min-h-[44px] bg-surface-container border border-outline-variant rounded p-2 text-[13px] text-on-surface"
+                      />
+                      <button
+                        onClick={async () => {
+                          const v = painAns.trim();
+                          if (!v) {
+                            return;
+                          }
+                          const { saveAnswer } = await import('@/services/ai/coachMemory');
+                          await saveAnswer(
+                            `pain:${painAlert.zone.toLowerCase()}`,
+                            `¿Cómo está hoy la molestia en ${painAlert.zone}?`,
+                            v
+                          );
+                          dismissPainAlert();
+                          setPainAns('');
+                          runSafetyCheck();
+                        }}
+                        className="px-3 min-h-[44px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
+                      >
+                        Guardar
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+
+            {showMore && (
+              <div className="px-3 py-2">
+                <PainToggle
+                  sessionId={sessionId}
+                  exerciseId={cur.exId}
+                  exerciseName={cur.name}
+                  initialLevel="none"
+                  onOpenVariants={(level, zone) => {
+                    if (!cur) {
+                      return;
+                    }
+                    const context: VariantContext = {
+                      originalExerciseId: cur.exId,
+                      reason: 'pain',
+                      painZone: zone || cur.name,
+                      painLevel: level === 'none' ? undefined : level,
+                    };
+                    setVariantContext(context);
+                    setShowVariantPicker(true);
+                  }}
+                />
+              </div>
             )}
 
             <div className="p-3">
@@ -1736,11 +3239,19 @@ const exercises: SessionEx[] = seList.map((se) => {
                 plannedReps={cur.reps}
                 plannedWeight={cur.weight}
                 plannedSets={cur.plannedSetValues}
-                planMeta={{ restSec: cur.restSec, tempo: cur.tempo, rir: cur.rir, rpe: cur.rpe, notes: cur.notes }}
-                onComplete={(si,w,r,neg,obs,loadText,modeR)=> handleSetDone(si,w,r,neg,obs,loadText,modeR)}
-                onSkipSet={(si)=> skipSetRow(si)}
+                planMeta={{
+                  restSec: cur.restSec,
+                  tempo: cur.tempo,
+                  rir: cur.rir,
+                  rpe: cur.rpe,
+                  notes: cur.notes,
+                }}
+                onComplete={(si, w, r, neg, obs, loadText, modeR) =>
+                  handleSetDone(si, w, r, neg, obs, loadText, modeR)
+                }
+                onSkipSet={si => skipSetRow(si)}
                 onAddSet={addSetRow}
-                logs={logs[current]||[]}
+                logs={logs[current] || []}
                 initialCompleted={tableInitial.completed}
                 initialSkipped={tableInitial.skipped}
               />
@@ -1749,7 +3260,12 @@ const exercises: SessionEx[] = seList.map((se) => {
             {!done[current] && showMore && (
               <div className="px-3 pb-3 flex gap-2">
                 {/* Móvil: secundario; modificar vive en la tabla de series. */}
-                <button onClick={openAddExtra} className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Agregar ejercicio</button>
+                <button
+                  onClick={openAddExtra}
+                  className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+                >
+                  Agregar ejercicio
+                </button>
               </div>
             )}
 
@@ -1757,20 +3273,65 @@ const exercises: SessionEx[] = seList.map((se) => {
               <div className="mx-3 mb-3 rounded-lg border border-secondary/40 bg-secondary-container/15 p-3 flex items-center gap-3">
                 {restBetweenExSec > 0 || restBetweenExFlash ? (
                   <>
-                    <button onClick={()=> restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()} aria-label={restBetweenExPaused?'Reanudar descanso':'Pausar descanso'} className="font-metric-mobile text-[32px] leading-none font-semibold text-on-surface tabular-nums">{Math.floor(restBetweenExSec/60)}:{String(restBetweenExSec%60).padStart(2,'0')}</button>
-                    <span className="font-label-caps text-[10px] text-secondary tracking-widest">{restBetweenExPaused ? 'PAUSADO' : (restBetweenKind==='block' ? 'DESCANSO DE BLOQUE' : restBetweenKind==='ss' ? 'DESCANSO SUPERSERIE' : 'DESCANSO ENTRE EJERCICIOS')}</span>
+                    <button
+                      onClick={() =>
+                        restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()
+                      }
+                      aria-label={restBetweenExPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                      className="font-metric-mobile text-[32px] leading-none font-semibold text-on-surface tabular-nums"
+                    >
+                      {Math.floor(restBetweenExSec / 60)}:
+                      {String(restBetweenExSec % 60).padStart(2, '0')}
+                    </button>
+                    <span className="font-label-caps text-[10px] text-secondary tracking-widest">
+                      {restBetweenExPaused
+                        ? 'PAUSADO'
+                        : restBetweenKind === 'block'
+                          ? 'DESCANSO DE BLOQUE'
+                          : restBetweenKind === 'ss'
+                            ? 'DESCANSO SUPERSERIE'
+                            : 'DESCANSO ENTRE EJERCICIOS'}
+                    </span>
                     <div className="ml-auto flex gap-1.5">
-                      <button onClick={()=>adjustRestBetweenEx(-15)} className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant">-15s</button>
-                      <button onClick={()=>adjustRestBetweenEx(30)} className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant">+30s</button>
+                      <button
+                        onClick={() => adjustRestBetweenEx(-15)}
+                        className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        onClick={() => adjustRestBetweenEx(30)}
+                        className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant"
+                      >
+                        +30s
+                      </button>
                     </div>
                   </>
                 ) : (
                   <>
-                    <button onClick={()=> restPaused ? resumeRest() : pauseRest()} aria-label={restPaused?'Reanudar descanso':'Pausar descanso'} className="font-metric-mobile text-[32px] leading-none font-semibold text-on-surface tabular-nums">{Math.floor(restSec/60)}:{String(restSec%60).padStart(2,'0')}</button>
-                    <span className="font-label-caps text-[10px] text-primary tracking-widest">{restPaused ? 'PAUSADO' : 'RESPIRA HONDO'}</span>
+                    <button
+                      onClick={() => (restPaused ? resumeRest() : pauseRest())}
+                      aria-label={restPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                      className="font-metric-mobile text-[32px] leading-none font-semibold text-on-surface tabular-nums"
+                    >
+                      {Math.floor(restSec / 60)}:{String(restSec % 60).padStart(2, '0')}
+                    </button>
+                    <span className="font-label-caps text-[10px] text-primary tracking-widest">
+                      {restPaused ? 'PAUSADO' : 'RESPIRA HONDO'}
+                    </span>
                     <div className="ml-auto flex gap-1.5">
-                      <button onClick={()=>adjustRest(-15)} className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant">-15s</button>
-                      <button onClick={()=>adjustRest(30)} className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant">+30s</button>
+                      <button
+                        onClick={() => adjustRest(-15)}
+                        className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        onClick={() => adjustRest(30)}
+                        className="min-h-[44px] px-3 rounded bg-surface-container border border-outline-variant text-[13px] text-on-surface-variant"
+                      >
+                        +30s
+                      </button>
                     </div>
                   </>
                 )}
@@ -1779,94 +3340,245 @@ const exercises: SessionEx[] = seList.map((se) => {
 
             <div className="px-3 pb-3 flex flex-col gap-2">
               {!done[current] && (
-                <button onClick={handleSkipWithReason} className="w-full min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Saltar</button>
+                <button
+                  onClick={handleSkipWithReason}
+                  className="w-full min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+                >
+                  Saltar
+                </button>
               )}
               <div className="flex gap-2">
-                <button onClick={()=>{ if(current>0){ goToExercise(current-1) } }} disabled={current===0} aria-label="Ejercicio anterior" className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold disabled:opacity-50">‹ Anterior</button>
-                {current < exs.length-1 && (
-                  <button onClick={()=>{ goToExercise(current+1) }} aria-label="Ejercicio siguiente" className="flex-1 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"><span className="inline-flex items-center justify-center gap-2"><Check size={14}/> Siguiente ›</span></button>
+                <button
+                  onClick={() => {
+                    if (current > 0) {
+                      goToExercise(current - 1);
+                    }
+                  }}
+                  disabled={current === 0}
+                  aria-label="Ejercicio anterior"
+                  className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold disabled:opacity-50"
+                >
+                  ‹ Anterior
+                </button>
+                {current < exs.length - 1 && (
+                  <button
+                    onClick={() => {
+                      goToExercise(current + 1);
+                    }}
+                    aria-label="Ejercicio siguiente"
+                    className="flex-1 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
+                  >
+                    <span className="inline-flex items-center justify-center gap-2">
+                      <Check size={14} /> Siguiente ›
+                    </span>
+                  </button>
                 )}
                 {/* Último ejercicio: finalizar vive SOLO en la barra inferior fija (pulgar). */}
               </div>
               {done[current] && showMore && (
-                <button onClick={()=> setDone((p)=>{ const n={...p}; delete n[current]; return n })} className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-outline"><span className="inline-flex items-center justify-center gap-1.5"><RotateCcw size={11}/> Desmarcar ejercicio</span></button>
+                <button
+                  onClick={() =>
+                    setDone(p => {
+                      const n = { ...p };
+                      delete n[current];
+                      return n;
+                    })
+                  }
+                  className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-outline"
+                >
+                  <span className="inline-flex items-center justify-center gap-1.5">
+                    <RotateCcw size={11} /> Desmarcar ejercicio
+                  </span>
+                </button>
               )}
             </div>
 
             {showMore && (
-            <div className="mx-3 mb-3 rounded bg-secondary-container/20 border border-secondary/30 p-2 flex gap-2 text-[12px] text-on-surface-variant">
-              <AlertTriangle size={14} className="text-secondary mt-0.5 shrink-0"/> Si hay dolor importante, detené y consultá profesional. Podés saltar el ejercicio.
-            </div>
+              <div className="mx-3 mb-3 rounded bg-secondary-container/20 border border-secondary/30 p-2 flex gap-2 text-[12px] text-on-surface-variant">
+                <AlertTriangle size={14} className="text-secondary mt-0.5 shrink-0" /> Si hay dolor
+                importante, detené y consultá profesional. Podés saltar el ejercicio.
+              </div>
             )}
           </div>
         )}
 
-        <button onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore} aria-label="Más opciones de la sesión" className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-on-surface-variant">{showMore ? '- Menos opciones' : '⋯ Más opciones'}</button>
+        <button
+          onClick={() => setShowMore(v => !v)}
+          aria-expanded={showMore}
+          aria-label="Más opciones de la sesión"
+          className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-on-surface-variant"
+        >
+          {showMore ? '- Menos opciones' : '⋯ Más opciones'}
+        </button>
 
-        {showMore && (<>
-        {coach && (
-          <div className="rounded-xl border border-secondary/30 bg-surface-container-high/40 p-3">
-            <span className="font-label-caps text-[10px] uppercase text-secondary font-semibold tracking-wider block">Voz del Mentor</span>
-            <p className="text-[14px] leading-snug text-on-surface mt-1 italic" style={{fontFamily: 'Inter, sans-serif'}}>"{coach.reason}"</p>
-          </div>
-        )}
+        {showMore && (
+          <>
+            {coach && (
+              <div className="rounded-xl border border-secondary/30 bg-surface-container-high/40 p-3">
+                <span className="font-label-caps text-[10px] uppercase text-secondary font-semibold tracking-wider block">
+                  Voz del Mentor
+                </span>
+                <p
+                  className="text-[14px] leading-snug text-on-surface mt-1 italic"
+                  style={{ fontFamily: 'Inter, sans-serif' }}
+                >
+                  "{coach.reason}"
+                </p>
+              </div>
+            )}
 
-        {exs.filter((_,i)=> i > current && !done[i]).length > 0 && (
-          <div className="rounded-xl border border-outline-variant/40 bg-surface-container p-3 space-y-1">
-            <h3 className="font-label-caps text-[10px] uppercase text-outline tracking-wider">Siguientes ejercicios</h3>
-            {exs.filter((_,i)=> i > current && !done[i]).map((ex, fi)=>{
-              const origIdx = exs.indexOf(ex)
-              return (
-                <button key={origIdx} onClick={()=>{ goToExercise(origIdx) }} className="w-full min-h-[44px] text-left flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/20 last:border-0">
-                  <span className="min-w-0">
-                    <span className="block text-[13px] text-on-surface">SIGUIENTE · EJERCICIO {fi+2} · {ex.name}</span>
-                    <span className="block font-label-caps text-[9px] text-outline">{ex.sets}×{ex.reps} · {ex.weight ?? 0}kg</span>
-                  </span>
-                  <SemanticIcon name="arrow_forward" size={18} className="text-secondary text-[18px] shrink-0" />
-                </button>
-              )
-            })}
-          </div>
-        )}
+            {exs.filter((_, i) => i > current && !done[i]).length > 0 && (
+              <div className="rounded-xl border border-outline-variant/40 bg-surface-container p-3 space-y-1">
+                <h3 className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
+                  Siguientes ejercicios
+                </h3>
+                {exs
+                  .filter((_, i) => i > current && !done[i])
+                  .map((ex, fi) => {
+                    const origIdx = exs.indexOf(ex);
+                    return (
+                      <button
+                        key={origIdx}
+                        onClick={() => {
+                          goToExercise(origIdx);
+                        }}
+                        className="w-full min-h-[44px] text-left flex items-center justify-between gap-2 py-1.5 border-b border-outline-variant/20 last:border-0"
+                      >
+                        <span className="min-w-0">
+                          <span className="block text-[13px] text-on-surface">
+                            SIGUIENTE · EJERCICIO {fi + 2} · {ex.name}
+                          </span>
+                          <span className="block font-label-caps text-[9px] text-outline">
+                            {ex.sets}×{ex.reps} · {ex.weight ?? 0}kg
+                          </span>
+                        </span>
+                        <SemanticIcon
+                          name="arrow_forward"
+                          size={18}
+                          className="text-secondary text-[18px] shrink-0"
+                        />
+                      </button>
+                    );
+                  })}
+              </div>
+            )}
 
-        {/* Progreso: vive en la cabecera (barra de segmentos) y en la barra
+            {/* Progreso: vive en la cabecera (barra de segmentos) y en la barra
             inferior fija — sin repetirlo en una tarjeta aparte. */}
 
-        <div className="flex gap-2">
-          <button aria-label="Cancelar sesión" onClick={openCancelModal} className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase">Cancelar sesión</button>
-          <button aria-label="Abandonar sesión" onClick={()=>{ setAbandonReason(''); setAbandonComment(''); setShowAbandon(true) }} className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase">Abandonar</button>
-        </div>
-        <button aria-label="Finalizar sesión anticipadamente" onClick={()=>{ setEarlyFinishComment(''); setShowEarlyFinish(true) }} className="w-full min-h-[44px] rounded bg-surface-container border border-secondary/40 text-secondary font-label-caps text-[10px] uppercase">Finalizar sesión anticipadamente</button>
-        </>)}
+            <div className="flex gap-2">
+              <button
+                aria-label="Cancelar sesión"
+                onClick={openCancelModal}
+                className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase"
+              >
+                Cancelar sesión
+              </button>
+              <button
+                aria-label="Abandonar sesión"
+                onClick={() => {
+                  setAbandonReason('');
+                  setAbandonComment('');
+                  setShowAbandon(true);
+                }}
+                className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase"
+              >
+                Abandonar
+              </button>
+            </div>
+            <button
+              aria-label="Finalizar sesión anticipadamente"
+              onClick={() => {
+                setEarlyFinishComment('');
+                setShowEarlyFinish(true);
+              }}
+              className="w-full min-h-[44px] rounded bg-surface-container border border-secondary/40 text-secondary font-label-caps text-[10px] uppercase"
+            >
+              Finalizar sesión anticipadamente
+            </button>
+          </>
+        )}
 
         <div style={{ height: MOBILE_NAV_OFFSET }} aria-hidden="true"></div>
 
         {/* Barra fija inferior: FINALIZAR / descanso (Gym Mode) */}
-        {(sessionStatus==='READY' || sessionStatus==='IN_PROGRESS' || sessionStatus==='PAUSED' || sessionStatus==='COMPLETING') && (
-          <div style={{ bottom: MOBILE_NAV_OFFSET }} className="fixed left-0 right-0 z-40 bg-surface-container/95 backdrop-blur-sm border-t border-outline-variant/50 pl-[14px] pr-20 py-3 flex items-center gap-2.5">
+        {(sessionStatus === 'READY' ||
+          sessionStatus === 'IN_PROGRESS' ||
+          sessionStatus === 'PAUSED' ||
+          sessionStatus === 'COMPLETING') && (
+          <div
+            style={{ bottom: MOBILE_NAV_OFFSET }}
+            className="fixed left-0 right-0 z-40 bg-surface-container/95 backdrop-blur-sm border-t border-outline-variant/50 pl-[14px] pr-20 py-3 flex items-center gap-2.5"
+          >
             {restBetweenExSec > 0 ? (
               <>
-                <button onClick={()=> restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()} aria-label={restBetweenExPaused ? 'Reanudar descanso' : 'Pausar descanso'} className="flex-1 min-w-0 text-left">
-                  <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">{restBetweenKind==='block' ? 'Descanso de bloque' : restBetweenKind==='ss' ? 'Descanso superserie' : 'Descanso entre ejercicios'}</div>
-                  <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">{Math.floor(restBetweenExSec/60)}:{String(restBetweenExSec%60).padStart(2,'0')}</div>
+                <button
+                  onClick={() =>
+                    restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()
+                  }
+                  aria-label={restBetweenExPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                  className="flex-1 min-w-0 text-left"
+                >
+                  <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">
+                    {restBetweenKind === 'block'
+                      ? 'Descanso de bloque'
+                      : restBetweenKind === 'ss'
+                        ? 'Descanso superserie'
+                        : 'Descanso entre ejercicios'}
+                  </div>
+                  <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">
+                    {Math.floor(restBetweenExSec / 60)}:
+                    {String(restBetweenExSec % 60).padStart(2, '0')}
+                  </div>
                 </button>
-                <button onClick={openFinishModal} aria-label="Finalizar entrenamiento" className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"><Check size={14}/> FIN</button>
+                <button
+                  onClick={openFinishModal}
+                  aria-label="Finalizar entrenamiento"
+                  className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
+                >
+                  <Check size={14} /> FIN
+                </button>
               </>
             ) : restSec > 0 ? (
               <>
-                <button onClick={()=> restPaused ? resumeRest() : pauseRest()} aria-label={restPaused ? 'Reanudar descanso' : 'Pausar descanso'} className="flex-1 min-w-0 text-left">
-                  <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">{restPaused ? 'Descanso pausado' : 'Descanso en curso'}</div>
-                  <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">{Math.floor(restSec/60)}:{String(restSec%60).padStart(2,'0')}</div>
+                <button
+                  onClick={() => (restPaused ? resumeRest() : pauseRest())}
+                  aria-label={restPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                  className="flex-1 min-w-0 text-left"
+                >
+                  <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">
+                    {restPaused ? 'Descanso pausado' : 'Descanso en curso'}
+                  </div>
+                  <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">
+                    {Math.floor(restSec / 60)}:{String(restSec % 60).padStart(2, '0')}
+                  </div>
                 </button>
-                <button onClick={openFinishModal} aria-label="Finalizar entrenamiento" className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"><Check size={14}/> FIN</button>
+                <button
+                  onClick={openFinishModal}
+                  aria-label="Finalizar entrenamiento"
+                  className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
+                >
+                  <Check size={14} /> FIN
+                </button>
               </>
             ) : (
               <>
                 <div className="flex-1 min-w-0">
-                  <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">Progreso</div>
-                  <div className="text-[15px] text-on-surface font-medium font-metric-mobile">{progress}% — {Object.keys(done).filter(k=>done[Number(k)]).length}/{exs.length}</div>
+                  <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">
+                    Progreso
+                  </div>
+                  <div className="text-[15px] text-on-surface font-medium font-metric-mobile">
+                    {progress}% — {Object.keys(done).filter(k => done[Number(k)]).length}/
+                    {exs.length}
+                  </div>
                 </div>
-                <button onClick={openFinishModal} aria-label="Finalizar entrenamiento" className="flex items-center gap-1.5 px-5 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"><Check size={14}/> FINALIZAR</button>
+                <button
+                  onClick={openFinishModal}
+                  aria-label="Finalizar entrenamiento"
+                  className="flex items-center gap-1.5 px-5 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
+                >
+                  <Check size={14} /> FINALIZAR
+                </button>
               </>
             )}
           </div>
@@ -1874,7 +3586,7 @@ const exercises: SessionEx[] = seList.map((se) => {
 
         {sessionModals}
       </div>
-    )
+    );
   }
 
   return (
@@ -1884,12 +3596,32 @@ const exercises: SessionEx[] = seList.map((se) => {
         {/* Resume Banner */}
         {resumeBanner && (
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-4 space-y-2">
-            <div className="font-body-md text-[15px] text-on-surface font-medium">Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).</div>
-            <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">{resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} · {resumeBanner.exerciseCount} ejercicios</div>
+            <div className="font-body-md text-[15px] text-on-surface font-medium">
+              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+            </div>
+            <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">
+              {resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} ·{' '}
+              {resumeBanner.exerciseCount} ejercicios
+            </div>
             <div className="flex gap-2">
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, false)} className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold">Continuar</button>
-              <button onClick={()=> localAdoptResumeSession(resumeBanner, true)} className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Finalizar</button>
-              <button onClick={localAbandonResume} className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant">Abandonar</button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, false)}
+                className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
+              >
+                Continuar
+              </button>
+              <button
+                onClick={() => localAdoptResumeSession(resumeBanner, true)}
+                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+              >
+                Finalizar
+              </button>
+              <button
+                onClick={localAbandonResume}
+                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+              >
+                Abandonar
+              </button>
             </div>
           </div>
         )}
@@ -1907,71 +3639,77 @@ const exercises: SessionEx[] = seList.map((se) => {
               <h1 className="font-headline-lg text-headline-lg text-on-surface tracking-tight">
                 {dayName}
               </h1>
-              {showMore && (
-              <button onClick={async()=>{
-                const { getAllRoutines, getActiveRoutineId } = await import('@/services/storage/routineStore')
-                const raw = await getAllRoutines()
-                const activeId = await getActiveRoutineId()
-                const active:any=raw?.find((r:any)=>r.id===activeId)
-                if(!active) {return}
-                const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null)
-                const cycle = (pv?.cycle ?? active.cycle) as CycleConfig
-                const choice=prompt(`Cambiar día — elegí N°:\n${cycle.trainingDays.map((d:any)=>`${d.n} — ${d.name}`).join('\n')}\nEscribí N°:`)
-                if(choice){
-                  const n=Number(choice)
-                  if(cycle.trainingDays.find((d:any)=>d.n===n)){
-                    await setOverride(today, n, null, null)
-                    // R5: sin location.reload() — el listener 'routineChange'
-                    // (línea ~378) limpia loadedRef y re-ejecuta load(),
-                    // conservando sesión, registros y estado de React Router.
-                    window.dispatchEvent(new Event('routineChange'))
-                  }
-                }
-              }} className="hidden md:inline-flex items-center min-h-[48px] font-body-sm text-[13px] text-accent underline mt-1">Cambiar día de entrenamiento</button>
-              )}
             </div>
             {showMore && (
-            <div className="flex items-center gap-2.5">
-              <button aria-label="Cancelar sesión" onClick={openCancelModal} className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-secondary hover:border-secondary/40 font-label-md text-[14px] transition-colors">
-                <SemanticIcon name="swap_horiz" size={18} className="text-[18px]" />
-                <span className="hidden sm:inline">Cancelar sesión</span>
-              </button>
-              <button aria-label="Abandonar sesión" onClick={()=>{ setAbandonReason(''); setAbandonComment(''); setShowAbandon(true) }} className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-secondary hover:border-secondary/40 font-label-md text-[14px] transition-colors">
-                <SemanticIcon name="reorder" size={18} className="text-[18px]" />
-                <span className="hidden sm:inline">Abandonar</span>
-              </button>
-              <button aria-label="Finalizar sesión anticipadamente" onClick={()=>{ setEarlyFinishComment(''); setShowEarlyFinish(true) }} className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-secondary/40 text-secondary hover:border-secondary/60 font-label-md text-[14px] transition-colors">
-                <SemanticIcon name="check_circle" size={18} className="text-[18px]" />
-                <span className="hidden sm:inline">Finalizar anticipadamente</span>
-              </button>
-              {/* Finalizar: SIN duplicar en la cabecera — vive en el resumen
+              <div className="flex items-center gap-2.5">
+                <button
+                  aria-label="Cancelar sesión"
+                  onClick={openCancelModal}
+                  className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-secondary hover:border-secondary/40 font-label-md text-[14px] transition-colors"
+                >
+                  <SemanticIcon name="swap_horiz" size={18} className="text-[18px]" />
+                  <span className="hidden sm:inline">Cancelar sesión</span>
+                </button>
+                <button
+                  aria-label="Abandonar sesión"
+                  onClick={() => {
+                    setAbandonReason('');
+                    setAbandonComment('');
+                    setShowAbandon(true);
+                  }}
+                  className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-secondary hover:border-secondary/40 font-label-md text-[14px] transition-colors"
+                >
+                  <SemanticIcon name="reorder" size={18} className="text-[18px]" />
+                  <span className="hidden sm:inline">Abandonar</span>
+                </button>
+                <button
+                  aria-label="Finalizar sesión anticipadamente"
+                  onClick={() => {
+                    setEarlyFinishComment('');
+                    setShowEarlyFinish(true);
+                  }}
+                  className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-secondary/40 text-secondary hover:border-secondary/60 font-label-md text-[14px] transition-colors"
+                >
+                  <SemanticIcon name="check_circle" size={18} className="text-[18px]" />
+                  <span className="hidden sm:inline">Finalizar anticipadamente</span>
+                </button>
+                {/* Finalizar: SIN duplicar en la cabecera — vive en el resumen
                   lateral (CONFIRMAR Y GUARDAR). */}
-            </div>
+              </div>
             )}
           </div>
           {/* Metrics row + progress bar */}
           <div className="mt-6 pt-5 border-t border-outline-variant/30 grid grid-cols-1 md:grid-cols-4 gap-4 items-center relative z-10">
-            <AltheaMetric
-              value={`${Object.keys(done).length}/${exs.length}`}
-              label="Ejercicios"
-            />
-            <AltheaMetric
-              value={`${completedSets}/${totalSets}`}
-              label="Series hechas"
-            />
-            {(sessionStatus==='IN_PROGRESS' || sessionStatus==='PAUSED') && (
+            <AltheaMetric value={`${Object.keys(done).length}/${exs.length}`} label="Ejercicios" />
+            <AltheaMetric value={`${completedSets}/${totalSets}`} label="Series hechas" />
+            {(sessionStatus === 'IN_PROGRESS' || sessionStatus === 'PAUSED') && (
               <div className="flex items-center gap-2">
-                <span className={`px-3 py-1 rounded-full border font-label-caps text-[10px] uppercase ${sessionStatus==='PAUSED' ? 'bg-secondary-container/20 border-secondary/30 text-secondary' : 'bg-primary-container/20 border-primary/30 text-primary'}`}>Estado: {sessionStatus}</span>
-                <button onClick={togglePause} className="min-h-[48px] px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant hover:border-secondary/40 transition-colors">{sessionStatus==='PAUSED' ? 'Continuar' : 'Pausar'}</button>
+                <span
+                  className={`px-3 py-1 rounded-full border font-label-caps text-[10px] uppercase ${sessionStatus === 'PAUSED' ? 'bg-secondary-container/20 border-secondary/30 text-secondary' : 'bg-primary-container/20 border-primary/30 text-primary'}`}
+                >
+                  Estado: {sessionStatus}
+                </span>
+                <button
+                  onClick={togglePause}
+                  className="min-h-[48px] px-3 py-1 rounded-full bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant hover:border-secondary/40 transition-colors"
+                >
+                  {sessionStatus === 'PAUSED' ? 'Continuar' : 'Pausar'}
+                </button>
               </div>
             )}
           </div>
           <div className="mt-5 w-full bg-surface-container-lowest h-2.5 rounded-full overflow-hidden flex gap-1 p-0.5 border border-outline-variant/40 relative z-10">
-            {exs.map((_,i)=> <div key={i} className={`h-full rounded-full transition-all ${done[i]?'bg-primary': i===current?'bg-secondary animate-pulse':'bg-surface-container-high'}`} style={{flex:1}} />)}
+            {exs.map((_, i) => (
+              <div
+                key={i}
+                className={`h-full rounded-full transition-all ${done[i] ? 'bg-primary' : i === current ? 'bg-secondary animate-pulse' : 'bg-surface-container-high'}`}
+                style={{ flex: 1 }}
+              />
+            ))}
           </div>
         </AltheaPanel>
 
-        {!restOverlay && painQueue.length>0 && exs[painQueue[0]] && (
+        {!restOverlay && painQueue.length > 0 && exs[painQueue[0]] && (
           <ExercisePainPrompt
             key={exs[painQueue[0]].exId}
             exerciseId={exs[painQueue[0]].exId}
@@ -1980,9 +3718,22 @@ const exercises: SessionEx[] = seList.map((se) => {
           />
         )}
 
-        {(restFlash && restSec===0) || (restBetweenExFlash && restBetweenExSec===0) ? (
-          <button onClick={()=> { if(restFlash) {dismissFlash()} if(restBetweenExFlash) {dismissFlashBetweenEx()} }} className="w-full flex items-center justify-center gap-2 font-body-md text-[15px] text-on-surface st-completed border rounded p-2 fade-in">
-            <Check size={14}/> {restBetweenExFlash && restBetweenExSec===0 ? 'Descanso entre ejercicios terminado — a entrenar' : 'Descanso terminado — a entrenar'}
+        {(restFlash && restSec === 0) || (restBetweenExFlash && restBetweenExSec === 0) ? (
+          <button
+            onClick={() => {
+              if (restFlash) {
+                dismissFlash();
+              }
+              if (restBetweenExFlash) {
+                dismissFlashBetweenEx();
+              }
+            }}
+            className="w-full flex items-center justify-center gap-2 font-body-md text-[15px] text-on-surface st-completed border rounded p-2 fade-in"
+          >
+            <Check size={14} />{' '}
+            {restBetweenExFlash && restBetweenExSec === 0
+              ? 'Descanso entre ejercicios terminado — a entrenar'
+              : 'Descanso terminado — a entrenar'}
           </button>
         ) : null}
 
@@ -1997,50 +3748,81 @@ const exercises: SessionEx[] = seList.map((se) => {
                 <div className="p-6 pb-4 border-b border-outline-variant/30 flex flex-col sm:flex-row sm:items-start justify-between gap-4 bg-surface-container-low/80">
                   <div className="flex items-start gap-4 min-w-0">
                     {(cur.gifUrl || cur.imageDataUrl) && (
-                      <button onClick={openViewer} aria-label="Ver detalle del ejercicio" className="hidden sm:block w-20 h-20 shrink-0 rounded-lg overflow-hidden bg-surface-container border border-outline-variant/40 hover:border-secondary/60 transition-colors focus:outline-none cursor-zoom-in">
-                        <img src={(cur.gifUrl || cur.imageDataUrl) as string} alt={`${cur.name} — abrir detalle`} loading="lazy" className="w-full h-full object-contain" />
+                      <button
+                        onClick={openViewer}
+                        aria-label="Ver detalle del ejercicio"
+                        className="hidden sm:block w-20 h-20 shrink-0 rounded-lg overflow-hidden bg-surface-container border border-outline-variant/40 hover:border-secondary/60 transition-colors focus:outline-none cursor-zoom-in"
+                      >
+                        <img
+                          src={(cur.gifUrl || cur.imageDataUrl) as string}
+                          alt={`${cur.name} — abrir detalle`}
+                          loading="lazy"
+                          className="w-full h-full object-contain"
+                        />
                       </button>
                     )}
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
                         <span className="px-2 py-0.5 rounded bg-primary-container/20 border border-primary/40 font-label-caps text-[10px] text-primary uppercase font-semibold">
-                          EJERCICIO {current+1} DE {exs.length}
+                          EJERCICIO {current + 1} DE {exs.length}
                         </span>
-                        {curBlock && <span className="px-2 py-0.5 rounded bg-secondary/10 border border-secondary/40 font-label-caps text-[10px] text-secondary uppercase font-semibold">SUPERSERIE {(cur.supersetOrder ?? 0)+1}/{curBlock.length}</span>}
+                        {curBlock && (
+                          <span className="px-2 py-0.5 rounded bg-secondary/10 border border-secondary/40 font-label-caps text-[10px] text-secondary uppercase font-semibold">
+                            SUPERSERIE {(cur.supersetOrder ?? 0) + 1}/{curBlock.length}
+                          </span>
+                        )}
                         <span className="text-outline text-[13px]">• {cur.sets} series</span>
                         {done[current] && (
-                          <span className="px-2 py-0.5 rounded bg-primary/15 border border-primary/40 font-label-caps text-[10px] text-primary uppercase font-semibold">Completado</span>
+                          <span className="px-2 py-0.5 rounded bg-primary/15 border border-primary/40 font-label-caps text-[10px] text-primary uppercase font-semibold">
+                            Completado
+                          </span>
                         )}
                         {cur.replaced && (
-                          <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">Reemplazado</span>
+                          <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">
+                            Reemplazado
+                          </span>
                         )}
                         {cur.extra && (
-                          <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">Extra</span>
+                          <span className="px-2 py-0.5 rounded bg-tertiary/15 border border-tertiary/40 font-label-caps text-[10px] text-tertiary uppercase font-semibold">
+                            Extra
+                          </span>
                         )}
                       </div>
-                      <h2 className="font-headline-md text-[24px] text-on-surface">
-                        {cur.name}
-                      </h2>
+                      <h2 className="font-headline-md text-[24px] text-on-surface">{cur.name}</h2>
                       <div className="flex items-center gap-2 flex-wrap mt-2">
                         {cur.muscle && (
-                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">{cur.muscle}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                            {cur.muscle}
+                          </span>
                         )}
                         {(cur.weight ?? 0) > 0 && (
-                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">Plan {cur.weight}kg × {cur.reps}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                            Plan {cur.weight}kg × {cur.reps}
+                          </span>
                         )}
-                        <span className="px-2 py-0.5 rounded-full bg-secondary-container/20 border border-secondary/30 font-label-caps text-[10px] text-secondary uppercase">Serie {Math.min(doneInCur, cur.sets)}/{cur.sets} hechas</span>
+                        <span className="px-2 py-0.5 rounded-full bg-secondary-container/20 border border-secondary/30 font-label-caps text-[10px] text-secondary uppercase">
+                          Serie {Math.min(doneInCur, cur.sets)}/{cur.sets} hechas
+                        </span>
                         {lastExec && lastExec.date && (
-                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">Última vez {lastExec.date}</span>
+                          <span className="px-2 py-0.5 rounded-full bg-surface-container-high/50 border border-outline-variant/40 font-label-caps text-[10px] text-on-surface-variant uppercase">
+                            Última vez {lastExec.date}
+                          </span>
                         )}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5">
-                    <button onClick={openViewer} className="inline-flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary/60 text-secondary font-label-md text-[14px] transition-colors whitespace-nowrap">
+                    <button
+                      onClick={openViewer}
+                      className="inline-flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary/60 text-secondary font-label-md text-[14px] transition-colors whitespace-nowrap"
+                    >
                       <SemanticIcon name="visibility" size={18} className="text-[18px]" />
                       <span>Ver</span>
                     </button>
-                    <button onClick={loadSwapOptions} className="inline-flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary/60 text-secondary font-label-md text-[14px] transition-colors whitespace-nowrap">
+                    <button
+                      onClick={loadSwapOptions}
+                      className="inline-flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary/60 text-secondary font-label-md text-[14px] transition-colors whitespace-nowrap"
+                    >
                       <SemanticIcon name="swap_horiz" size={18} className="text-[18px]" />
                       <span>Cambiar</span>
                     </button>
@@ -2048,70 +3830,131 @@ const exercises: SessionEx[] = seList.map((se) => {
                 </div>
 
                 {curBlock && (
-                  <SupersetPanel blockNumber={blockNumber} block={curBlock} current={current} exercises={exs} logs={logs} done={done} />
+                  <SupersetPanel
+                    blockNumber={blockNumber}
+                    block={curBlock}
+                    current={current}
+                    exercises={exs}
+                    logs={logs}
+                    done={done}
+                  />
                 )}
 
                 {/* Safety Alert */}
                 {safetyAlert && (
-                  <div className={`mx-6 mt-4 rounded border p-3 flex items-start gap-2 ${
-                    safetyAlert.severity==='critical' ? 'bg-error/10 border-error' : 'bg-secondary-container/20 border-secondary/30'
-                  }`}>
-                    <AlertTriangle size={14} className={`mt-0.5 ${safetyAlert.severity==='critical'?'text-error':'text-secondary'}`}/>
+                  <div
+                    className={`mx-6 mt-4 rounded border p-3 flex items-start gap-2 ${
+                      safetyAlert.severity === 'critical'
+                        ? 'bg-error/10 border-error'
+                        : 'bg-secondary-container/20 border-secondary/30'
+                    }`}
+                  >
+                    <AlertTriangle
+                      size={14}
+                      className={`mt-0.5 ${safetyAlert.severity === 'critical' ? 'text-error' : 'text-secondary'}`}
+                    />
                     <div className="font-body-md text-[15px] text-on-surface">
                       <span className="font-medium">{safetyAlert.message}</span>
-                      {safetyAlert.referral && <span className="font-label-caps text-[10px] uppercase text-on-surface-variant"> Consultá con {safetyAlert.referral}.</span>}
+                      {safetyAlert.referral && (
+                        <span className="font-label-caps text-[10px] uppercase text-on-surface-variant">
+                          {' '}
+                          Consultá con {safetyAlert.referral}.
+                        </span>
+                      )}
                     </div>
                   </div>
                 )}
 
-                {showMore && (<>
-                {/* Architectural Cue — Coach */}
-                <div className="px-6 py-3 bg-surface-container border-b border-outline-variant/30 flex items-center gap-3">
-                  <SemanticIcon name="lightbulb" className="text-secondary" />
-                  <p className="font-body-sm text-[13px] text-on-surface-variant">
-                    <strong className="text-secondary font-medium">Clave de Virtud:</strong>{' '}
-                    {coach ? (coach.suggested_weight ? `${coach.suggested_weight}kg — ${coach.reason}` : coach.reason) : `Vamos con ${cur.weight ?? 0}kg × ${cur.reps}.`}
-                  </p>
-                  <button onClick={()=>setShowWhy(s=>!s)} className="ml-auto inline-flex items-center justify-center min-h-[48px] min-w-[44px] px-2 font-label-caps text-[10px] text-secondary underline">¿Por qué?</button>
-                </div>
-                {showWhy && (
-                  <div className="px-6 py-2 bg-surface-container-high/30 border-b border-outline-variant/30">
-                    <p className="font-body-sm text-[13px] text-on-surface-variant italic">{coach?.factors?.join(' · ') || 'Volumen y técnica estables.'}</p>
-                  </div>
-                )}
-
-                {/* Pain Alert */}
-                {painAlert && (
-                  <div className="mx-6 mt-4 rounded bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
-                    <div className="font-body-md text-[15px] text-on-surface font-medium">La última vez registraste molestias en {painAlert.zone}. ¿Cómo está hoy?</div>
-                    <div className="flex gap-1">
-                      <input value={painAns} onChange={e=>setPainAns(e.target.value)} placeholder="Bien / sigue molestando…" maxLength={200} className="flex-1 bg-surface-container border border-outline-variant rounded p-2 font-body-md text-[15px] text-on-surface"/>
-                      <button onClick={async()=>{ const v=painAns.trim(); if(!v) {return;} const { saveAnswer } = await import('@/services/ai/coachMemory'); await saveAnswer(`pain:${painAlert.zone.toLowerCase()}`, `¿Cómo está hoy la molestia en ${painAlert.zone}?`, v); dismissPainAlert(); setPainAns(''); runSafetyCheck() }} className="px-3 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold">Guardar</button>
+                {showMore && (
+                  <>
+                    {/* Architectural Cue — Coach */}
+                    <div className="px-6 py-3 bg-surface-container border-b border-outline-variant/30 flex items-center gap-3">
+                      <SemanticIcon name="lightbulb" className="text-secondary" />
+                      <p className="font-body-sm text-[13px] text-on-surface-variant">
+                        <strong className="text-secondary font-medium">Clave de Virtud:</strong>{' '}
+                        {coach
+                          ? coach.suggested_weight
+                            ? `${coach.suggested_weight}kg — ${coach.reason}`
+                            : coach.reason
+                          : `Vamos con ${cur.weight ?? 0}kg × ${cur.reps}.`}
+                      </p>
+                      <button
+                        onClick={() => setShowWhy(s => !s)}
+                        className="ml-auto inline-flex items-center justify-center min-h-[48px] min-w-[44px] px-2 font-label-caps text-[10px] text-secondary underline"
+                      >
+                        ¿Por qué?
+                      </button>
                     </div>
-                  </div>
-                )}
+                    {showWhy && (
+                      <div className="px-6 py-2 bg-surface-container-high/30 border-b border-outline-variant/30">
+                        <p className="font-body-sm text-[13px] text-on-surface-variant italic">
+                          {coach?.factors?.join(' · ') || 'Volumen y técnica estables.'}
+                        </p>
+                      </div>
+                    )}
 
-                {/* Pain Toggle — registrar dolor/molestia para este ejercicio */}
-                {cur && (
-                  <PainToggle
-                    sessionId={sessionId}
-                    exerciseId={cur.exId}
-                    exerciseName={cur.name}
-                    initialLevel="none"
-                    onOpenVariants={(level, zone) => {
-                      if (!cur) {return}
-                      const context: VariantContext = {
-                        originalExerciseId: cur.exId,
-                        reason: 'pain',
-                        painZone: zone || cur.name,
-                        painLevel: level === 'none' ? undefined : level,
-                      }
-                      setVariantContext(context)
-                      setShowVariantPicker(true)
-                    }}
-                  />
+                    {/* Pain Alert */}
+                    {painAlert && (
+                      <div className="mx-6 mt-4 rounded bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
+                        <div className="font-body-md text-[15px] text-on-surface font-medium">
+                          La última vez registraste molestias en {painAlert.zone}. ¿Cómo está hoy?
+                        </div>
+                        <div className="flex gap-1">
+                          <input
+                            value={painAns}
+                            onChange={e => setPainAns(e.target.value)}
+                            placeholder="Bien / sigue molestando…"
+                            maxLength={200}
+                            className="flex-1 bg-surface-container border border-outline-variant rounded p-2 font-body-md text-[15px] text-on-surface"
+                          />
+                          <button
+                            onClick={async () => {
+                              const v = painAns.trim();
+                              if (!v) {
+                                return;
+                              }
+                              const { saveAnswer } = await import('@/services/ai/coachMemory');
+                              await saveAnswer(
+                                `pain:${painAlert.zone.toLowerCase()}`,
+                                `¿Cómo está hoy la molestia en ${painAlert.zone}?`,
+                                v
+                              );
+                              dismissPainAlert();
+                              setPainAns('');
+                              runSafetyCheck();
+                            }}
+                            className="px-3 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
+                          >
+                            Guardar
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Pain Toggle — registrar dolor/molestia para este ejercicio */}
+                    {cur && (
+                      <PainToggle
+                        sessionId={sessionId}
+                        exerciseId={cur.exId}
+                        exerciseName={cur.name}
+                        initialLevel="none"
+                        onOpenVariants={(level, zone) => {
+                          if (!cur) {
+                            return;
+                          }
+                          const context: VariantContext = {
+                            originalExerciseId: cur.exId,
+                            reason: 'pain',
+                            painZone: zone || cur.name,
+                            painLevel: level === 'none' ? undefined : level,
+                          };
+                          setVariantContext(context);
+                          setShowVariantPicker(true);
+                        }}
+                      />
+                    )}
+                  </>
                 )}
-                </>)}
 
                 {/* Series Data Table */}
                 <div className="p-6">
@@ -2123,11 +3966,19 @@ const exercises: SessionEx[] = seList.map((se) => {
                     plannedReps={cur.reps}
                     plannedWeight={cur.weight}
                     plannedSets={cur.plannedSetValues}
-                    planMeta={{ restSec: cur.restSec, tempo: cur.tempo, rir: cur.rir, rpe: cur.rpe, notes: cur.notes }}
-                    onComplete={(si,w,r,neg,obs,loadText,modeR)=> handleSetDone(si,w,r,neg,obs,loadText,modeR)}
-                    onSkipSet={(si)=> skipSetRow(si)}
+                    planMeta={{
+                      restSec: cur.restSec,
+                      tempo: cur.tempo,
+                      rir: cur.rir,
+                      rpe: cur.rpe,
+                      notes: cur.notes,
+                    }}
+                    onComplete={(si, w, r, neg, obs, loadText, modeR) =>
+                      handleSetDone(si, w, r, neg, obs, loadText, modeR)
+                    }
+                    onSkipSet={si => skipSetRow(si)}
                     onAddSet={addSetRow}
-                    logs={logs[current]||[]}
+                    logs={logs[current] || []}
                     initialCompleted={tableInitial.completed}
                     initialSkipped={tableInitial.skipped}
                   />
@@ -2137,11 +3988,36 @@ const exercises: SessionEx[] = seList.map((se) => {
                     viven en el acceso discreto (Más opciones). */}
                 {!done[current] && (
                   <div className="px-6 pb-4 flex gap-2">
-                    <button onClick={handleSkipWithReason} className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40">Saltar</button>
-                    {showMore && (<>
-                    <button onClick={()=>{ setMod({weight:cur.weight ?? 0,reps:cur.reps,sets:cur.sets, seriesType:'Normal'}); setShowModify(true)}} className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40">Modificar</button>
-                      <button onClick={openAddExtra} className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40">Extra</button>
-                    </>)}
+                    <button
+                      onClick={handleSkipWithReason}
+                      className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
+                    >
+                      Saltar
+                    </button>
+                    {showMore && (
+                      <>
+                        <button
+                          onClick={() => {
+                            setMod({
+                              weight: cur.weight ?? 0,
+                              reps: cur.reps,
+                              sets: cur.sets,
+                              seriesType: 'Normal',
+                            });
+                            setShowModify(true);
+                          }}
+                          className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
+                        >
+                          Modificar
+                        </button>
+                        <button
+                          onClick={openAddExtra}
+                          className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
+                        >
+                          Extra
+                        </button>
+                      </>
+                    )}
                   </div>
                 )}
 
@@ -2149,12 +4025,29 @@ const exercises: SessionEx[] = seList.map((se) => {
                     indica en su panel propio y nunca reemplaza SIGUIENTE. */}
                 <div className="px-6 pb-4 flex flex-col gap-2">
                   <div className="flex gap-2">
-                      <button onClick={()=>{ if(current>0){ goToExercise(current-1) } }} disabled={current===0} aria-label="Ejercicio anterior" className="flex-1 py-3 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] disabled:opacity-50">
+                    <button
+                      onClick={() => {
+                        if (current > 0) {
+                          goToExercise(current - 1);
+                        }
+                      }}
+                      disabled={current === 0}
+                      aria-label="Ejercicio anterior"
+                      className="flex-1 py-3 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] disabled:opacity-50"
+                    >
                       <span className="flex items-center justify-center gap-2">‹ Anterior</span>
                     </button>
-                    {current < exs.length-1 && (
-                      <button onClick={()=>{ goToExercise(current+1) }} aria-label="Ejercicio siguiente" className="flex-1 py-3 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm">
-                        <span className="flex items-center justify-center gap-2"><Check size={14}/> Siguiente ›</span>
+                    {current < exs.length - 1 && (
+                      <button
+                        onClick={() => {
+                          goToExercise(current + 1);
+                        }}
+                        aria-label="Ejercicio siguiente"
+                        className="flex-1 py-3 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm"
+                      >
+                        <span className="flex items-center justify-center gap-2">
+                          <Check size={14} /> Siguiente ›
+                        </span>
                       </button>
                     )}
                     {/* Último ejercicio: finalizar vive SOLO en el resumen
@@ -2162,117 +4055,249 @@ const exercises: SessionEx[] = seList.map((se) => {
                   </div>
                   {(restSec > 0 || restBetweenExSec > 0) && (
                     <div className="w-full flex items-center justify-center gap-2 rounded border border-secondary/40 bg-secondary-container/20 px-3 py-2 font-label-caps text-[10px] uppercase text-on-surface-variant">
-                      <span>{restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso activo'} {Math.floor((restBetweenExSec > 0 ? restBetweenExSec : restSec)/60)}:{String((restBetweenExSec > 0 ? restBetweenExSec : restSec)%60).padStart(2,'0')}</span>
+                      <span>
+                        {restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso activo'}{' '}
+                        {Math.floor((restBetweenExSec > 0 ? restBetweenExSec : restSec) / 60)}:
+                        {String((restBetweenExSec > 0 ? restBetweenExSec : restSec) % 60).padStart(
+                          2,
+                          '0'
+                        )}
+                      </span>
                     </div>
                   )}
                   {done[current] && showMore && (
-                    <button onClick={()=> setDone((p)=>{ const n={...p}; delete n[current]; return n })} className="w-full py-1.5 min-h-[48px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-outline hover:text-on-surface-variant hover:border-outline-variant transition-colors">
-                      <span className="flex items-center justify-center gap-1.5"><RotateCcw size={11}/> Desmarcar ejercicio</span>
+                    <button
+                      onClick={() =>
+                        setDone(p => {
+                          const n = { ...p };
+                          delete n[current];
+                          return n;
+                        })
+                      }
+                      className="w-full py-1.5 min-h-[48px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-outline hover:text-on-surface-variant hover:border-outline-variant transition-colors"
+                    >
+                      <span className="flex items-center justify-center gap-1.5">
+                        <RotateCcw size={11} /> Desmarcar ejercicio
+                      </span>
                     </button>
                   )}
                 </div>
 
                 {showMore && (
-                <div className="mx-6 mb-6 rounded bg-secondary-container/20 border border-secondary/30 p-2 flex gap-2 font-body-sm text-[13px] text-on-surface-variant">
-                  <AlertTriangle size={14} className="text-secondary mt-0.5 shrink-0"/> Si hay dolor importante, detené y consultá profesional. Podés saltar el ejercicio.
-                </div>
+                  <div className="mx-6 mb-6 rounded bg-secondary-container/20 border border-secondary/30 p-2 flex gap-2 font-body-sm text-[13px] text-on-surface-variant">
+                    <AlertTriangle size={14} className="text-secondary mt-0.5 shrink-0" /> Si hay
+                    dolor importante, detené y consultá profesional. Podés saltar el ejercicio.
+                  </div>
                 )}
               </div>
             )}
 
-            <button onClick={()=>setShowMore(v=>!v)} aria-expanded={showMore} aria-label="Más opciones de la sesión" className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-on-surface-variant hover:border-secondary/40">{showMore ? '- Menos opciones' : '⋯ Más opciones'}</button>
+            <button
+              onClick={() => setShowMore(v => !v)}
+              aria-expanded={showMore}
+              aria-label="Más opciones de la sesión"
+              className="w-full min-h-[44px] rounded border border-outline-variant/40 font-label-caps text-[10px] uppercase text-on-surface-variant hover:border-secondary/40"
+            >
+              {showMore ? '- Menos opciones' : '⋯ Más opciones'}
+            </button>
 
             {/* Upcoming Exercises */}
-            {showMore && exs.filter((_,i)=> i > current && !done[i]).length > 0 && (
+            {showMore && exs.filter((_, i) => i > current && !done[i]).length > 0 && (
               <div>
-                <h3 className="font-label-caps text-[10px] uppercase text-outline tracking-wider mb-3">SIGUIENTES EJERCICIOS</h3>
+                <h3 className="font-label-caps text-[10px] uppercase text-outline tracking-wider mb-3">
+                  SIGUIENTES EJERCICIOS
+                </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {exs.filter((_,i)=> i > current && !done[i]).map((ex, fi)=>{
-                    const origIdx = exs.indexOf(ex)
-                    return (
-                      <div key={origIdx} className="bg-surface-container-low border border-outline-variant/50 rounded-xl p-5  hover:border-secondary/40 transition-colors group cursor-pointer" onClick={()=>{ goToExercise(origIdx) }}>
-                        <div className="flex items-center justify-between mb-2">
-                          <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant font-label-caps text-[10px] text-secondary uppercase">SIGUIENTE · EJERCICIO {fi+2}</span>
-                          <span className="font-label-caps text-[10px] text-outline">{ex.sets} Series × {ex.reps} reps</span>
+                  {exs
+                    .filter((_, i) => i > current && !done[i])
+                    .map((ex, fi) => {
+                      const origIdx = exs.indexOf(ex);
+                      return (
+                        <div
+                          key={origIdx}
+                          className="bg-surface-container-low border border-outline-variant/50 rounded-xl p-5  hover:border-secondary/40 transition-colors group cursor-pointer"
+                          onClick={() => {
+                            goToExercise(origIdx);
+                          }}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span className="px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant font-label-caps text-[10px] text-secondary uppercase">
+                              SIGUIENTE · EJERCICIO {fi + 2}
+                            </span>
+                            <span className="font-label-caps text-[10px] text-outline">
+                              {ex.sets} Series × {ex.reps} reps
+                            </span>
+                          </div>
+                          <h3 className="font-headline-sm text-[20px] text-on-surface group-hover:text-primary transition-colors">
+                            {ex.name}
+                          </h3>
+                          <p className="font-body-sm text-[13px] text-outline mt-1.5">
+                            {ex.weight ?? 0}kg · {ex.muscle || ''}
+                          </p>
+                          <div className="mt-4 flex items-center justify-between pt-3 border-t border-outline-variant/30">
+                            <span className="font-label-caps text-[10px] text-on-surface-variant">
+                              Descanso series:{' '}
+                              {ex.restSec && ex.restSec > 0 ? ex.restSec : restForExercise}s
+                            </span>
+                            {ex.restBetweenExercisesSec && ex.restBetweenExercisesSec > 0 && (
+                              <span className="font-label-caps text-[10px] text-secondary">
+                                Descanso ejercicios: {ex.restBetweenExercisesSec}s
+                              </span>
+                            )}
+                            <SemanticIcon
+                              name="arrow_forward"
+                              size={20}
+                              className="text-secondary text-[20px]"
+                            />
+                          </div>
                         </div>
-                        <h3 className="font-headline-sm text-[20px] text-on-surface group-hover:text-primary transition-colors">{ex.name}</h3>
-                        <p className="font-body-sm text-[13px] text-outline mt-1.5">{ex.weight ?? 0}kg · {ex.muscle || ''}</p>
-                        <div className="mt-4 flex items-center justify-between pt-3 border-t border-outline-variant/30">
-                          <span className="font-label-caps text-[10px] text-on-surface-variant">Descanso series: {(ex.restSec && ex.restSec > 0) ? ex.restSec : restForExercise}s</span>
-                          {ex.restBetweenExercisesSec && ex.restBetweenExercisesSec > 0 && (
-                            <span className="font-label-caps text-[10px] text-secondary">Descanso ejercicios: {ex.restBetweenExercisesSec}s</span>
-                          )}
-                          <SemanticIcon name="arrow_forward" size={20} className="text-secondary text-[20px]" />
-                        </div>
-                      </div>
-                    )
-                  })}
+                      );
+                    })}
                 </div>
               </div>
             )}
           </div>
 
-            {/* 4-col: Sidebar */}
-           <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6 lg:self-start">
-{/* Rest Timer Widget - shows active rest (between-exercises takes priority) */}
-              {(restSec > 0 || restFlash || restBetweenExSec > 0 || restBetweenExFlash) && (
-                <div className="bg-surface-container-low border border-outline-variant rounded-xl p-6  flex flex-col items-center text-center relative overflow-hidden">
-                  <div className="w-full flex items-center justify-between pb-3 border-b border-outline-variant/30 mb-5">
-                    <span className="font-label-caps text-[10px] uppercase text-secondary font-semibold tracking-wider flex items-center gap-1.5">
-                      <SemanticIcon name="hourglass_top" size={16} className="text-[16px]" />
-                      {restBetweenExSec > 0 || restBetweenExFlash ? (restBetweenKind==='block' ? 'DESCANSO DE BLOQUE' : restBetweenKind==='ss' ? 'DESCANSO SUPERSERIE' : 'DESCANSO ENTRE EJERCICIOS') : 'RELOJ DE RECUPERACIÓN'}
-                    </span>
-                  </div>
-                  {/* Circular Timer SVG */}
-                  <div className="relative w-44 h-44 flex items-center justify-center my-2">
-                    <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
-                      <circle className="text-surface-container-highest" cx="80" cy="80" fill="transparent" r="70" stroke="currentColor" strokeWidth="6" />
-                      {restBetweenExSec > 0 || restBetweenExFlash ? (
-                        <>
-                          <circle className="text-secondary transition-all duration-1000" cx="80" cy="80" fill="transparent" r="70" stroke="currentColor" strokeDasharray={440} strokeDashoffset={440 - (440 * restBetweenExSec / Math.max(restBetweenMax, 1))} strokeLinecap="round" strokeWidth="6" />
-                        </>
-                      ) : (
-                        <>
-                          <circle className="text-secondary transition-all duration-1000" cx="80" cy="80" fill="transparent" r="70" stroke="currentColor" strokeDasharray={440} strokeDashoffset={440 - (440 * restSec / Math.max(restForExercise, 1))} strokeLinecap="round" strokeWidth="6" />
-                        </>
-                      )}
-                    </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
-                      {restBetweenExSec > 0 || restBetweenExFlash ? (
-                        <>
-                          <button onClick={()=> restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()} aria-label={restBetweenExPaused?'Reanudar descanso':'Pausar descanso'} className="text-[44px] leading-none font-semibold text-on-surface font-mono tracking-tight bg-transparent border-none cursor-pointer hover:text-secondary transition-colors">
-                            {Math.floor(restBetweenExSec/60)}:{String(restBetweenExSec%60).padStart(2,'0')}
-                          </button>
-                          <span className="font-label-caps text-[10px] text-secondary tracking-widest mt-1">{restBetweenExPaused ? 'PAUSADO' : (restBetweenKind==='block' ? 'DESCANSO DE BLOQUE' : restBetweenKind==='ss' ? 'DESCANSO SUPERSERIE' : 'DESCANSO ENTRE EJERCICIOS')}</span>
-                        </>
-                      ) : (
-                        <>
-                          <button onClick={()=> restPaused ? resumeRest() : pauseRest()} aria-label={restPaused?'Reanudar descanso':'Pausar descanso'} className="text-[44px] leading-none font-semibold text-on-surface font-mono tracking-tight bg-transparent border-none cursor-pointer hover:text-secondary transition-colors">
-                            {Math.floor(restSec/60)}:{String(restSec%60).padStart(2,'0')}
-                          </button>
-                          <span className="font-label-caps text-[10px] text-primary tracking-widest mt-1">{restPaused ? 'PAUSADO' : 'RESPIRA HONDO'}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  {/* Timer adjust buttons */}
-                  <div className="grid grid-cols-2 gap-2 w-full mt-4">
+          {/* 4-col: Sidebar */}
+          <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6 lg:self-start">
+            {/* Rest Timer Widget - shows active rest (between-exercises takes priority) */}
+            {(restSec > 0 || restFlash || restBetweenExSec > 0 || restBetweenExFlash) && (
+              <div className="bg-surface-container-low border border-outline-variant rounded-xl p-6  flex flex-col items-center text-center relative overflow-hidden">
+                <div className="w-full flex items-center justify-between pb-3 border-b border-outline-variant/30 mb-5">
+                  <span className="font-label-caps text-[10px] uppercase text-secondary font-semibold tracking-wider flex items-center gap-1.5">
+                    <SemanticIcon name="hourglass_top" size={16} className="text-[16px]" />
+                    {restBetweenExSec > 0 || restBetweenExFlash
+                      ? restBetweenKind === 'block'
+                        ? 'DESCANSO DE BLOQUE'
+                        : restBetweenKind === 'ss'
+                          ? 'DESCANSO SUPERSERIE'
+                          : 'DESCANSO ENTRE EJERCICIOS'
+                      : 'RELOJ DE RECUPERACIÓN'}
+                  </span>
+                </div>
+                {/* Circular Timer SVG */}
+                <div className="relative w-44 h-44 flex items-center justify-center my-2">
+                  <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
+                    <circle
+                      className="text-surface-container-highest"
+                      cx="80"
+                      cy="80"
+                      fill="transparent"
+                      r="70"
+                      stroke="currentColor"
+                      strokeWidth="6"
+                    />
                     {restBetweenExSec > 0 || restBetweenExFlash ? (
                       <>
-                        <button onClick={()=>adjustRestBetweenEx(-15)} className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95">-15s</button>
-                        <button onClick={()=>adjustRestBetweenEx(30)} className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95">+30s</button>
+                        <circle
+                          className="text-secondary transition-all duration-1000"
+                          cx="80"
+                          cy="80"
+                          fill="transparent"
+                          r="70"
+                          stroke="currentColor"
+                          strokeDasharray={440}
+                          strokeDashoffset={
+                            440 - (440 * restBetweenExSec) / Math.max(restBetweenMax, 1)
+                          }
+                          strokeLinecap="round"
+                          strokeWidth="6"
+                        />
                       </>
                     ) : (
                       <>
-                        <button onClick={()=>adjustRest(-15)} className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95">-15s</button>
-                        <button onClick={()=>adjustRest(30)} className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95">+30s</button>
+                        <circle
+                          className="text-secondary transition-all duration-1000"
+                          cx="80"
+                          cy="80"
+                          fill="transparent"
+                          r="70"
+                          stroke="currentColor"
+                          strokeDasharray={440}
+                          strokeDashoffset={440 - (440 * restSec) / Math.max(restForExercise, 1)}
+                          strokeLinecap="round"
+                          strokeWidth="6"
+                        />
+                      </>
+                    )}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    {restBetweenExSec > 0 || restBetweenExFlash ? (
+                      <>
+                        <button
+                          onClick={() =>
+                            restBetweenExPaused ? resumeRestBetweenEx() : pauseRestBetweenEx()
+                          }
+                          aria-label={restBetweenExPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                          className="text-[44px] leading-none font-semibold text-on-surface font-mono tracking-tight bg-transparent border-none cursor-pointer hover:text-secondary transition-colors"
+                        >
+                          {Math.floor(restBetweenExSec / 60)}:
+                          {String(restBetweenExSec % 60).padStart(2, '0')}
+                        </button>
+                        <span className="font-label-caps text-[10px] text-secondary tracking-widest mt-1">
+                          {restBetweenExPaused
+                            ? 'PAUSADO'
+                            : restBetweenKind === 'block'
+                              ? 'DESCANSO DE BLOQUE'
+                              : restBetweenKind === 'ss'
+                                ? 'DESCANSO SUPERSERIE'
+                                : 'DESCANSO ENTRE EJERCICIOS'}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => (restPaused ? resumeRest() : pauseRest())}
+                          aria-label={restPaused ? 'Reanudar descanso' : 'Pausar descanso'}
+                          className="text-[44px] leading-none font-semibold text-on-surface font-mono tracking-tight bg-transparent border-none cursor-pointer hover:text-secondary transition-colors"
+                        >
+                          {Math.floor(restSec / 60)}:{String(restSec % 60).padStart(2, '0')}
+                        </button>
+                        <span className="font-label-caps text-[10px] text-primary tracking-widest mt-1">
+                          {restPaused ? 'PAUSADO' : 'RESPIRA HONDO'}
+                        </span>
                       </>
                     )}
                   </div>
                 </div>
-              )}
+                {/* Timer adjust buttons */}
+                <div className="grid grid-cols-2 gap-2 w-full mt-4">
+                  {restBetweenExSec > 0 || restBetweenExFlash ? (
+                    <>
+                      <button
+                        onClick={() => adjustRestBetweenEx(-15)}
+                        className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        onClick={() => adjustRestBetweenEx(30)}
+                        className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95"
+                      >
+                        +30s
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        onClick={() => adjustRest(-15)}
+                        className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95"
+                      >
+                        -15s
+                      </button>
+                      <button
+                        onClick={() => adjustRest(30)}
+                        className="px-2 py-1.5 rounded bg-surface-container border border-outline-variant hover:border-secondary text-on-surface-variant hover:text-on-surface font-label-md text-[14px] transition-all active:scale-95"
+                      >
+                        +30s
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
 
-             {/* Oracular Coach */}
+            {/* Oracular Coach */}
             {showMore && coach && (
               <div className="bg-surface-container-high/40 border border-secondary/30 rounded-xl p-5 relative overflow-hidden">
                 <div className="flex items-start gap-3">
@@ -2283,12 +4308,17 @@ const exercises: SessionEx[] = seList.map((se) => {
                     <span className="font-label-caps text-[10px] uppercase text-secondary font-semibold tracking-wider block">
                       Voz del Mentor
                     </span>
-                    <p className="font-headline-sm text-[16px] leading-snug text-on-surface mt-1 italic" style={{fontFamily: 'Noto Serif, serif'}}>
+                    <p
+                      className="font-headline-sm text-[16px] leading-snug text-on-surface mt-1 italic"
+                      style={{ fontFamily: 'Noto Serif, serif' }}
+                    >
                       "{coach.reason}"
                     </p>
                     <div className="mt-3 flex items-center gap-3">
                       <span className="font-body-sm text-[12px] text-outline">
-                        {coach.suggested_weight ? `Peso sugerido: ${coach.suggested_weight}kg` : 'Basado en tu técnica actual'}
+                        {coach.suggested_weight
+                          ? `Peso sugerido: ${coach.suggested_weight}kg`
+                          : 'Basado en tu técnica actual'}
                       </span>
                     </div>
                   </div>
@@ -2303,28 +4333,36 @@ const exercises: SessionEx[] = seList.map((se) => {
                   <SemanticIcon name="workspace_premium" size={16} className="text-[16px]" />
                   RESUMEN DE VIRTUD
                 </span>
-                <span className="px-2 py-0.5 rounded bg-primary-container/30 text-primary font-label-caps text-[10px]">HOY</span>
+                <span className="px-2 py-0.5 rounded bg-primary-container/30 text-primary font-label-caps text-[10px]">
+                  HOY
+                </span>
               </div>
               <div className="space-y-2 my-3 text-[15px]">
                 <div className="flex justify-between text-on-surface-variant font-body-md">
                   <span>Ejercicios Concluidos</span>
-                  <strong className="text-on-surface">{Object.keys(done).filter(k=>done[Number(k)]).length} de {exs.length}</strong>
+                  <strong className="text-on-surface">
+                    {Object.keys(done).filter(k => done[Number(k)]).length} de {exs.length}
+                  </strong>
                 </div>
                 <div className="flex justify-between text-on-surface-variant font-body-md">
                   <span>Progreso</span>
                   <strong className="text-on-surface">{progress}%</strong>
                 </div>
               </div>
-              <button onClick={openFinishModal} aria-label="Finalizar entrenamiento" className="w-full min-h-[48px] py-2 px-3 rounded bg-primary hover:bg-primary-fixed text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm">
+              <button
+                onClick={openFinishModal}
+                aria-label="Finalizar entrenamiento"
+                className="w-full min-h-[48px] py-2 px-3 rounded bg-primary hover:bg-primary-fixed text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm"
+              >
                 CONFIRMAR Y GUARDAR EN EL TEMPLO
               </button>
             </div>
           </div>
-        </div>{/* fin grid desktop */}
+        </div>
+        {/* fin grid desktop */}
 
         {sessionModals}
       </div>
     </div>
-  )
+  );
 }
-
