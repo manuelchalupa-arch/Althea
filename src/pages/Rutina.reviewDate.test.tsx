@@ -69,7 +69,9 @@ describe('Rutina — fecha de revisión configurable (E)', () => {
     const dateTrigger = await screen.findByRole('button', { name: 'Fecha de revisión al crear' })
     expect(dateTrigger.textContent).toContain(defaultReview.split('-').reverse().join('/'))
 
-    const custom = addDaysToKey(todayKey(), 10)
+    // El diálogo abre en el mes por defecto (hoy + 30): elegir una fecha
+    // posterior garantiza que "Mes siguiente" pueda alcanzarla siempre.
+    const custom = addDaysToKey(todayKey(), 45)
     await chooseCalendarDate('Fecha de revisión al crear', custom)
     const nameInput = screen.getByPlaceholderText(/Rutina de verano|Nombre/)
     fireEvent.change(nameInput, { target: { value: 'Rutina con revisión' } })
