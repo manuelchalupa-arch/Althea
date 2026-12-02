@@ -257,7 +257,9 @@ export function WaterBottle({ date, allowQuickAdd = true, compact = false, size,
               inputMode="numeric"
               min={1}
               max={10000}
-              step={10}
+              /* step="any": con step=10 y min=1 la validación nativa solo
+                 aceptaba valores ≡1 (mod 10) y rechazaba 250/500/1000. */
+              step="any"
               value={manualMl}
               onChange={(e) => setManualMl(e.target.value)}
               placeholder="ml"

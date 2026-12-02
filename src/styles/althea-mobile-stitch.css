@@ -99,7 +99,7 @@
     bottom: auto;
     z-index: auto;
     width: 100%;
-    gap: 4px;
+    gap: var(--althea-bar-gap);
     min-height: var(--althea-mobile-nav-height);
     padding: 0;
     background: transparent;
@@ -113,12 +113,13 @@
     box-shadow: none;
     border-radius: var(--althea-radius-md);
   }
-  /* Carrusel: exactamente 4 ítems de frente (4 anchos + 3 gaps de 4px =
-     100%); el resto entra por scroll horizontal de la barra. */
+  /* Carrusel: exactamente 4 ítems de frente en cualquier ancho de pantalla
+     (4 anchos + 3 gaps = 100%). min-width: 0 pisa los pisos de las capas
+     anteriores para no romper ese invariante. El resto entra por scroll. */
   .althea-nav--bar .althea-nav-item {
     flex: 0 0 auto;
-    width: calc((100% - 12px) / 4);
-    min-width: 44px;
+    width: calc((100% - 3 * var(--althea-bar-gap)) / 4);
+    min-width: 0;
     padding: 6px 2px;
     font-size: 0.6875rem;
   }
