@@ -182,3 +182,7 @@ jobs:
           grep -qi '^access-control-allow-origin: https://altheafit.pages.dev' /tmp/althea-worker-headers.txt
           grep -q '"error":"unauthorized"' /tmp/althea-worker-body.json
           echo "Worker reachable, production CORS accepted, Firebase authentication enforced."
+      - name: Verify deployed bundle integrity
+        # Si el sitio publicado no sirve los assets que su propio index referencia
+        # (despliegue incompleto/no propagado), el run queda en rojo y GitHub avisa.
+        run: node scripts/verify-deployed-assets.mjs

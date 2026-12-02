@@ -1,0 +1,4 @@
+# Advierte ANTES del commit si el cambio rompe algo: lint+prettier de los
+# archivos tocados y verificación de tipos. Si falla, no se crea el commit.
+npx lint-staged
+npx tsc --noEmit

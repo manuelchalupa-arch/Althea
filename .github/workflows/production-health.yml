@@ -1,0 +1,22 @@
+name: Production health
+
+# Vigila que el sitio publicado sirva el bundle completo: si algún asset
+# referenciado falta o responde HTML (la causa de "Failed to fetch dynamically
+# imported module"), este job queda en rojo y GitHub avisa por correo.
+on:
+  schedule:
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-site:
+    name: Verify altheafit.pages.dev serves all assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Crawl every asset referenced by the live index
+        run: node scripts/verify-deployed-assets.mjs

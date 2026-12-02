@@ -24,6 +24,7 @@
     "playwright:ui": "playwright test --ui",
     "playwright:install": "playwright install",
     "check:release": "node scripts/check-release.mjs",
+    "verify:deploy": "node scripts/verify-deployed-assets.mjs",
     "seed:exercises": "echo \"seed exercises via src/data/exercises.json\"",
     "deploy:hosting:staging": "npm run verify:env:staging && npm run build:staging && npm run check:release && node scripts/deploy-hosting.mjs staging",
     "worker:deploy:staging": "cd worker && npx wrangler deploy -c wrangler.staging.toml",
