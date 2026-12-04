@@ -174,7 +174,7 @@ export default function CrossfitGrupoEjecucion({
       setForm(
         formFromGroupResult(remote, mirror?.notes ?? '', mirror?.rpe ? String(mirror.rpe) : '')
       );
-      setPerExercise(remote?.perExercise ?? plannedPerExercise(day, block));
+      setPerExercise(prev => remote?.perExercise ?? prev);
       setLoadText(remote?.loadText ?? '');
       setStatus(remote?.status ?? 'completed');
     } catch (e) {
@@ -182,7 +182,7 @@ export default function CrossfitGrupoEjecucion({
     } finally {
       setLoading(false);
     }
-  }, [groupId, resultId, uid, day, block]);
+  }, [groupId, resultId, uid]);
 
   useEffect(() => {
     void refresh();
@@ -416,304 +416,325 @@ export default function CrossfitGrupoEjecucion({
   }
 
   return (
-    <AltheaCard>
-      <div className="space-y-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-label-caps text-[10px] uppercase tracking-[0.16em] text-on-surface-variant">
-              Ejecución grupal · v{effectiveVersionNumber}
-            </p>
-            <h3 className="font-headline text-lg font-semibold text-on-surface">
-              {snapshot.sessionTitle || (wod?.name ?? 'Sesión del día')}
-            </h3>
-            <p className="text-xs text-on-surface-variant">
-              {programDate} · {resultId.slice(-18)}
-            </p>
-          </div>
-          <AltheaButton variant="ghost" className="min-h-[44px] px-2" onClick={onClose}>
-            Cerrar
-          </AltheaButton>
-        </div>
-
-        {pinned && (
-          <AltheaBadge variant="secondary">
-            Ejecución fijada · se conserva aunque publiquen otra versión
-          </AltheaBadge>
-        )}
-        {!pinned && <AltheaBadge variant="outline">Versión vigente</AltheaBadge>}
-        {entry && (
-          <AltheaBadge variant={entry.state === 'conflict' ? 'warning' : 'secondary'}>
-            {statusLabel(entry)}
-          </AltheaBadge>
-        )}
-
-        {error && (
-          <p role="alert" className="text-sm text-error">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-sm text-secondary">
-            {notice}
-          </p>
-        )}
-        {loading && <p className="text-sm text-on-surface-variant">Cargando…</p>}
-
-        {!loading && stage === 'conflict' && entry?.conflict && (
-          <div className="space-y-2 rounded-lg border border-warning p-3" role="alert">
-            <p className="text-sm font-semibold text-on-surface">
-              Hay otra versión de este resultado
-            </p>
-            <div className="grid grid-cols-2 gap-2 text-xs">
-              <div className="rounded bg-surface-container-low p-2">
-                <p className="font-semibold">Tu versión</p>
-                <p>
-                  {entry.payload.scoreText} · rev {entry.payload.revision}
-                </p>
-              </div>
-              <div className="rounded bg-surface-container-low p-2">
-                <p className="font-semibold">Servidor</p>
-                <p>
-                  {entry.conflict.remotePayload.scoreText} · rev {entry.conflict.remoteRevision}
-                </p>
-                <p className="text-on-surface-variant">{entry.conflict.remoteUpdatedAt}</p>
-              </div>
+    <div role="dialog" aria-modal="true" aria-labelledby="execution-title" className="rounded-xl">
+      <AltheaCard>
+        <div className="space-y-3">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <p className="font-label-caps text-[10px] uppercase tracking-[0.16em] text-on-surface-variant">
+                Ejecución grupal · v{effectiveVersionNumber}
+              </p>
+              <h3
+                id="execution-title"
+                className="font-headline text-lg font-semibold text-on-surface"
+              >
+                {snapshot.sessionTitle || (wod?.name ?? 'Sesión del día')}
+              </h3>
+              <p className="text-xs text-on-surface-variant">
+                {programDate} · {resultId.slice(-18)}
+              </p>
             </div>
-            <p className="text-[11px] text-on-surface-variant">
-              La edición está bloqueada hasta que elijas una opción.
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <AltheaButton
-                className="min-h-[44px]"
-                loading={busy === 'mine'}
-                onClick={() => void resolve(true)}
-              >
-                Conservar el mío
-              </AltheaButton>
-              <AltheaButton
-                variant="secondary"
-                className="min-h-[44px]"
-                loading={busy === 'remote'}
-                onClick={() => void resolve(false)}
-              >
-                Conservar el remoto
-              </AltheaButton>
-            </div>
-          </div>
-        )}
-
-        {!loading && stage === 'status' && entry && (
-          <div className="space-y-2 rounded-lg border border-outline-variant p-3">
-            <p className="text-sm text-on-surface">{statusLabel(entry)}</p>
-            <p className="text-xs text-on-surface-variant">
-              Guardado el {new Date(entry.createdAt).toLocaleString('es-AR')}. No se descarta aunque
-              estés sin conexión.
-            </p>
-            {entry.state === 'blocked' && entry.lastError?.code !== 'integrity-mismatch' && (
-              <AltheaButton
-                className="min-h-[44px]"
-                loading={busy === 'retry'}
-                onClick={() => void retry()}
-              >
-                Reintentar envío
-              </AltheaButton>
-            )}
-            {entry.state === 'pending' && (
-              <AltheaButton
-                variant="secondary"
-                className="min-h-[44px]"
-                loading={busy === 'retry'}
-                onClick={() => void retry()}
-              >
-                Reintentar ahora
-              </AltheaButton>
-            )}
-          </div>
-        )}
-
-        {!loading && stage === 'done' && (
-          <div className="space-y-2">
-            <p className="text-sm font-semibold text-on-surface">Resultado registrado</p>
-            <AltheaButton className="min-h-[44px] w-full" onClick={onClose}>
-              Volver a la programación
+            <AltheaButton variant="ghost" className="min-h-[44px] px-2" onClick={onClose}>
+              Cerrar
             </AltheaButton>
           </div>
-        )}
 
-        {!loading && stage === 'view' && result && (
-          <div className="space-y-2">
-            <p className="text-sm text-on-surface">
-              {result.resultType === 'session'
-                ? result.scoreText
-                : `${result.scoreText} · ${result.level}`}
-            </p>
-            <p className="text-xs text-on-surface-variant">
-              Revisión {result.revision} · {new Date(result.updatedAt).toLocaleString('es-AR')}
-            </p>
-            {detail?.snapshot.block?.wodSnapshot?.wod && (
-              <CfWodDetail wod={detail.snapshot.block.wodSnapshot.wod} />
-            )}
-            {detail && (
-              <AltheaButton
-                className="min-h-[44px] w-full"
-                onClick={() => {
-                  setStage('form');
-                  setForm(formFromGroupResult(result, form.notes, form.rpe));
-                  setPerExercise(result.perExercise ?? []);
-                  setStatus(result.status);
-                }}
-              >
-                Corregir marcador
-              </AltheaButton>
-            )}
-            {!detail && (
-              <p className="text-xs text-on-surface-variant">
-                Sin snapshot disponible: no se puede corregir.
-              </p>
-            )}
+          <div
+            role="timer"
+            aria-label="Tiempo transcurrido"
+            className="rounded-lg border border-outline-variant px-3 py-2 text-center font-headline text-3xl font-semibold tabular-nums text-on-surface"
+          >
+            {formatClock(timer.elapsedMs)}
           </div>
-        )}
 
-        {!loading && stage === 'idle' && (
-          <div className="space-y-3">
-            {wod && <CfWodDetail wod={wod} />}
-            {snapshot.sessionObjective && (
-              <p className="text-sm text-on-surface-variant">{snapshot.sessionObjective}</p>
-            )}
-            {timer.phase === 'running' || timer.phase === 'paused' ? (
-              <div className="space-y-2 text-center">
-                <p
-                  role="timer"
-                  className="font-headline text-5xl font-semibold tabular-nums text-on-surface"
-                >
-                  {formatClock(timer.elapsedMs)}
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
-                  <AltheaButton variant="secondary" className="min-h-[44px]" onClick={timer.pause}>
-                    Pausar
-                  </AltheaButton>
-                  <AltheaButton className="min-h-[44px]" onClick={timer.finish}>
-                    Finalizar
-                  </AltheaButton>
-                  <AltheaButton variant="ghost" className="min-h-[44px]" onClick={discard}>
-                    Descartar
-                  </AltheaButton>
+          {pinned && (
+            <AltheaBadge variant="secondary">
+              Ejecución fijada · se conserva aunque publiquen otra versión
+            </AltheaBadge>
+          )}
+          {!pinned && <AltheaBadge variant="outline">Versión vigente</AltheaBadge>}
+          {entry && (
+            <AltheaBadge variant={entry.state === 'conflict' ? 'warning' : 'secondary'}>
+              {statusLabel(entry)}
+            </AltheaBadge>
+          )}
+
+          {error && (
+            <p role="alert" className="text-sm text-error">
+              {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="text-sm text-secondary">
+              {notice}
+            </p>
+          )}
+          {loading && <p className="text-sm text-on-surface-variant">Cargando…</p>}
+
+          {!loading && stage === 'conflict' && entry?.conflict && (
+            <div className="space-y-2 rounded-lg border border-warning p-3" role="alert">
+              <p className="text-sm font-semibold text-on-surface">
+                Hay otra versión de este resultado
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded bg-surface-container-low p-2">
+                  <p className="font-semibold">Tu versión</p>
+                  <p>
+                    {entry.payload.scoreText} · rev {entry.payload.revision}
+                  </p>
+                </div>
+                <div className="rounded bg-surface-container-low p-2">
+                  <p className="font-semibold">Servidor</p>
+                  <p>
+                    {entry.conflict.remotePayload.scoreText} · rev {entry.conflict.remoteRevision}
+                  </p>
+                  <p className="text-on-surface-variant">{entry.conflict.remoteUpdatedAt}</p>
                 </div>
               </div>
-            ) : (
-              <AltheaButton className="min-h-[44px] w-full" onClick={startExecution}>
-                {resultType === 'wod' ? 'Empezar entrenamiento' : 'Registrar sesión'}
-              </AltheaButton>
-            )}
-          </div>
-        )}
+              <p className="text-[11px] text-on-surface-variant">
+                La edición está bloqueada hasta que elijas una opción.
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <AltheaButton
+                  className="min-h-[44px]"
+                  loading={busy === 'mine'}
+                  onClick={() => void resolve(true)}
+                >
+                  Conservar el mío
+                </AltheaButton>
+                <AltheaButton
+                  variant="secondary"
+                  className="min-h-[44px]"
+                  loading={busy === 'remote'}
+                  onClick={() => void resolve(false)}
+                >
+                  Conservar el remoto
+                </AltheaButton>
+              </div>
+            </div>
+          )}
 
-        {!loading && stage === 'form' && (
-          <div className="space-y-3">
-            {resultType === 'wod' ? (
-              <>
-                {wod && <CfWodDetail wod={wod} />}
+          {!loading && stage === 'status' && entry && (
+            <div className="space-y-2 rounded-lg border border-outline-variant p-3">
+              <p className="text-sm text-on-surface">{statusLabel(entry)}</p>
+              <p className="text-xs text-on-surface-variant">
+                Guardado el {new Date(entry.createdAt).toLocaleString('es-AR')}. No se descarta
+                aunque estés sin conexión.
+              </p>
+              {entry.state === 'blocked' && entry.lastError?.code !== 'integrity-mismatch' && (
+                <AltheaButton
+                  className="min-h-[44px]"
+                  loading={busy === 'retry'}
+                  onClick={() => void retry()}
+                >
+                  Reintentar envío
+                </AltheaButton>
+              )}
+              {entry.state === 'pending' && (
+                <AltheaButton
+                  variant="secondary"
+                  className="min-h-[44px]"
+                  loading={busy === 'retry'}
+                  onClick={() => void retry()}
+                >
+                  Reintentar ahora
+                </AltheaButton>
+              )}
+            </div>
+          )}
+
+          {!loading && stage === 'done' && (
+            <div className="space-y-2">
+              <p className="text-sm font-semibold text-on-surface">Resultado registrado</p>
+              <AltheaButton className="min-h-[44px] w-full" onClick={onClose}>
+                Volver a la programación
+              </AltheaButton>
+            </div>
+          )}
+
+          {!loading && stage === 'view' && result && (
+            <div className="space-y-2">
+              <p className="text-sm text-on-surface">
+                {result.resultType === 'session'
+                  ? result.scoreText
+                  : `${result.scoreText} · ${result.level}`}
+              </p>
+              <p className="text-xs text-on-surface-variant">
+                Revisión {result.revision} · {new Date(result.updatedAt).toLocaleString('es-AR')}
+              </p>
+              {detail?.snapshot.block?.wodSnapshot?.wod && (
+                <CfWodDetail wod={detail.snapshot.block.wodSnapshot.wod} />
+              )}
+              {detail && (
+                <AltheaButton
+                  className="min-h-[44px] w-full"
+                  onClick={() => {
+                    setStage('form');
+                    setForm(formFromGroupResult(result, form.notes, form.rpe));
+                    setPerExercise(result.perExercise ?? []);
+                    setStatus(result.status);
+                  }}
+                >
+                  Corregir marcador
+                </AltheaButton>
+              )}
+              {!detail && (
+                <p className="text-xs text-on-surface-variant">
+                  Sin snapshot disponible: no se puede corregir.
+                </p>
+              )}
+            </div>
+          )}
+
+          {!loading && stage === 'idle' && (
+            <div className="space-y-3">
+              {wod && <CfWodDetail wod={wod} />}
+              {snapshot.sessionObjective && (
+                <p className="text-sm text-on-surface-variant">{snapshot.sessionObjective}</p>
+              )}
+              {timer.phase === 'running' || timer.phase === 'paused' ? (
+                <div className="space-y-2 text-center">
+                  <p className="font-headline text-5xl font-semibold tabular-nums text-on-surface">
+                    {formatClock(timer.elapsedMs)}
+                  </p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <AltheaButton
+                      variant="secondary"
+                      className="min-h-[44px]"
+                      onClick={timer.pause}
+                    >
+                      Pausar
+                    </AltheaButton>
+                    <AltheaButton
+                      type="button"
+                      className="min-h-[44px]"
+                      aria-label="Finalizar"
+                      onClick={timer.finish}
+                    >
+                      Finalizar
+                    </AltheaButton>
+                    <AltheaButton variant="ghost" className="min-h-[44px]" onClick={discard}>
+                      Descartar
+                    </AltheaButton>
+                  </div>
+                </div>
+              ) : (
+                <AltheaButton className="min-h-[44px] w-full" onClick={startExecution}>
+                  {resultType === 'wod' ? 'Empezar entrenamiento' : 'Registrar sesión'}
+                </AltheaButton>
+              )}
+            </div>
+          )}
+
+          {!loading && stage === 'form' && (
+            <div className="space-y-3">
+              {resultType === 'wod' ? (
+                <>
+                  {wod && <CfWodDetail wod={wod} />}
+                  <AltheaSelect
+                    label="Estado"
+                    value={status}
+                    onChange={e => setStatus(e.target.value as 'completed' | 'partial')}
+                    options={[
+                      { value: 'completed', label: 'Completé lo programado' },
+                      { value: 'partial', label: 'Parcial' },
+                    ]}
+                  />
+                  <AltheaSelect
+                    label="Nivel"
+                    value={form.level}
+                    onChange={e => setForm({ ...form, level: e.target.value as CfLevel })}
+                    options={LEVELS}
+                  />
+                  <AltheaInput
+                    label="Tiempo (7:42 o segundos)"
+                    value={form.time}
+                    onChange={e => setForm({ ...form, time: e.target.value })}
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <AltheaInput
+                      label="Rondas"
+                      type="number"
+                      value={form.rounds}
+                      onChange={e => setForm({ ...form, rounds: e.target.value })}
+                    />
+                    <AltheaInput
+                      label="Reps"
+                      type="number"
+                      value={form.reps}
+                      onChange={e => setForm({ ...form, reps: e.target.value })}
+                    />
+                  </div>
+                  <AltheaInput
+                    label="Marcador (opcional)"
+                    value={form.scoreText}
+                    onChange={e =>
+                      setForm({ ...form, scoreText: e.target.value, scoreIsCustom: true })
+                    }
+                  />
+                  <AltheaInput
+                    label="Carga"
+                    value={loadText}
+                    onChange={e => setLoadText(e.target.value)}
+                  />
+                </>
+              ) : (
                 <AltheaSelect
                   label="Estado"
                   value={status}
                   onChange={e => setStatus(e.target.value as 'completed' | 'partial')}
                   options={[
-                    { value: 'completed', label: 'Completé lo programado' },
+                    { value: 'completed', label: 'Completé la sesión' },
                     { value: 'partial', label: 'Parcial' },
                   ]}
                 />
-                <AltheaSelect
-                  label="Nivel"
-                  value={form.level}
-                  onChange={e => setForm({ ...form, level: e.target.value as CfLevel })}
-                  options={LEVELS}
-                />
-                <AltheaInput
-                  label="Tiempo (7:42 o segundos)"
-                  value={form.time}
-                  onChange={e => setForm({ ...form, time: e.target.value })}
-                />
-                <div className="grid grid-cols-2 gap-2">
-                  <AltheaInput
-                    label="Rondas"
-                    type="number"
-                    value={form.rounds}
-                    onChange={e => setForm({ ...form, rounds: e.target.value })}
-                  />
-                  <AltheaInput
-                    label="Reps"
-                    type="number"
-                    value={form.reps}
-                    onChange={e => setForm({ ...form, reps: e.target.value })}
-                  />
-                </div>
-                <AltheaInput
-                  label="Marcador (opcional)"
-                  value={form.scoreText}
-                  onChange={e =>
-                    setForm({ ...form, scoreText: e.target.value, scoreIsCustom: true })
-                  }
-                />
-                <AltheaInput
-                  label="Carga"
-                  value={loadText}
-                  onChange={e => setLoadText(e.target.value)}
-                />
-              </>
-            ) : (
-              <AltheaSelect
-                label="Estado"
-                value={status}
-                onChange={e => setStatus(e.target.value as 'completed' | 'partial')}
-                options={[
-                  { value: 'completed', label: 'Completé la sesión' },
-                  { value: 'partial', label: 'Parcial' },
-                ]}
+              )}
+              <PerExerciseEditor value={perExercise} onChange={setPerExercise} />
+              <AltheaTextarea
+                label="Escalado (compartido)"
+                value={form.scalingNotes}
+                onChange={e => setForm({ ...form, scalingNotes: e.target.value })}
               />
-            )}
-            <PerExerciseEditor value={perExercise} onChange={setPerExercise} />
-            <AltheaTextarea
-              label="Escalado (compartido)"
-              value={form.scalingNotes}
-              onChange={e => setForm({ ...form, scalingNotes: e.target.value })}
-            />
-            <AltheaTextarea
-              label="Notas (solo tuyas)"
-              value={form.notes}
-              onChange={e => setForm({ ...form, notes: e.target.value })}
-            />
-            <AltheaSelect
-              label="RPE (solo tuyo)"
-              value={form.rpe}
-              onChange={e => setForm({ ...form, rpe: e.target.value })}
-              options={['', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map(v => ({
-                value: v,
-                label: v ? `RPE ${v}` : 'Sin RPE',
-              }))}
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <AltheaButton
-                className="min-h-[44px]"
-                loading={busy === 'save'}
-                onClick={() => void save()}
-              >
-                {result ? 'Guardar corrección' : 'Guardar resultado'}
-              </AltheaButton>
-              <AltheaButton
-                variant="secondary"
-                className="min-h-[44px]"
-                onClick={() => {
-                  clearExecution(uid);
-                  timer.cancel();
-                  setStage('idle');
-                }}
-              >
-                Descartar
-              </AltheaButton>
+              <AltheaTextarea
+                label="Notas (solo tuyas)"
+                value={form.notes}
+                onChange={e => setForm({ ...form, notes: e.target.value })}
+              />
+              <AltheaSelect
+                label="RPE (solo tuyo)"
+                value={form.rpe}
+                onChange={e => setForm({ ...form, rpe: e.target.value })}
+                options={['', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map(v => ({
+                  value: v,
+                  label: v ? `RPE ${v}` : 'Sin RPE',
+                }))}
+              />
+              <div className="grid grid-cols-2 gap-2">
+                <AltheaButton
+                  type="button"
+                  className="min-h-[44px]"
+                  loading={busy === 'save'}
+                  aria-label="Guardar resultado"
+                  onClick={() => void save()}
+                >
+                  Guardar resultado
+                </AltheaButton>
+                <AltheaButton
+                  variant="secondary"
+                  className="min-h-[44px]"
+                  onClick={() => {
+                    clearExecution(uid);
+                    timer.cancel();
+                    setStage('idle');
+                  }}
+                >
+                  Descartar
+                </AltheaButton>
+              </div>
             </div>
-          </div>
-        )}
-      </div>
-    </AltheaCard>
+          )}
+        </div>
+      </AltheaCard>
+    </div>
   );
 }

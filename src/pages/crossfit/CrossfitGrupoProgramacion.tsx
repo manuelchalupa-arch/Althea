@@ -3,6 +3,7 @@ import { AltheaButton } from '@/components/althea/AltheaButton';
 import { AltheaCard } from '@/components/althea/AltheaCard';
 import { AltheaInput, AltheaSelect, AltheaTextarea } from '@/components/althea/AltheaInput';
 import { getWod, listWods } from '@/services/crossfit/cfStore';
+import { clearExecution, getExecution } from '@/services/crossfit/groups/executionPin';
 import { flushGroupOutbox } from '@/services/crossfit/groups/groupResultFlow';
 import { listMyGroups } from '@/services/crossfit/groups/groupsService';
 import {
@@ -87,6 +88,18 @@ function emptyWeek(
   };
 }
 
+function restoredExecuting(
+  uid: string | undefined,
+  groupId: string,
+  weekStart: string
+): { dayIndex: number; blockId: string | null } | null {
+  const pin = uid ? getExecution(uid) : null;
+  if (!pin || pin.groupId !== groupId || pin.weekStart !== weekStart) {
+    return null;
+  }
+  return { dayIndex: pin.dayIndex, blockId: pin.blockId === 'session' ? null : pin.blockId };
+}
+
 function weekSummary(days: CfGroupProgramDay[]): string {
   const sessions = days.filter(d => d.kind === 'session').length;
   const rest = days.filter(d => d.kind === 'rest').length;
@@ -127,7 +140,7 @@ export default function CrossfitGrupoProgramacion({
   const [myResults, setMyResults] = useState<CfGroupResult[]>([]);
   const [outbox, setOutbox] = useState<ResultOutboxEntry[]>([]);
   const [executing, setExecuting] = useState<{ dayIndex: number; blockId: string | null } | null>(
-    null
+    () => restoredExecuting(user?.uid, groupId, weekStart)
   );
   const [wods, setWods] = useState<CfWod[]>([]);
   const [busy, setBusy] = useState('');
@@ -226,9 +239,7 @@ export default function CrossfitGrupoProgramacion({
     currentDraft?.days ??
     weekDays(weekStart).map((date, i) => ({ dayIndex: i, date, kind: 'rest' as CfGroupDayKind }));
   const today = todayKey();
-  // El atleta solo recibe el día que le corresponde; el staff edita la semana completa.
-  const todayDay = days.find(d => d.date === today);
-  const displayDays = isStaff ? days : todayDay ? [todayDay] : [];
+  const displayDays = days;
 
   const resultIdFor = (date: string, blockId: string | null) => {
     try {
@@ -551,6 +562,9 @@ export default function CrossfitGrupoProgramacion({
             </AltheaBadge>
           </div>
 
+          <span className="text-xs text-on-surface-variant" data-testid="cf-week-start">
+            {weekStart}
+          </span>
           {isStaff && (
             <div className="flex items-center justify-between gap-2">
               <AltheaButton
@@ -560,7 +574,6 @@ export default function CrossfitGrupoProgramacion({
               >
                 ← Semana
               </AltheaButton>
-              <span className="text-xs text-on-surface-variant">{weekStart}</span>
               <AltheaButton
                 variant="secondary"
                 className="min-h-[44px]"
@@ -1134,11 +1147,7 @@ export default function CrossfitGrupoProgramacion({
       </AltheaCard>
 
       {executing && publishedVersion && (
-        <div
-          className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 althea-modal"
-          role="dialog"
-          aria-modal="true"
-        >
+        <div className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 althea-modal">
           <div className="bg-surface-container-low border border-outline-variant rounded-xl w-full max-w-2xl max-h-[90vh] overflow-auto p-4">
             <CrossfitGrupoEjecucion
               groupId={groupId}
@@ -1147,6 +1156,7 @@ export default function CrossfitGrupoProgramacion({
               dayIndex={executing.dayIndex}
               blockId={executing.blockId}
               onClose={() => {
+                clearExecution(user?.uid ?? '');
                 setExecuting(null);
                 void load();
               }}
