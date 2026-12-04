@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import { db } from '@/services/storage/db'
 import ExerciseSeriesTable from './ExerciseSeriesTable'
 import ResultPanel from './ResultPanel'

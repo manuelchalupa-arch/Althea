@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto'
-import '@testing-library/jest-dom'
+import '@testing-library/jest-dom/vitest'
 import { configure } from '@testing-library/react'
 
 // Los tests corren en paralelo (pool: forks). Bajo carga de CPU, un render con
