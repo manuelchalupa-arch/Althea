@@ -1,6 +1,6 @@
 import { db } from '@/services/storage/db';
 import type { RemoteAdapter } from '@/services/sync/opQueue';
-import { collection, deleteDoc, doc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
 import { firebaseDb } from './config';
 
 // Adaptador Firestore para el motor de cola: solo transporte (set por id
@@ -406,6 +406,20 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return;
     }
+    if (await isAccountDeletedRemotely(uid)) {
+      try {
+        const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
+        await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
+        try { localStorage.clear(); } catch { /* noop */ }
+        try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch { /* noop */ }
+      } catch { /* noop */ }
+      try {
+        const { signOut } = await import('@/services/firebase/auth');
+        await signOut();
+      } catch { /* noop */ }
+      try { window.location.href = '/login'; } catch { /* noop */ }
+      return;
+    }
     let last = 0;
     try {
       last = Number(localStorage.getItem(AUTO_RESTORE_PREFIX + uid) || 0);
@@ -424,14 +438,49 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
   }
 }
 
+const ACCOUNT_STATUS_DOC = 'accountStatus';
+
+export async function isAccountDeletedRemotely(uid: string): Promise<boolean> {
+  try {
+    const fsdb = firebaseDb();
+    const snap = await getDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC));
+    return snap.exists() && snap.data()?.deleted === true;
+  } catch (e: any) {
+    const code = String(e?.code || '');
+    if (code.includes('permission-denied') || code.includes('unauthenticated')) {
+      try {
+        const { firebaseAuth } = await import('./config');
+        const user = firebaseAuth().currentUser;
+        if (user && user.uid === uid) {
+          await user.getIdToken(true);
+        }
+        return false;
+      } catch {
+        // Token inválido/revocado: tratar como cuenta ya no accesible.
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
 // Borrado completo de los datos del usuario en Firestore (users/{uid}/...).
 // Se usa al eliminar cuenta para que no quede información en la nube.
+// Escribe tombstone accountStatus para que otros dispositivos detecten el borrado.
 export async function deleteAllUserCloudData(uid: string): Promise<void> {
   const fsdb = firebaseDb();
-  const deleteCollection = async (colName: string) => {
+  try {
+    await setDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC), {
+      deleted: true,
+      deletedAt: new Date().toISOString(),
+    });
+  } catch {
+    /* mejor esfuerzo: seguir con borrado local/auth */
+  }
+  const deleteCollection = async (colName: string, keepIds: string[] = []) => {
     try {
       const snap = await getDocs(collection(fsdb, 'users', uid, colName));
-      const docs = snap.docs;
+      const docs = snap.docs.filter(d => !keepIds.includes(d.id));
       for (let i = 0; i < docs.length; i += 450) {
         const batch = writeBatch(fsdb);
         for (const d of docs.slice(i, i + 450)) {
@@ -446,5 +495,5 @@ export async function deleteAllUserCloudData(uid: string): Promise<void> {
   for (const table of TABLES) {
     await deleteCollection(table);
   }
-  await deleteCollection('meta');
+  await deleteCollection('meta', [ACCOUNT_STATUS_DOC]);
 }

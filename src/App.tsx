@@ -354,19 +354,9 @@ function Layout() {
           return;
         }
         const { autoRestore, localUserDataEmpty } = await import('@/services/firebase/sync');
-        // Local vacío al volver la conexión (wipe o cambio de cuenta):
-        // restaurar YA con force, sin esperar el throttle del próximo arranque.
-        if (await localUserDataEmpty()) {
-          await autoRestore(u.uid, true);
-          return;
-        }
-        const { pendingCount } = await import('@/services/sync/opQueue');
-        if ((await pendingCount()) === 0) {
-          return;
-        }
-        const { processQueue } = await import('@/services/sync/engine');
-        const { firestoreRemote } = await import('@/services/firebase/sync');
-        await processQueue(u.uid, firestoreRemote(u.uid));
+        // Local vacío o cuenta borrada en otro dispositivo: forzar restore/check.
+        const force = await localUserDataEmpty();
+        await autoRestore(u.uid, force);
       } catch {
         /* noop: lo pendiente se conserva */
       }
