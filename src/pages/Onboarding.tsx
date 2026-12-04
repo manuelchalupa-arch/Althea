@@ -968,12 +968,26 @@ export default function Onboarding() {
           </div>
         )}
         <div className="flex gap-2">
-          {step > 0 && (
+          {step > 0 ? (
             <button
               onClick={back}
               className="flex-1 py-4 rounded-lg bg-surface-container-low/90 backdrop-blur-sm border border-outline-variant font-body-md text-sm text-on-surface"
             >
               Atrás
+            </button>
+          ) : (
+            <button
+              onClick={async () => {
+                try {
+                  const { setOfflineMode } = await import('@/services/firebase/auth');
+                  setOfflineMode(false);
+                } catch { /* noop */ }
+                try { localStorage.removeItem('althea:offlineMode'); } catch { /* noop */ }
+                nav('/login', { replace: true });
+              }}
+              className="flex-1 py-4 rounded-lg bg-surface-container-low/90 backdrop-blur-sm border border-outline-variant font-body-md text-sm text-on-surface"
+            >
+              Volver a iniciar sesión
             </button>
           )}
           <button

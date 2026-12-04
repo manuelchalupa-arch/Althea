@@ -1,7 +1,7 @@
 import { formatLoad, fromKg, parseLoad, roundLoad, toKg } from '@/services/training/loadModel';
 import { toDateKey } from '@/utils/dates';
 import { exercisePurpose } from '@/utils/stretching';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import SemanticIcon from '../ui/SemanticIcon';
 
 const EX_STATE_KEY = (today: string, exId: string) => `exstate:${today}:${exId}`;
@@ -491,13 +491,11 @@ export default function ExerciseSeriesTable({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/40 text-outline font-label-caps text-[9px] uppercase tracking-wider">
-              <th className="pb-2 px-1 font-semibold w-8">N.º</th>
-              <th className="pb-2 px-2 font-semibold hidden sm:table-cell">Última vez</th>
+              <th className="pb-2 px-1 font-semibold w-10">N.º</th>
+              <th className="pb-2 px-2 font-semibold text-center">{loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}</th>
               <th className="pb-2 px-2 font-semibold text-center">Repeticiones</th>
-              <th className="pb-2 px-2 font-semibold text-center">
-                {loadUnit === 'KG' ? 'Kg' : 'Lb'}
-              </th>
-              <th className="pb-2 px-1 text-center font-semibold w-12"></th>
+              <th className="pb-2 px-1 text-center font-semibold w-12">R</th>
+              <th className="pb-2 px-1 text-center font-semibold w-14">OK</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant/10">
@@ -516,63 +514,124 @@ export default function ExerciseSeriesTable({
               // Texto visible: lo tipeado (mientras se edita) o el kg almacenado
               // convertido a la unidad de carga activa.
               const displayW = weightText[si] !== undefined ? weightText[si] : displayWeight(w);
+              const histSource = prevSet ?? (ref && !ref.isSeed ? ref : null);
+              const histWeight = histSource ? (loadUnit === 'LB' && Number.isFinite(histSource.weight) ? roundLoad((Number(histSource.weight) || 0) * 2.20462) : Number(histSource.weight) || 0) : 0;
+              const histReps = histSource ? (Number(histSource.reps) || 0) : 0;
+              const rowTone = isDone
+                ? 'bg-primary-container/5'
+                : isActive
+                  ? yellowTone
+                    ? 'bg-[var(--althea-stretch)]/10'
+                    : 'bg-secondary/10'
+                  : '';
               return (
-                <tr
-                  key={si}
-                  className={`transition-colors ${
-                    isDone
-                      ? 'bg-primary-container/5'
-                      : isActive
-                        ? yellowTone
-                          ? 'bg-[var(--althea-stretch)]/15 ring-1 ring-inset ring-[var(--althea-stretch)]/30'
-                          : 'bg-secondary/15 ring-1 ring-inset ring-secondary/30'
-                        : ''
-                  }`}
-                >
-                  <td
-                    className={`py-2.5 px-1 font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? (yellowTone ? 'text-[var(--althea-stretch)] font-bold' : 'text-secondary font-bold') : 'text-outline'}`}
-                  >
-                    {roman}
-                    {planFor.setType && planFor.setType !== 'NORMAL' && (
-                      <span
-                        className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
-                        title={`Tipo de serie: ${planFor.setType}`}
-                      >
-                        {String(planFor.setType).replace(/_/g, ' ')}
-                      </span>
-                    )}
-                    {(prevSet || (ref && !ref.isSeed)) && (
-                      <span className="block sm:hidden mt-0.5 text-[10px] italic text-on-surface-variant/60 font-normal leading-tight whitespace-nowrap">
-                        {prevSet
-                          ? `${prevSet.weight}kg × ${prevSet.reps}`
-                          : `${ref.weight}kg × ${ref.reps}`}
-                      </span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2 text-[12px] italic text-on-surface-variant/60 whitespace-nowrap hidden sm:table-cell">
-                    {prevSet ? (
-                      <span>
-                        {prevSet.weight}kg × {prevSet.reps}
-                      </span>
-                    ) : ref && !ref.isSeed ? (
-                      <span>
-                        {ref.weight}kg × {ref.reps}
-                      </span>
-                    ) : (
-                      <span className="text-outline/60 not-italic">sin datos</span>
-                    )}
-                  </td>
-                  <td className="py-2.5 px-2">
-                    <div className="flex flex-col items-center">
-                      <div className="relative w-full">
-                        {rModes[si] && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute left-1.5 top-1/2 -translate-y-1/2 text-[12px] font-bold leading-none text-secondary"
-                          >
-                            R
+                <Fragment key={si}>
+                  <tr className={`${rowTone}`}>
+                    <td
+                      rowSpan={2}
+                      className={`py-2 px-1 align-middle font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? (yellowTone ? 'text-[var(--althea-stretch)] font-bold' : 'text-secondary font-bold') : 'text-outline'}`}
+                    >
+                      {roman}
+                      {planFor.setType && planFor.setType !== 'NORMAL' && (
+                        <span
+                          className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
+                          title={`Tipo de serie: ${planFor.setType}`}
+                        >
+                          {String(planFor.setType).replace(/_/g, ' ')}
+                        </span>
+                      )}
+                    </td>
+                    <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
+                      {histWeight}
+                    </td>
+                    <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
+                      {histReps}
+                    </td>
+                    <td className="pt-2 pb-1 px-1" />
+                    <td className="pt-2 pb-1 px-1" />
+                  </tr>
+                  <tr className={`${rowTone} border-b border-outline-variant/20`}>
+                    <td className="pt-1 pb-2.5 px-2">
+                      <div className="flex flex-col items-center">
+                        <input
+                          type="text"
+                          value={displayW}
+                          onChange={e => {
+                            const val = e.target.value;
+                            dirtyRef.current.w.add(si);
+                            setWeightText(prev => ({ ...prev, [si]: val }));
+                            if (val.trim() === '') {
+                              setWeights(prev => ({ ...prev, [si]: null }));
+                              setLoadHint(prev => ({ ...prev, [si]: '' }));
+                              setLoadOriginal(prev => {
+                                const n = { ...prev };
+                                delete n[si];
+                                return n;
+                              });
+                              return;
+                            }
+                            const typedUnit = /[a-zA-Z]/.test(val);
+                            let load = parseLoad(val);
+                            if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
+                              load = { value: load.value, unit: 'LB' };
+                            }
+                            const kgValue = toKg(load);
+                            if (kgValue === null) {
+                              setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
+                              return;
+                            }
+                            setLoadHint(prev => ({ ...prev, [si]: '' }));
+                            setLoadOriginal(prev => {
+                              const n = { ...prev };
+                              if (typedUnit && load.unit !== 'KG') {
+                                n[si] = val.trim();
+                              } else {
+                                delete n[si];
+                              }
+                              return n;
+                            });
+                            const rounded = roundLoad(kgValue);
+                            if (rounded === 0) {
+                              setWeights(prev => ({ ...prev, [si]: null }));
+                              setWeightText(prev => {
+                                const n = { ...prev };
+                                delete n[si];
+                                return n;
+                              });
+                              return;
+                            }
+                            setWeights(prev => ({ ...prev, [si]: rounded }));
+                          }}
+                          onBlur={() => {
+                            setWeightText(prev => {
+                              const n = { ...prev };
+                              delete n[si];
+                              return n;
+                            });
+                          }}
+                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                          inputMode="decimal"
+                          aria-label={`peso serie ${si + 1}`}
+                        />
+                        {loadHint[si] && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap" title="Sin equivalencia en kg: no se guarda como peso">
+                            {loadHint[si]}
                           </span>
                         )}
+                        {!loadHint[si] && loadOriginal[si] && w !== null && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                            {loadOriginal[si]} → {w} kg
+                          </span>
+                        )}
+                        {w !== null && w !== planFor.weight && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                            {planFor.weight === null ? 'plan sin peso' : `plan ${planFor.weight}kg`}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="pt-1 pb-2.5 px-2">
+                      <div className="flex flex-col items-center">
                         <input
                           type="number"
                           value={repsRaw ?? ''}
@@ -581,174 +640,84 @@ export default function ExerciseSeriesTable({
                             dirtyRef.current.r.add(si);
                             setReps({ ...reps, [si]: v === '' ? null : Number(v) });
                           }}
-                          className={`w-full min-w-[48px] py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] font-semibold text-on-surface text-center ${rModes[si] ? 'pl-5 pr-2' : 'px-2'}`}
+                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
                           inputMode="numeric"
                           aria-label={`repeticiones serie ${si + 1}`}
                         />
+                        {r !== planFor.reps && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                            plan {planFor.reps}
+                          </span>
+                        )}
                       </div>
-                      {r !== planFor.reps && (
-                        <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                          plan {planFor.reps}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-2">
-                    <div className="flex flex-col items-center">
-                      <input
-                        type="text"
-                        value={displayW}
-                        onChange={e => {
-                          const val = e.target.value;
-                          dirtyRef.current.w.add(si);
-                          setWeightText(prev => ({ ...prev, [si]: val }));
-                          if (val.trim() === '') {
-                            setWeights(prev => ({ ...prev, [si]: null }));
-                            setLoadHint(prev => ({ ...prev, [si]: '' }));
-                            setLoadOriginal(prev => {
-                              const n = { ...prev };
-                              delete n[si];
-                              return n;
-                            });
-                            return;
-                          }
-                          // loadModel: parsea "45 lb", "2 placas", "80"… y convierte
-                          // a kg SOLO con equivalencia conocida.
-                          const typedUnit = /[a-zA-Z]/.test(val);
-                          let load = parseLoad(val);
-                          // Número solo con la unidad visible en LB = libras (el
-                          // teclado no trae sufijo, la unidad activa manda).
-                          if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
-                            load = { value: load.value, unit: 'LB' };
-                          }
-                          const kgValue = toKg(load);
-                          if (kgValue === null) {
-                            // Sin equivalencia: no se inventa kg. El último peso
-                            // válido se conserva y la fila avisa.
-                            setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
-                            return;
-                          }
-                          setLoadHint(prev => ({ ...prev, [si]: '' }));
-                          setLoadOriginal(prev => {
-                            const n = { ...prev };
-                            if (typedUnit && load.unit !== 'KG') {
-                              n[si] = val.trim();
-                            } else {
-                              delete n[si];
-                            }
-                            return n;
-                          });
-                          const rounded = roundLoad(kgValue);
-                          if (rounded === 0) {
-                            // 0 tecleado = sin peso (mismo camino que borrar el campo)
-                            setWeights(prev => ({ ...prev, [si]: null }));
-                            setWeightText(prev => {
-                              const n = { ...prev };
-                              delete n[si];
-                              return n;
-                            });
-                            return;
-                          }
-                          setWeights(prev => ({ ...prev, [si]: rounded }));
-                        }}
-                        onBlur={() => {
-                          setWeightText(prev => {
-                            const n = { ...prev };
-                            delete n[si];
-                            return n;
-                          });
-                        }}
-                        className="w-full min-w-[48px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[14px] font-semibold text-on-surface text-center"
-                        inputMode="decimal"
-                        aria-label={`kilogramos serie ${si + 1}`}
-                      />
-                      {loadHint[si] && (
-                        <span
-                          className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap"
-                          title="Sin equivalencia en kg: no se guarda como peso"
-                        >
-                          {loadHint[si]}
-                        </span>
-                      )}
-                      {!loadHint[si] && loadOriginal[si] && w !== null && (
-                        <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                          {loadOriginal[si]} → {w} kg
-                        </span>
-                      )}
-                      {w !== null && w !== planFor.weight && (
-                        <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                          {planFor.weight === null ? 'plan sin peso' : `plan ${planFor.weight}kg`}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-1 text-center">
-                    {isDone && !isSkipped ? (
-                      <span className="inline-flex items-center justify-center w-7 h-7 rounded bg-primary-container text-on-primary-container border border-primary">
-                        <SemanticIcon name="done" size={14} className="text-[14px]" />
-                      </span>
-                    ) : isSkipped ? (
-                      <span className="text-[9px] text-outline">omitida</span>
-                    ) : null}
-                    <div className="flex flex-col items-center gap-1 mt-1">
-                      <label
-                        className="inline-flex items-center gap-1 min-h-[24px] font-label-caps text-[10px] uppercase text-on-surface-variant"
-                        title="Modo R: marcar esta serie"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={!!rModes[si]}
-                          onChange={e => setRModes({ ...rModes, [si]: e.target.checked })}
-                          className={`w-4 h-4 ${yellowTone ? 'accent-[var(--althea-stretch)]' : 'accent-secondary'}`}
-                          aria-label={`modo R serie ${si + 1}`}
-                        />
-                        R
-                      </label>
+                    </td>
+                    <td className="pt-1 pb-2.5 px-1 text-center align-middle">
                       <button
-                        onClick={async e => {
-                          setChecks({ ...checks, [si]: true });
-                          try {
-                            e.currentTarget.classList.remove('flash-confirm');
-                            void e.currentTarget.offsetWidth;
-                            e.currentTarget.classList.add('flash-confirm');
-                          } catch {
-                            /* noop */
-                          }
-                          const obsDeEstaSerie = obsBySet[si];
-                          // La observación confirmada queda ligada a ESTA serie y el
-                          // borrador se limpia para no arrastrarlo a la siguiente.
-                          if (obsDeEstaSerie) {
-                            setObsBySet(prev => ({ ...prev, [si]: '' }));
-                          }
-                          try {
-                            const res = await onComplete(
-                              si,
-                              w,
-                              r,
-                              negEnabled
-                                ? { reps: Number(negReps) || 0, weight: parseKg(negWeight) }
-                                : undefined,
-                              obsDeEstaSerie || undefined,
-                              loadOriginal[si],
-                              !!rModes[si]
-                            );
-                            // Color de éxito SOLO si el guardado confirmó (false = no guardó).
-                            if (res !== false) {
-                              setOkSets(prev => ({ ...prev, [si]: true }));
-                            }
-                          } catch {
-                            /* guardado falló: el color no cambia y se puede reintentar */
-                          }
-                        }}
-                        aria-label={`Confirmar serie ${si + 1}`}
-                        title="Registrar serie"
-                        className={`px-2 py-3 min-h-[48px] rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
+                        type="button"
+                        onClick={() => setRModes({ ...rModes, [si]: !rModes[si] })}
+                        aria-label={`modo R serie ${si + 1}`}
+                        aria-pressed={!!rModes[si]}
+                        title="Modo R: marcar esta serie"
+                        className={`min-h-[44px] min-w-[44px] rounded-lg border font-label-caps text-[12px] font-bold transition-colors ${rModes[si] ? (yellowTone ? 'bg-[var(--althea-stretch)] text-black/90 border-[var(--althea-stretch)]' : 'bg-secondary text-on-secondary-fixed border-secondary') : 'bg-surface-container-highest text-on-surface-variant border-outline-variant/40'}`}
                       >
-                        OK
+                        R
                       </button>
-                    </div>
-                  </td>
-                </tr>
+                    </td>
+                    <td className="pt-1 pb-2.5 px-1 text-center align-middle">
+                      <div className="flex flex-col items-center gap-1">
+                        {isDone && !isSkipped ? (
+                          <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-primary-container text-on-primary-container border border-primary">
+                            <SemanticIcon name="done" size={12} className="text-[12px]" />
+                          </span>
+                        ) : isSkipped ? (
+                          <span className="text-[9px] text-outline">omitida</span>
+                        ) : null}
+                        <button
+                          onClick={async e => {
+                            setChecks({ ...checks, [si]: true });
+                            try {
+                              e.currentTarget.classList.remove('flash-confirm');
+                              void e.currentTarget.offsetWidth;
+                              e.currentTarget.classList.add('flash-confirm');
+                            } catch {
+                              /* noop */
+                            }
+                            const obsDeEstaSerie = obsBySet[si];
+                            // La observación confirmada queda ligada a ESTA serie y el
+                            // borrador se limpia para no arrastrarlo a la siguiente.
+                            if (obsDeEstaSerie) {
+                              setObsBySet(prev => ({ ...prev, [si]: '' }));
+                            }
+                            try {
+                              const res = await onComplete(
+                                si,
+                                w,
+                                r,
+                                negEnabled
+                                  ? { reps: Number(negReps) || 0, weight: parseKg(negWeight) }
+                                  : undefined,
+                                obsDeEstaSerie || undefined,
+                                loadOriginal[si],
+                                !!rModes[si]
+                              );
+                              // Color de éxito SOLO si el guardado confirmó (false = no guardó).
+                              if (res !== false) {
+                                setOkSets(prev => ({ ...prev, [si]: true }));
+                              }
+                            } catch {
+                              /* guardado falló: el color no cambia y se puede reintentar */
+                            }
+                          }}
+                          aria-label={`Confirmar serie ${si + 1}`}
+                          title="Registrar serie"
+                          className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
+                        >
+                          OK
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>

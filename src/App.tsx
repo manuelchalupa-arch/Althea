@@ -336,6 +336,17 @@ function Layout() {
     const onVis = () => {
       if (document.visibilityState === 'visible') {
         void run();
+        void (async () => {
+          try {
+            const { isFirebaseConfigured } = await import('@/services/firebase/config');
+            if (!isFirebaseConfigured()) {return;}
+            const { currentUser } = await import('@/services/firebase/auth');
+            const u = currentUser();
+            if (!u) {return;}
+            const { autoRestore } = await import('@/services/firebase/sync');
+            await autoRestore(u.uid, false);
+          } catch { /* noop */ }
+        })();
       }
     };
     document.addEventListener('visibilitychange', onVis);
