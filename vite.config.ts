@@ -1,7 +1,7 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
-import { VitePWA } from 'vite-plugin-pwa'
-import path from 'path'
+import react from '@vitejs/plugin-react';
+import path from 'path';
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   resolve: { alias: { '@': path.resolve(__dirname, './src') } },
@@ -40,65 +40,84 @@ export default defineConfig({
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'google-fonts-cache', expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 } }
+            options: {
+              cacheName: 'google-fonts-cache',
+              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
           },
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/gh\/JahelCuadrado\/ExerciseGymGifsDB\/.*/i,
             handler: 'StaleWhileRevalidate',
-            options: { cacheName: 'exgym-api', expiration: { maxEntries: 200, maxAgeSeconds: 60*60*24*7 }, cacheableResponse: { statuses:[0,200] } }
+            options: {
+              cacheName: 'exgym-api',
+              expiration: { maxEntries: 200, maxAgeSeconds: 60 * 60 * 24 * 7 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
           },
           {
             urlPattern: /^https:\/\/cdn\.jsdelivr\.net\/.*\.gif$/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'exgym-gifs', expiration: { maxEntries: 300, maxAgeSeconds: 60*60*24*30 }, cacheableResponse: { statuses:[0,200] } }
+            options: {
+              cacheName: 'exgym-gifs',
+              expiration: { maxEntries: 300, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
           },
           {
-            urlPattern: /.*\.wasm$/i,
+            urlPattern: /\.wasm$/i,
             handler: 'CacheFirst',
-            options: { cacheName: 'wasm-cache', expiration: { maxEntries: 10, maxAgeSeconds: 60*60*24*30 }, cacheableResponse: { statuses:[0,200] } }
+            options: {
+              cacheName: 'wasm-cache',
+              expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
           },
           {
             urlPattern: /^https:\/\/[a-z0-9-]+\.workers\.dev\/.*/i,
             handler: 'NetworkOnly',
-            options: { cacheName: 'groq-proxy' }
-          }
-        ]
-      }
-    })
+            options: { cacheName: 'groq-proxy' },
+          },
+        ],
+      },
+    }),
   ],
   build: {
     rollupOptions: {
       output: {
-        manualChunks: (id) => {
+        manualChunks: id => {
           // Core vendor
           if (id.includes('node_modules/react-router')) {
-            return 'vendor-router'
+            return 'vendor-router';
           }
-          if (id.includes('node_modules/react') || id.includes('node_modules/react-dom') || id.includes('node_modules/scheduler')) {
-            return 'vendor-react'
+          if (
+            id.includes('node_modules/react') ||
+            id.includes('node_modules/react-dom') ||
+            id.includes('node_modules/scheduler')
+          ) {
+            return 'vendor-react';
           }
           // State management
           if (id.includes('node_modules/dexie')) {
-            return 'vendor-state'
+            return 'vendor-state';
           }
           // Firebase (el SDK vive en @firebase/*, no en firebase/*)
           if (id.includes('node_modules/@firebase') || id.includes('node_modules/firebase')) {
-            return 'vendor-firebase'
+            return 'vendor-firebase';
           }
           // Utils
           if (id.includes('node_modules/uuid')) {
-            return 'vendor-utils'
+            return 'vendor-utils';
           }
           // UI icons
           if (id.includes('node_modules/lucide-react')) {
-            return 'vendor-icons'
+            return 'vendor-icons';
           }
           // Other node_modules
           if (id.includes('node_modules')) {
-            return 'vendor-other'
+            return 'vendor-other';
           }
-        }
-      }
+        },
+      },
     },
     // Reduce chunk size warning threshold
     chunkSizeWarningLimit: 500,
@@ -106,11 +125,11 @@ export default defineConfig({
     cssCodeSplit: true,
     // Minify options
     minify: 'esbuild',
-    target: 'es2020'
+    target: 'es2020',
   },
   server: { port: 5173 },
   // Optimize dependencies
   optimizeDeps: {
     include: ['react', 'react-dom', 'react-router-dom', 'dexie'],
-  }
-})
+  },
+});

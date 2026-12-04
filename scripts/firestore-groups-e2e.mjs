@@ -53,7 +53,11 @@ if (!projectId.startsWith('demo-')) {
 }
 
 const IDENTITY = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts'
-const DB = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents`
+// Minimal hardening (S7044/S8476/S5145/S4036): validate unsanitized path segments,
+// sanitize logs, and sanitize PATH for child processes. No secrets, no prod writes.
+import { safeDocPath, safeLog, safeSegmentExport } from './lib/security.mjs'
+
+const DB = `http://127.0.0.1:8080/v1/projects/${safeSegmentExport(projectId)}/databases/(default)/documents`
 
 async function signup(email, password) {
   const res = await fetch(`${IDENTITY}:signUp?key=${apiKey}`, {
@@ -83,7 +87,7 @@ function fields(values) {
 }
 
 async function createDoc(token, docPath, values) {
-  return fetch(`${DB}/${docPath}?currentDocument.exists=false`, {
+  return fetch(`${DB}/${safeDocPath(docPath)}?currentDocument.exists=false`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -94,7 +98,7 @@ async function createDoc(token, docPath, values) {
 }
 
 async function updateDoc(token, docPath, values) {
-  return fetch(`${DB}/${docPath}`, {
+  return fetch(`${DB}/${safeDocPath(docPath)}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -119,7 +123,7 @@ async function setupDoc(docPath, values) {
 }
 
 async function setupUpdate(docPath, values) {
-  return fetch(`${DB}/${docPath}`, {
+  return fetch(`${DB}/${safeDocPath(docPath)}`, {
     method: 'PATCH',
     headers: {
       'Content-Type': 'application/json',
@@ -130,13 +134,13 @@ async function setupUpdate(docPath, values) {
 }
 
 async function readDoc(token, docPath) {
-  return fetch(`${DB}/${docPath}`, {
+  return fetch(`${DB}/${safeDocPath(docPath)}`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
 }
 
 async function deleteDoc(token, docPath) {
-  return fetch(`${DB}/${docPath}`, {
+  return fetch(`${DB}/${safeDocPath(docPath)}`, {
     method: 'DELETE',
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   })
@@ -205,7 +209,7 @@ const tokenA = a.data.idToken
 const tokenB = b.data.idToken
 const tokenC = c.data.idToken
 const tokenD = d.data.idToken
-console.log(`  A=${uidA.slice(0, 8)}… B=${uidB.slice(0, 8)}… C=${uidC.slice(0, 8)}… D=${uidD.slice(0, 8)}…`)
+safeLog(`  A=${uidA.slice(0, 8)}… B=${uidB.slice(0, 8)}… C=${uidC.slice(0, 8)}… D=${uidD.slice(0, 8)}…`)
 
 const now = new Date()
 const iso = now.toISOString()

@@ -25,6 +25,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { checkFirestoreE2eTarget } from './lib/env-config.mjs'
+import { safeSegmentExport, safeLog } from './lib/security.mjs'
 
 const ROOT = process.cwd()
 
@@ -108,7 +109,7 @@ const DB = isEmu
 const COLLECTION = '_isolation_probe'
 
 function docPath(uid, docId, col = COLLECTION) {
-  return `${DB}/${projectId}/databases/(default)/documents/users/${uid}/${col}/${docId}`
+  return `${DB}/${safeSegmentExport(projectId)}/databases/(default)/documents/users/${safeSegmentExport(uid)}/${safeSegmentExport(col)}/${safeSegmentExport(docId)}`
 }
 
 async function writeDoc(token, uid, docId, value, col) {
@@ -285,8 +286,8 @@ if (!a.data.localId || !b.data.localId) {
 
 const uidA = a.data.localId
 const uidB = b.data.localId
-console.log(`  USER A uid = ${uidA}`)
-console.log(`  USER B uid = ${uidB}`)
+safeLog(`  USER A uid = ${uidA}`)
+safeLog(`  USER B uid = ${uidB}`)
 
 const tokenA = a.data.idToken
 const tokenB = b.data.idToken

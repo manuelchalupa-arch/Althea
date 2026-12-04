@@ -16,10 +16,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { safeUrl } from './lib/security.mjs'
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const distIndex = join(root, 'dist', 'index.html')
-const base = (process.argv[2] || 'https://altheafit.pages.dev/').replace(/\/?$/, '/')
+// S8703: validate CLI/LLM-supplied base URL; https or localhost http; no userinfo/traversal.
+const base = safeUrl((process.argv[2] || 'https://altheafit.pages.dev/'), { allowLocal: true }).href.replace(/\/?$/, '/')
 const TAG = '[verify:deploy]'
 const MAX_FILES = 400
 const ATTEMPTS = 6

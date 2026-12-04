@@ -224,9 +224,9 @@ service cloud.firestore {
       return /databases/$(database)/documents/cfGroups/$(groupId)/requests/$(uid);
     }
 
-    // Toda incorporación debe ocurrir en la MISMA transacción que aprueba la
-    // solicitud: antes debe estar 'pending' y después 'approved'. get() lee el
-    // estado previo y getAfter() el estado al final de la transacción.
+    // Toda incorporación por solicitud debe ocurrir en la MISMA transacción que
+    // aprueba; la invitación directa usa token válido en la misma transacción.
+    // get() lee el estado previo y getAfter() el estado al final.
     // Las bajas (memberIds que se quitan) no requieren ninguna solicitud.
     function addedUid(groupId) {
       return request.resource.data.memberIds.removeAll(resource.data.memberIds)[0];
@@ -243,6 +243,14 @@ service cloud.firestore {
           && getAfter(groupRequestPath(groupId, addedUid(groupId))).data.groupId == groupId
           && getAfter(groupRequestPath(groupId, addedUid(groupId))).data.reviewedBy == request.auth.uid
         );
+    }
+
+    function directInviteJoin(groupId) {
+      return request.resource.data.memberIds.removeAll(resource.data.memberIds).size() == 1
+        && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+        && addedUid(groupId) == request.auth.uid
+        && request.resource.data.lastUsedInviteToken is string
+        && validInvite(request.resource.data.lastUsedInviteToken, groupId);
     }
 
     match /cfGroups/{groupId} {
@@ -273,7 +281,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is string
         && request.resource.data.updatedAt is string;
 
-      allow update: if isGroupOwner(groupId)
+      allow update: if (isGroupOwner(groupId) || directInviteJoin(groupId))
         && request.resource.data.id == resource.data.id
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.createdAt == resource.data.createdAt
@@ -284,7 +292,7 @@ service cloud.firestore {
         && memberAdditionsApproved(groupId)
         && coachLinksCleared(groupId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'description', 'schedule', 'memberIds', 'memberNames', 'updatedAt'
+          'name', 'description', 'schedule', 'memberIds', 'memberNames', 'updatedAt', 'lastUsedInviteToken'
         ])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
@@ -551,6 +559,12 @@ service cloud.firestore {
       return /databases/$(database)/documents/cfGroups/$(groupId)/results/$(resultId);
     }
 
+    function perExerciseValid(list) {
+      // Firestore Rules no soporta callbacks `all`; campos anidados se
+      // sanitizan en `sanitizePerExercise`, aquí se limita el tamaño.
+      return list is list && list.size() <= 200;
+    }
+
     match /cfGroups/{groupId}/results/{resultId} {
       // `resource` es null si el documento no existe: la transacción debe poder
       // leerlo antes de crear, sin null-deref en la regla.
@@ -565,7 +579,7 @@ service cloud.firestore {
           'versionId', 'versionNumber', 'blockId', 'resultType', 'wodName', 'format',
           'status', 'level', 'scoreText', 'timeSec', 'rounds', 'reps', 'loadText',
           'scalingNotes', 'startedAt', 'finishedAt', 'createdAt', 'updatedAt',
-          'revision', 'operationId', 'schemaVersion'
+          'revision', 'operationId', 'schemaVersion', 'perExercise'
         ])
         && request.resource.data.resultId == resultId
         && request.resource.data.groupId == groupId
@@ -586,6 +600,8 @@ service cloud.firestore {
         && request.resource.data.weekStart is string
         && request.resource.data.programDate is string
         && request.resource.data.revision == 1
+        && request.resource.data.schemaVersion == 1
+        && (!('perExercise' in request.resource.data) || perExerciseValid(request.resource.data.perExercise))
         && request.resource.data.operationId is string
         && request.resource.data.operationId.matches('^op_[A-Za-z0-9_-]{8,64}$')
         // Un solo get cubre existencia, grupo y número de versión.
@@ -614,11 +630,12 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'status', 'level', 'scoreText', 'timeSec', 'rounds', 'reps',
           'loadText', 'scalingNotes', 'startedAt', 'finishedAt', 'updatedAt',
-          'revision', 'operationId'
+          'revision', 'operationId', 'perExercise'
         ])
         && request.resource.data.status in ['completed', 'partial']
         && request.resource.data.scoreText is string
-        && request.resource.data.scoreText.size() <= 120;
+        && request.resource.data.scoreText.size() <= 120
+        && (!('perExercise' in request.resource.data) || perExerciseValid(request.resource.data.perExercise));
       allow delete: if false;
     }
 

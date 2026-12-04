@@ -30,6 +30,8 @@ import {
   getActivityHistory,
   type ActivitySessionRecord,
 } from '@/services/activity/activityService';
+import type { CfGroupPerExercise } from '@/services/crossfit/groups/resultTypes';
+import type { CfMovement } from '@/services/crossfit/types';
 import { fetchPartMap } from '@/services/exerciseGym';
 import { unifiedAllCompletedSets } from '@/services/history';
 import { db } from '@/services/storage/db';
@@ -359,7 +361,15 @@ export default function Progresos() {
   const [sportSessions, setSportSessions] = useState<ActivitySessionRecord[]>([]);
   // CrossFit: resultados reales conectados al mapa como exposición muscular.
   const [cfResults, setCfResults] = useState<
-    Array<{ id: string; date: string; wodId?: string; wodName: string; timeSec?: number }>
+    Array<{
+      id: string;
+      date: string;
+      wodId?: string;
+      wodName: string;
+      timeSec?: number;
+      perExercise?: CfGroupPerExercise[];
+      movements?: CfMovement[];
+    }>
   >([]);
   const [cfWods, setCfWods] = useState<
     Array<{
@@ -367,7 +377,7 @@ export default function Progresos() {
       name: string;
       durationSec?: number;
       timeCapSec?: number;
-      movements: Array<{ catalogId?: string; name: string }>;
+      movements: CfMovement[];
     }>
   >([]);
   // Sexo del perfil, normalizado a canónico ('M' | 'F' | 'X'). Sólo define
@@ -452,6 +462,8 @@ export default function Progresos() {
               wodId: r.wodId,
               wodName: String(r.wodName || ''),
               timeSec: r.timeSec,
+              perExercise: Array.isArray(r.perExercise) ? r.perExercise : undefined,
+              movements: Array.isArray(r.movements) ? r.movements : undefined,
             }))
           );
           setCfWods(
@@ -735,7 +747,11 @@ export default function Progresos() {
       if (!date || date < from || date > to) {
         continue;
       }
-      const item = crossfitSportItem({ result: r, wod: r.wodId ? wodById.get(r.wodId) : null });
+      const known = r.wodId ? wodById.get(r.wodId) : undefined;
+      const wod =
+        known ??
+        (r.movements ? { id: r.wodId ?? r.id, name: r.wodName, movements: r.movements } : null);
+      const item = crossfitSportItem({ result: r, wod });
       if (item) {
         out.push(item);
       }

@@ -21,6 +21,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { safeEnv } from '../lib/security.mjs'
 
 const ROOT = process.cwd()
 const results = []
@@ -182,7 +183,7 @@ try {
   const pr = read('worker/wrangler.production.toml')
   const nameOf = (t) => (t.match(/^name\s*=\s*"([^"]+)"/m) || [, ''])[1]
   const corsOf = (t) => (t.match(/^CORS_ORIGIN\s*=\s*"([^"]+)"/m) || [, ''])[1]
-  const kvOf = (t) => (t.match(/^\s*id\s*=\s*"([^"]+)"/m) || [, ''])[1]
+  const kvOf = (t) => (t.match(/^[ \t]*id[ \t]*=[ \t]*"([^"\n]*)"/m) || [, ''])[1]
 
   const sn = nameOf(st)
   const pn = nameOf(pr)
@@ -223,7 +224,7 @@ for (const forbidden of ['VITE_GROQ_API_KEY', 'VITE_GROQ_SECRET', 'VITE_CLOUDFLA
   const notIgnored = []
   for (const f of ['.env', '.env.local', '.env.staging', '.env.production', '.env.development']) {
     try {
-      execFileSync('git', ['check-ignore', '-q', f], { stdio: 'ignore', shell: process.platform === 'win32' })
+      execFileSync('git', ['check-ignore', '-q', f], { stdio: 'ignore', shell: process.platform === 'win32', env: safeEnv() })
     } catch {
       notIgnored.push(f)
     }

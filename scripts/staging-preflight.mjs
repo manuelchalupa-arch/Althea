@@ -24,6 +24,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { safeEnv } from './lib/security.mjs'
 
 const ROOT = process.cwd()
 const errors = []
@@ -281,7 +282,7 @@ const envFiles = ['.env', '.env.local', '.env.staging', '.env.production', '.env
 const notIgnored = []
 for (const f of envFiles) {
   try {
-    execFileSync('git', ['check-ignore', '-q', f], { stdio: 'ignore', shell: process.platform === 'win32' })
+    execFileSync('git', ['check-ignore', '-q', f], { stdio: 'ignore', shell: process.platform === 'win32', env: safeEnv() })
   } catch {
     notIgnored.push(f)
   }

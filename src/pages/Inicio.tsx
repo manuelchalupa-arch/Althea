@@ -11,6 +11,7 @@ import GymPaymentCard from '@/components/gym/GymPaymentCard';
 import ScienceTip from '@/components/home/ScienceTip';
 import { WaterBottle } from '@/components/recovery/WaterBottle';
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useVisibleSections } from '@/hooks/useVisibleSections';
 import type { TrainingMethodId } from '@/services/ai/trainingMethods';
 import { getMethod } from '@/services/ai/trainingMethodsDB';
@@ -202,6 +203,12 @@ export default function Inicio() {
   >([]);
   const [, setPreviewName] = useState('');
   const [showCalendarPopover, setShowCalendarPopover] = useState(false);
+  const changeDayDialogRef = useDialogA11y<HTMLDivElement>(Boolean(showChangeDay), () =>
+    setShowChangeDay(false)
+  );
+  const calendarDialogRef = useDialogA11y<HTMLDivElement>(Boolean(showCalendarPopover), () =>
+    setShowCalendarPopover(false)
+  );
 
   // Igual que ChatWidget: los efectos de abajo hacen setState tras awaits
   // (Dexie/imports dinámicos). Si el componente se desmonta antes de que
@@ -1310,12 +1317,13 @@ export default function Inicio() {
 
       {/* Day Change Modal */}
       {showChangeDay && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => setShowChangeDay(false)}
-        >
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
           <div
-            onClick={e => e.stopPropagation()}
+            ref={changeDayDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Cambiar entrenamiento de hoy"
+            tabIndex={-1}
             data-testid="inicio-change-day-modal"
             className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-xl w-full max-w-lg lg:max-w-2xl p-4 space-y-3 max-h-[85vh] overflow-auto"
           >
@@ -1439,12 +1447,13 @@ export default function Inicio() {
 
       {/* Calendar Popover */}
       {showCalendarPopover && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => setShowCalendarPopover(false)}
-        >
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
           <div
-            onClick={e => e.stopPropagation()}
+            ref={calendarDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Vista semanal"
+            tabIndex={-1}
             className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-xl w-full max-w-md p-4 space-y-3 max-h-[85vh] overflow-auto"
           >
             <h3 className="font-headline-md text-headline-sm font-semibold text-on-surface">

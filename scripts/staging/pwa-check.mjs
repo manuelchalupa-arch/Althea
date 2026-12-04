@@ -18,11 +18,22 @@ import process from 'node:process'
 const dist = path.resolve(process.cwd(), 'dist')
 const failures = []
 const passes = []
-const ok = (m) => { passes.push(m); console.log(`  [PASS] ${m}`) }
-const bad = (m) => { failures.push(m); console.log(`  [FAIL] ${m}`) }
+// Redacción defensiva (S8689): ningún token, clave, credencial, secreto o valor
+// sensible debe quedar registrado en la salida de este script, aunque un mensaje
+// `m` incluya datos provenientes del manifest o del entorno. No se loguea contenido
+// de ficheros; `m` son etiquetas de validación. Cualquier coincidencia se enmascara.
+const SECRET_RE = /(token|key|secret|password|passwd|credential|authorization|api[_-]?key|client[_-]?secret)\s*[=:]\s*\S+/gi
+const BEARER_RE = /\bBearer\s+\S+/gi
+const redact = (s) => String(s ?? '')
+  .replace(BEARER_RE, 'Bearer ***REDACTED***')
+  .replace(SECRET_RE, '$1=***REDACTED***')
+const safeLog = (line) => console.log(redact(line))
+const ok = (m) => { passes.push(m); safeLog(`  [PASS] ${m}`) }
+const bad = (m) => { failures.push(m); safeLog(`  [FAIL] ${m}`) }
 
-console.log('=== PWA STATIC VALIDATION ===')
-console.log(`dist = ${dist}`)
+safeLog('=== PWA STATIC VALIDATION ===')
+// `dist` es una ruta local; no se imprimen credenciales ni contenido de ficheros.
+safeLog(`dist = ${dist}`)
 
 if (!fs.existsSync(dist)) {
   console.error('\nFAIL — dist no existe. Ejecutá `npm run build` primero.')

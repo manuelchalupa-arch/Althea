@@ -6,6 +6,7 @@ import {
   AltheaPanel,
   AltheaStatRow,
 } from '@/components/althea';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import { getActiveVersion, PROFILE_SCOPE } from '@/services/planning/cycleVersions';
 import { db } from '@/services/storage/db';
@@ -537,13 +538,16 @@ export default function Calendario() {
     </>
   );
 
+  const detailDialogRef = useDialogA11y<HTMLDivElement>(Boolean(detail), () => setDetail(null));
+
   const detailSheet = detail && (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-      onClick={() => setDetail(null)}
-    >
+    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
       <div
-        onClick={e => e.stopPropagation()}
+        ref={detailDialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={detail.date}
+        tabIndex={-1}
         className="bg-surface/95 backdrop-blur-md border-t border-outline-variant rounded-t-2xl w-full max-w-lg lg:max-w-2xl max-h-[75vh] overflow-auto p-4 space-y-3 pb-safe"
       >
         <h3 className="font-headline-lg text-base font-semibold text-on-surface">

@@ -17,6 +17,7 @@
 
 import process from 'node:process'
 import { readFileSync } from 'node:fs'
+import { safeUrl } from './lib/security.mjs'
 
 const url = process.argv[2]
 const allowedOrigin = process.argv[3]
@@ -33,6 +34,10 @@ if (!url || !allowedOrigin) {
   console.error('uso: node scripts/worker-live-check.mjs <WORKER_URL> <ALLOWED_ORIGIN> [--skip-wait]')
   process.exit(1)
 }
+
+// S8703: validate CLI/LLM-supplied URLs; no userinfo, no traversal, https (or localhost http).
+const safeTargetUrl = safeUrl(url, { allowLocal: true }).href
+const safeAllowedOrigin = safeUrl(allowedOrigin, { allowLocal: true }).origin
 
 const EVIL_ORIGIN = 'https://attacker.example'
 const results = []
@@ -56,11 +61,11 @@ function skip(section, name, reason) {
 }
 
 /** POST / con body JSON válido y Origin dado. */
-function post(bodyText, { origin = allowedOrigin, contentType = 'application/json' } = {}) {
+function post(bodyText, { origin = safeAllowedOrigin, contentType = 'application/json' } = {}) {
   const headers = { Origin: origin }
   if (contentType) headers['Content-Type'] = contentType
   if (idToken) headers.Authorization = `Bearer ${idToken}`
-  return fetch(url, { method: 'POST', headers, body: bodyText })
+  return fetch(safeTargetUrl, { method: 'POST', headers, body: bodyText })
 }
 
 const validChat = JSON.stringify({
@@ -80,13 +85,13 @@ console.log('─'.repeat(66))
 console.log('\n[A] CORS fail-closed (no consume cuota de rate limit)')
 
 {
-  const res = await fetch(url, { method: 'OPTIONS', headers: { Origin: allowedOrigin } })
+  const res = await fetch(safeTargetUrl, { method: 'OPTIONS', headers: { Origin: safeAllowedOrigin } })
   record('CORS', 'OPTIONS con origin permitido', 204, res.status)
-  record('CORS', 'OPTIONS expone ACAO al origin permitido', allowedOrigin, res.headers.get('access-control-allow-origin'))
+  record('CORS', 'OPTIONS expone ACAO al origin permitido', safeAllowedOrigin, res.headers.get('access-control-allow-origin'))
 }
 
 {
-  const res = await fetch(url, { method: 'OPTIONS', headers: { Origin: EVIL_ORIGIN } })
+  const res = await fetch(safeTargetUrl, { method: 'OPTIONS', headers: { Origin: EVIL_ORIGIN } })
   record('CORS', 'OPTIONS con origin NO permitido', 403, res.status)
 }
 
@@ -100,7 +105,7 @@ console.log('\n[A] CORS fail-closed (no consume cuota de rate limit)')
 console.log('\n[B] Métodos HTTP (no consume cuota)')
 
 for (const method of ['GET', 'PUT', 'PATCH', 'DELETE']) {
-  const res = await fetch(url, { method, headers: { Origin: allowedOrigin } })
+  const res = await fetch(safeTargetUrl, { method, headers: { Origin: safeAllowedOrigin } })
   record('METODOS', `${method} en POST /`, 405, res.status)
   if (method === 'GET') {
     record('METODOS', '405 incluye header Allow', true, (res.headers.get('allow') || '').includes('POST'))
@@ -112,9 +117,9 @@ console.log('\n[C] Identidad del usuario (fail-closed)')
 if (idToken) {
   console.log('  token de sesión presente; el resto de la matriz usa identidad verificada')
 } else {
-  const res = await fetch(url, {
+  const res = await fetch(safeTargetUrl, {
     method: 'POST',
-    headers: { Origin: allowedOrigin, 'Content-Type': 'application/json' },
+    headers: { Origin: safeAllowedOrigin, 'Content-Type': 'application/json' },
     body: validChat,
   })
   record('AUTH', 'sin ID token el Worker responde 401', 401, res.status)
@@ -358,8 +363,16 @@ if (!idToken) {
 
     let parsed = null
     try {
-      const block = content.match(/```(?:json)?\s*([\s\S]*?)```/)
-      const candidate = block ? block[1].trim() : content
+      // ```json ... ``` fenced block or raw; string search instead of backtracking regex.
+      const open = content.indexOf('```')
+      let candidate = content
+      if (open >= 0) {
+        let rest = content.slice(open + 3)
+        if (rest.toLowerCase().startsWith('json')) { rest = rest.slice(4) }
+        rest = rest.replace(/^\s+/, '')
+        const close = rest.indexOf('```')
+        if (close >= 0) { candidate = rest.slice(0, close).trim() }
+      }
       parsed = JSON.parse(candidate)
     } catch {}
     record('RUTINA_REAL', 'la respuesta es JSON utilizable', true, Boolean(parsed))

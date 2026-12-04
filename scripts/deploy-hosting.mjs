@@ -27,6 +27,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { envFileForMode, projectVarForMode, siteVarForMode, parseEnvFile } from './lib/env-config.mjs'
+import { safeEnv } from './lib/security.mjs'
 
 const env = process.argv[2]
 
@@ -136,7 +137,7 @@ console.log('─'.repeat(60))
 const args = ['deploy', '--only', 'hosting', '--project', projectId]
 // No incluir --site para evitar incompatibilidad con la versión actual de firebase-tools
 
-const res = spawnSync('npx', ['--yes', 'firebase-tools', ...args], { stdio: 'inherit', shell: true })
+const res = spawnSync('npx', ['--yes', 'firebase-tools', ...args], { stdio: 'inherit', shell: true, env: safeEnv() })
 
 if (res.status !== 0) {
   console.error(`[deploy-hosting] deploy falló (exit ${res.status}).`)

@@ -34,7 +34,7 @@ ${checks};
 
 let out = src.replace(anchor, instrumentation)
 out = out.replace(
-  /(^[ \t]*allow\b[^:\n]*:\s*if\s*)([\s\S]*?;)/gm,
+  /(^[ \t]*allow\b[^:\n]*:\s*if\s*)([^;]*;)/gm,
   (_match, head, body) => `${head}budgetPads() && (${body.trim().replace(/;$/, '')});`,
 )
 

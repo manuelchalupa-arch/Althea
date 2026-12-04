@@ -11,6 +11,7 @@
  */
 
 import process from 'node:process'
+import { safeLog } from './lib/security.mjs'
 
 import { initializeApp } from 'firebase/app'
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword } from 'firebase/auth'
@@ -122,7 +123,7 @@ const [userA, userB, userC] = await Promise.all([
   signInWithEmailAndPassword(accC.auth, emailC, password).then((r) => r.user),
 ])
 const db = accA.db // transacciones de publicación como propietario A
-console.log(`  A=${uidA.slice(0, 6)}… B=${uidB.slice(0, 6)}… C=${uidC.slice(0, 6)}…`)
+safeLog(`  A=${uidA.slice(0, 6)}… B=${uidB.slice(0, 6)}… C=${uidC.slice(0, 6)}…`)
 
 // ---------- Fixtures ----------
 const groupId = `prog-grupo-${stamp}`

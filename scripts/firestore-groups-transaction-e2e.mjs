@@ -7,6 +7,7 @@
  */
 
 import process from 'node:process'
+import { safeDocPath } from './lib/security.mjs'
 import { initializeApp } from 'firebase/app'
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword } from 'firebase/auth'
 import { getFirestore, connectFirestoreEmulator, doc, getDoc, updateDoc, runTransaction } from 'firebase/firestore'
@@ -53,7 +54,7 @@ const fsValue = (value) => {
 const fields = (values) => Object.fromEntries(Object.entries(values).map(([k, v]) => [k, fsValue(v)]))
 
 async function restWrite(token, path, values, create = false) {
-  return fetch(`${DB}/${path}${create ? '?currentDocument.exists=false' : ''}`, {
+  return fetch(`${DB}/${safeDocPath(path)}${create ? '?currentDocument.exists=false' : ''}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ fields: fields(values) }),

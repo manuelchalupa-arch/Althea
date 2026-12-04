@@ -18,14 +18,16 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { safeUrl, stripTrailingSlashes } from './lib/security.mjs'
 
-const base = (process.argv[2] || '').replace(/\/+$/, '')
-
-if (!base) {
+// S8703: require explicit hosting URL; validate (https or localhost http; no userinfo/traversal).
+const rawBase = process.argv[2] || ''
+if (!rawBase) {
   console.error('uso: node scripts/hosting-route-check.mjs <HOSTING_URL>')
   console.error('  staging: https://<STAGING_PROJECT_ID>.web.app')
   process.exit(2)
 }
+const base = stripTrailingSlashes(safeUrl(rawBase, { allowLocal: true }).href)
 
 /**
  * Las rutas se LEEN del router real (src/App.tsx), no de una lista escrita a

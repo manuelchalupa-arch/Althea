@@ -23,18 +23,19 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { stripTrailingSlashes } from '../lib/security.mjs'
 
-const baseUrl = (process.env.STAGING_URL || '').replace(/\/+$/, '')
-const workerUrl = (
+const baseUrl = stripTrailingSlashes(process.env.STAGING_URL || '')
+const workerUrl = stripTrailingSlashes(
   process.env.STAGING_WORKER_URL || process.env.VITE_GROQ_PROXY_URL || ''
-).replace(/\/+$/, '')
+)
 /**
  * Origin que el Worker tiene permitido. Normally coincide con STAGING_URL,
  * pero puede no coincidir (p. ej. al validar en local, o si el sitio se sirve
  * en un host distinto del que está en la allowlist del Worker). Es
  * explícito para no reportar un falso FAIL por una diferencia conocida.
  */
-const allowedOrigin = (process.env.STAGING_ALLOWED_ORIGIN || baseUrl).replace(/\/+$/, '')
+const allowedOrigin = stripTrailingSlashes(process.env.STAGING_ALLOWED_ORIGIN || baseUrl)
 
 if (!baseUrl) {
   console.error('=== ALTHEA STAGING HTTP SMOKE ===')

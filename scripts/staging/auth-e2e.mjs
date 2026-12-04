@@ -22,6 +22,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
+import { safeLog } from './lib/security.mjs'
 
 const ROOT = process.cwd()
 
@@ -43,8 +44,8 @@ const productionId = envOrFile('FIREBASE_PRODUCTION_PROJECT_ID', '.env.productio
 
 const failures = []
 const passes = []
-const ok = (m) => { passes.push(m); console.log(`  [PASS] ${m}`) }
-const bad = (m) => { failures.push(m); console.log(`  [FAIL] ${m}`) }
+const ok = (m) => { passes.push(m); safeLog(`  [PASS] ${m}`) }
+const bad = (m) => { failures.push(m); safeLog(`  [FAIL] ${m}`) }
 
 console.log('=== FIREBASE AUTH E2E (staging) ===')
 console.log(`project = ${projectId || '(sin definir)'}`)
@@ -83,10 +84,9 @@ const regB = await call('signUp', { email: emailB, password, returnSecureToken: 
 
 if (!regA.data.localId || !regB.data.localId) {
   const reason = regA.data?.error?.message || regB.data?.error?.message || 'desconocido'
-  console.error(`\nNo se pudieron crear las cuentas: ${reason}`)
+  safeLog(`\nNo se pudieron crear las cuentas: ${reason}`)
   if (/EMAIL_SIGN_IN_PROVIDER_DISABLED|OPERATION_NOT_ALLOWED/i.test(reason)) {
-    console.error('→ Activá el proveedor Email/Password en Firebase Auth → Sign-in method.')
-  }
+    console.error('→ Activá el proveedor Email/Password en Firebase Auth → Sign-in method.')  }
   if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/i.test(reason)) {
     console.error('→ Revisá VITE_FIREBASE_API_KEY y que Authentication esté habilitado.')
   }
@@ -176,7 +176,7 @@ console.log('\n[8] Verificación por email (protege cuentas de prueba)')
 {
   const r = await call('sendOobCode', { requestType: 'VERIFY_EMAIL', email: emailA })
   if (r.res.ok) ok('A: correo de verificación enviado')
-  else console.log(`  [WARN] no se pudo enviar verificación (${r.data.error?.message || 'ignorado'})`)
+  else safeLog(`  [WARN] no se pudo enviar verificación (${r.data.error?.message || 'ignorado'})`)
 }
 
 console.log('\nNOT VALIDATED aquí (requiere navegador real):')

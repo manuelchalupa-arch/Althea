@@ -284,7 +284,7 @@ export default function Onboarding() {
       excludedMovements,
       excluded,
       availabilityNotes,
-    });
+    }).catch(e => console.error('[Onboarding] saveOnboardingDraft falló', e));
   };
 
   const validate = (): boolean => {

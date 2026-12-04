@@ -257,7 +257,9 @@ async function loadRoutines(): Promise<{ list: RutinaData[]; activeId: string | 
     if (list.length > 0) {
       return { list, activeId: list.some(r => r.id === activeId) ? activeId : list[0].id };
     }
-  } catch {}
+  } catch (e) {
+    console.error('[Rutina] loadRoutines falló', e);
+  }
   return { list: [], activeId: null };
 }
 
@@ -265,7 +267,9 @@ async function saveRoutines(list: RutinaData[], activeId: string | null) {
   try {
     const { saveAllRoutines } = await import('@/services/storage/routineStore');
     await saveAllRoutines(list, activeId);
-  } catch {}
+  } catch (e) {
+    console.error('[Rutina] saveRoutines falló', e);
+  }
 }
 
 export default function RutinaPage() {

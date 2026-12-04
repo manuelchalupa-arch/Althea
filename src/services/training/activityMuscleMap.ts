@@ -1,5 +1,8 @@
-import { CF_MOVEMENTS } from '@/services/crossfit/cfMovementCatalog'
-import { resolveMuscleIds } from '@/components/progress/muscleVocabulary'
+import { resolveMuscleIds } from '@/components/progress/muscleVocabulary';
+import { CF_MOVEMENTS } from '@/services/crossfit/cfMovementCatalog';
+import { perExerciseCountsForMuscle } from '@/services/crossfit/groups/perExercise';
+import type { CfGroupPerExercise } from '@/services/crossfit/groups/resultTypes';
+import type { CfMovement } from '@/services/crossfit/types';
 
 /**
  * ATRIBUCIÓN MUSCULAR DE ACTIVIDADES DEPORTIVAS
@@ -31,24 +34,28 @@ import { resolveMuscleIds } from '@/components/progress/muscleVocabulary'
  * El id de actividad es el de `data/activityCatalog.ts` (catálogo existente).
  */
 
-export type AttributionPrecision = 'musculo' | 'grupo' | 'ninguna'
+export type AttributionPrecision = 'musculo' | 'grupo' | 'ninguna';
 
 export interface SportsMuscleAttribution {
   /** Regiones del atlas que participan, cada una con su precisión. */
-  regions: { regionId: string; precision: AttributionPrecision }[]
+  regions: { regionId: string; precision: AttributionPrecision }[];
   /** Por qué esta atribución tiene ese límite. */
-  limitation: string
+  limitation: string;
   /**
    * Fracción de la sesión considerada trabajo resistido/cíclico sobre el tren
    * implicado (0..1). Es un factor de EXPOSICIÓN, no una carga en kg.
    */
-  resistedFactor: number
+  resistedFactor: number;
 }
 
-const M = (regionId: string): { regionId: string; precision: AttributionPrecision } =>
-  ({ regionId, precision: 'musculo' })
-const G = (regionId: string): { regionId: string; precision: AttributionPrecision } =>
-  ({ regionId, precision: 'grupo' })
+const M = (regionId: string): { regionId: string; precision: AttributionPrecision } => ({
+  regionId,
+  precision: 'musculo',
+});
+const G = (regionId: string): { regionId: string; precision: AttributionPrecision } => ({
+  regionId,
+  precision: 'grupo',
+});
 
 export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   // ── Carrera y caminar ────────────────────────────────────────────────────
@@ -104,9 +111,16 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   // ── Deportes de conjunto ─────────────────────────────────────────────────
   padel: {
     regions: [
-      M('quadriceps'), M('hamstrings'), G('gastrocnemius'), G('adductors'),
-      M('latissimus-dorsi'), M('pectoralis-major'), G('obliquus-externus'),
-      G('anterior-deltoid'), G('posterior-deltoid'), G('infraspinatus'),
+      M('quadriceps'),
+      M('hamstrings'),
+      G('gastrocnemius'),
+      G('adductors'),
+      M('latissimus-dorsi'),
+      M('pectoralis-major'),
+      G('obliquus-externus'),
+      G('anterior-deltoid'),
+      G('posterior-deltoid'),
+      G('infraspinatus'),
     ],
     limitation:
       'Combina arranques, frenadas y saltos. El reparto por musculo individual ' +
@@ -115,26 +129,41 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   },
   futbol: {
     regions: [
-      M('quadriceps'), M('hamstrings'), G('adductors'), G('gastrocnemius'),
-      G('gluteus-maximus'), M('latissimus-dorsi'), M('pectoralis-major'),
-      G('anterior-deltoid'), G('obliquus-externus'),
+      M('quadriceps'),
+      M('hamstrings'),
+      G('adductors'),
+      G('gastrocnemius'),
+      G('gluteus-maximus'),
+      M('latissimus-dorsi'),
+      M('pectoralis-major'),
+      G('anterior-deltoid'),
+      G('obliquus-externus'),
     ],
     limitation: 'Alta demanda de tren inferior por impactos y cambios de direccion.',
     resistedFactor: 1,
   },
   tenis: {
     regions: [
-      G('anterior-deltoid'), G('posterior-deltoid'), G('infraspinatus'),
-      M('latissimus-dorsi'), M('trapezius'), G('obliquus-externus'),
-      G('quadriceps'), G('hamstrings'),
+      G('anterior-deltoid'),
+      G('posterior-deltoid'),
+      G('infraspinatus'),
+      M('latissimus-dorsi'),
+      M('trapezius'),
+      G('obliquus-externus'),
+      G('quadriceps'),
+      G('hamstrings'),
     ],
     limitation: 'Predominio de tren superior con estabilizacion del core.',
     resistedFactor: 0.9,
   },
   basquet: {
     regions: [
-      M('quadriceps'), G('hamstrings'), G('gastrocnemius'),
-      M('latissimus-dorsi'), M('pectoralis-major'), G('anterior-deltoid'),
+      M('quadriceps'),
+      G('hamstrings'),
+      G('gastrocnemius'),
+      M('latissimus-dorsi'),
+      M('pectoralis-major'),
+      G('anterior-deltoid'),
       G('obliquus-externus'),
     ],
     limitation: 'Saltos y aceleracion; sin reparto por fasciculo.',
@@ -142,16 +171,25 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   },
   voleibol: {
     regions: [
-      M('quadriceps'), G('hamstrings'), G('gastrocnemius'),
-      M('pectoralis-major'), M('triceps-brachii'), G('obliquus-externus'),
+      M('quadriceps'),
+      G('hamstrings'),
+      G('gastrocnemius'),
+      M('pectoralis-major'),
+      M('triceps-brachii'),
+      G('obliquus-externus'),
     ],
     limitation: 'Predominio de salto (tren inferior) y brazos en el remate.',
     resistedFactor: 0.8,
   },
   natacion: {
     regions: [
-      G('latissimus-dorsi'), G('trapezius'), G('posterior-deltoid'),
-      G('infraspinatus'), G('hamstrings'), G('gastrocnemius'), G('obliquus-externus'),
+      G('latissimus-dorsi'),
+      G('trapezius'),
+      G('posterior-deltoid'),
+      G('infraspinatus'),
+      G('hamstrings'),
+      G('gastrocnemius'),
+      G('obliquus-externus'),
     ],
     limitation:
       'La distribucion depende del estilo (crawl, braza, espalda, mariposa). ' +
@@ -161,15 +199,23 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   },
   handball: {
     regions: [
-      G('anterior-deltoid'), G('infraspinatus'), M('latissimus-dorsi'),
-      M('trapezius'), G('quadriceps'), G('hamstrings'), G('obliquus-externus'),
+      G('anterior-deltoid'),
+      G('infraspinatus'),
+      M('latissimus-dorsi'),
+      M('trapezius'),
+      G('quadriceps'),
+      G('hamstrings'),
+      G('obliquus-externus'),
     ],
     limitation: 'Trabajo de tren superior con desplazamientos y contactos.',
     resistedFactor: 0.9,
   },
   hockey: {
     regions: [
-      M('quadriceps'), G('hamstrings'), G('adductors'), G('gluteus-medius'),
+      M('quadriceps'),
+      G('hamstrings'),
+      G('adductors'),
+      G('gluteus-medius'),
       G('obliquus-externus'),
     ],
     limitation: 'Desplazamientos y frenadas sobre hielo.',
@@ -177,8 +223,13 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   },
   rugby: {
     regions: [
-      M('quadriceps'), M('hamstrings'), G('adductors'), G('gluteus-maximus'),
-      M('trapezius'), M('latissimus-dorsi'), G('anterior-deltoid'),
+      M('quadriceps'),
+      M('hamstrings'),
+      G('adductors'),
+      G('gluteus-maximus'),
+      M('trapezius'),
+      M('latissimus-dorsi'),
+      G('anterior-deltoid'),
     ],
     limitation: 'Contactos y empuje; alta demanda de tren posterior.',
     resistedFactor: 1,
@@ -190,8 +241,11 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
   },
   squash: {
     regions: [
-      G('quadriceps'), G('hamstrings'), G('gastrocnemius'),
-      G('anterior-deltoid'), G('obliquus-externus'),
+      G('quadriceps'),
+      G('hamstrings'),
+      G('gastrocnemius'),
+      G('anterior-deltoid'),
+      G('obliquus-externus'),
     ],
     limitation: 'Alta intensidad con movimientos laterales constantes.',
     resistedFactor: 0.85,
@@ -220,11 +274,11 @@ export const SPORTS_MUSCLE_MAP: Record<string, SportsMuscleAttribution> = {
     limitation: 'Actividad sin catalogo muscular: se conserva la sesion, sin atribucion.',
     resistedFactor: 0,
   },
-}
+};
 
 /** Atribucion de una actividad, o `null` si el catalogo no la cubre. */
 export function sportsAttribution(activityId: string): SportsMuscleAttribution | null {
-  return SPORTS_MUSCLE_MAP[activityId] ?? null
+  return SPORTS_MUSCLE_MAP[activityId] ?? null;
 }
 
 /**
@@ -236,24 +290,30 @@ export function sportsAttribution(activityId: string): SportsMuscleAttribution |
  * Si falta peso o minutos devuelve `null` en vez de 0.
  */
 export function estimateEnergyKcal(input: {
-  met: number
-  minutes: number
-  bodyweightKg: number | null
+  met: number;
+  minutes: number;
+  bodyweightKg: number | null;
 }): { kcal: number | null; source: 'estimated'; note: string } {
-  const { met, minutes, bodyweightKg } = input
-  if (!(met > 0) || !(minutes > 0) || bodyweightKg === null || bodyweightKg === undefined || !(bodyweightKg > 0)) {
+  const { met, minutes, bodyweightKg } = input;
+  if (
+    !(met > 0) ||
+    !(minutes > 0) ||
+    bodyweightKg === null ||
+    bodyweightKg === undefined ||
+    !(bodyweightKg > 0)
+  ) {
     return {
       kcal: null,
       source: 'estimated',
       note: 'Faltan MET, minutos o peso corporal: no se estima energia.',
-    }
+    };
   }
-  const kcal = (met * 3.5 * bodyweightKg) / 200 * minutes
+  const kcal = ((met * 3.5 * bodyweightKg) / 200) * minutes;
   return {
     kcal: Math.round(kcal),
     source: 'estimated',
     note: 'MET x 3,5 x peso (kg) / 200 x minutos (Compendium of Physical Activities 2024).',
-  }
+  };
 }
 
 /**
@@ -261,17 +321,26 @@ export function estimateEnergyKcal(input: {
  * No es/kg ni series: es una magnitud propia del indice deportivo.
  */
 export function sportsExposureMinutes(input: {
-  activityId: string
-  durationMinutes: number | null
+  activityId: string;
+  durationMinutes: number | null;
 }): {
-  minutes: number
-  attributed: boolean
-  precision: AttributionPrecision | null
-  reason: string | null
+  minutes: number;
+  attributed: boolean;
+  precision: AttributionPrecision | null;
+  reason: string | null;
 } {
-  const attr = sportsAttribution(input.activityId)
-  if (input.durationMinutes === null || input.durationMinutes === undefined || !(input.durationMinutes > 0)) {
-    return { minutes: 0, attributed: false, precision: null, reason: 'La sesion no tiene duracion registrada.' }
+  const attr = sportsAttribution(input.activityId);
+  if (
+    input.durationMinutes === null ||
+    input.durationMinutes === undefined ||
+    !(input.durationMinutes > 0)
+  ) {
+    return {
+      minutes: 0,
+      attributed: false,
+      precision: null,
+      reason: 'La sesion no tiene duracion registrada.',
+    };
   }
   if (!attr || attr.regions.length === 0) {
     return {
@@ -279,50 +348,84 @@ export function sportsExposureMinutes(input: {
       attributed: false,
       precision: null,
       reason: attr?.limitation ?? 'Sin catalogo muscular para esta actividad.',
-    }
+    };
   }
   return {
     minutes: Math.round(input.durationMinutes * attr.resistedFactor * 10) / 10,
     attributed: true,
-    precision: attr.regions.some((r) => r.precision === 'musculo') ? 'musculo' : 'grupo',
+    precision: attr.regions.some(r => r.precision === 'musculo') ? 'musculo' : 'grupo',
     reason: attr.limitation,
-  }
+  };
 }
 
 // ── CrossFit → exposición muscular (capa deportiva, sin kg inventados) ──────
-const CF_MOVEMENT_BY_ID = new Map(CF_MOVEMENTS.map(m => [m.id, m]))
+const CF_MOVEMENT_BY_ID = new Map(CF_MOVEMENTS.map(m => [m.id, m]));
 
 export interface CrossfitSportItem {
-  date: string
-  activityId: string
-  activityName: string
-  durationMinutes: number | null
-  regions: { regionId: string; precision: AttributionPrecision; resistedFactor: number }[]
+  date: string;
+  activityId: string;
+  activityName: string;
+  durationMinutes: number | null;
+  regions: { regionId: string; precision: AttributionPrecision; resistedFactor: number }[];
 }
 
 export function crossfitSportItem(input: {
-  result: { id: string; date: string; wodId?: string; wodName: string; timeSec?: number }
-  wod?: { id: string; name: string; durationSec?: number; timeCapSec?: number; movements: Array<{ catalogId?: string; name: string }> } | null
+  result: {
+    id: string;
+    date: string;
+    wodId?: string;
+    wodName: string;
+    timeSec?: number;
+    perExercise?: CfGroupPerExercise[];
+  };
+  wod?: {
+    id: string;
+    name: string;
+    durationSec?: number;
+    timeCapSec?: number;
+    movements: CfMovement[];
+  } | null;
 }): CrossfitSportItem | null {
-  const { result, wod } = input
-  const date = (result.date || '').trim()
-  if (!date) { return null }
+  const { result, wod } = input;
+  const date = (result.date || '').trim();
+  if (!date) {
+    return null;
+  }
 
-  const durationMinutes = result.timeSec && result.timeSec > 0
-    ? Math.round((result.timeSec / 60) * 10) / 10
-    : wod?.durationSec && wod.durationSec > 0
-      ? Math.round((wod.durationSec / 60) * 10) / 10
-      : wod?.timeCapSec && wod.timeCapSec > 0
-        ? Math.round((wod.timeCapSec / 60) * 10) / 10
-        : null
+  const durationMinutes =
+    result.timeSec && result.timeSec > 0
+      ? Math.round((result.timeSec / 60) * 10) / 10
+      : wod?.durationSec && wod.durationSec > 0
+        ? Math.round((wod.durationSec / 60) * 10) / 10
+        : wod?.timeCapSec && wod.timeCapSec > 0
+          ? Math.round((wod.timeCapSec / 60) * 10) / 10
+          : null;
 
-  const regions = new Map<string, AttributionPrecision>()
-  for (const mv of wod?.movements ?? []) {
-    const def = mv.catalogId ? CF_MOVEMENT_BY_ID.get(mv.catalogId) : undefined
-    const muscles = def?.muscles ?? []
+  const performed = (result.perExercise ?? []).filter(perExerciseCountsForMuscle);
+  const movements: CfMovement[] =
+    performed.length > 0
+      ? performed.map(ex => ({
+          exerciseId: ex.cfMovementId ?? ex.exerciseId,
+          name: ex.name,
+          modality: 'G',
+          order: 0,
+          reps: ex.actualReps ?? ex.plannedReps,
+          rounds: ex.actualRounds ?? ex.plannedRounds,
+          loadKg: ex.loadKg,
+          loadText: ex.loadText,
+          distanceM: ex.distanceM,
+        }))
+      : (wod?.movements ?? []);
+
+  const regions = new Map<string, AttributionPrecision>();
+  for (const mv of movements) {
+    const def = mv.exerciseId ? CF_MOVEMENT_BY_ID.get(mv.exerciseId) : undefined;
+    const muscles = def?.muscles ?? [];
     for (const m of muscles) {
       for (const rid of resolveMuscleIds(m)) {
-        if (!regions.has(rid)) { regions.set(rid, 'grupo') }
+        if (!regions.has(rid)) {
+          regions.set(rid, 'grupo');
+        }
       }
     }
   }
@@ -337,5 +440,5 @@ export function crossfitSportItem(input: {
       precision,
       resistedFactor: 0.85,
     })),
-  }
+  };
 }

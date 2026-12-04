@@ -16,6 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { execFileSync } from 'node:child_process'
+import { safeEnv } from './lib/security.mjs'
 
 const ROOT = process.cwd()
 const STAGING_TOML = path.join(ROOT, 'worker/wrangler.staging.toml')
@@ -34,6 +35,7 @@ function wrangler(args, { allowFail = false } = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       shell: process.platform === 'win32',
       timeout: 120_000,
+      env: safeEnv(),
     })
   } catch (e) {
     if (!allowFail) fail('WRANGLER_COMMAND_FAILED', args.join(' '))
