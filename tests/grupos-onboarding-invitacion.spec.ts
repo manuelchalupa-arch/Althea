@@ -22,7 +22,7 @@ test.describe('Grupos — retorno a la invitación desde onboarding', () => {
     }, invitePath)
 
     await page.goto('/onboarding')
-    await expect(page.getByText('PASO 1 DE 8')).toBeVisible()
+    await expect(page.getByText('PASO 1 DE 9')).toBeVisible()
 
     await page.getByText('Gimnasio tradicional').click()
     await page.getByRole('button', { name: 'Siguiente →' }).click()
@@ -34,6 +34,7 @@ test.describe('Grupos — retorno a la invitación desde onboarding', () => {
     await page.getByRole('button', { name: 'Siguiente →' }).click()
     await page.getByText('Personalizar equipamiento').click()
     await page.getByText('Mancuernas', { exact: true }).click()
+    await page.getByRole('button', { name: 'Siguiente →' }).click()
     await page.getByRole('button', { name: 'Siguiente →' }).click()
     await page.getByRole('button', { name: 'Siguiente →' }).click()
     await page.getByRole('button', { name: 'Siguiente →' }).click()
