@@ -61,8 +61,9 @@ export default function AppNav() {
     }
   });
   const { isVisible } = useVisibleSections();
-  const { hasActiveSession } = useActiveTrainingSession();
+  const { hasActiveSession, status } = useActiveTrainingSession();
   const { pathname } = useLocation();
+  const trainingStarted = hasActiveSession && status !== 'READY';
 
   // Publica el offset de la barra móvil como variable CSS para que los FAB
   // (ChatWidget) u otros elementos flotantes lo consuman sin duplicar el valor.
@@ -135,12 +136,12 @@ export default function AppNav() {
   const showCrossfit = modality !== 'gym';
   const showTraining = modality !== 'crossfit';
 
-  // Entrenar solo aparece cuando hay sesión activa; al finalar desaparece.
+  // Entrenar solo aparece cuando el usuario ya comenzó; al finalizar desaparece.
   const primaryOrder = ['home', 'training', 'nutrition', 'crossfit', 'more'];
   const primaryItems = primaryOrder
     .map(icon => NAV_ITEMS.find(item => item.icon === icon))
     .filter((item): item is NavItem => Boolean(item))
-    .filter(item => item.to !== '/entrenar' || (hasActiveSession && showTraining))
+    .filter(item => item.to !== '/entrenar' || (trainingStarted && showTraining))
     .filter(item => item.to !== '/crossfit' || showCrossfit);
   // Deduplicar por ICONO, no por ruta: '/progreso' y '/progresos' son dos
   // strings que renderizan la misma pagina (Progreso.tsx). Comparar por icono
