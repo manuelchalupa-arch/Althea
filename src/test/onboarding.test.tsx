@@ -30,6 +30,7 @@ async function reachPreferences(user: User) {
 
 async function finish(user: User) {
   await user.click(nextBtn()) // preferencias → resumen
+  await user.click(nextBtn()) // resumen → instalar/notificaciones
   await user.click(screen.getByText('COMENZAR →'))
 }
 
@@ -41,10 +42,10 @@ describe('Onboarding — alta mínima de entrenamiento', () => {
   })
   afterEach(() => vi.clearAllMocks())
 
-  it('1. empieza por modalidad y muestra 8 pasos', async () => {
+  it('1. empieza por modalidad y muestra 9 pasos', async () => {
     renderOnboarding()
     await ready()
-    expect(screen.getByText('PASO 1 DE 8')).toBeInTheDocument()
+    expect(screen.getByText('PASO 1 DE 9')).toBeInTheDocument()
     expect(screen.getByText('¿Cómo entrenás?')).toBeInTheDocument()
   })
 
@@ -92,6 +93,7 @@ describe('Onboarding — alta mínima de entrenamiento', () => {
     await user.click(nextBtn())
     await user.click(nextBtn())
     await user.click(nextBtn())
+    await user.click(nextBtn()) // resumen → instalar/notificaciones
     await user.click(screen.getByText('COMENZAR →'))
 
     await waitFor(async () => {
