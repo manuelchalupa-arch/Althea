@@ -611,7 +611,7 @@ export default function ExerciseSeriesTable({
                           }}
                           className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
                           inputMode="decimal"
-                          aria-label={`peso serie ${si + 1}`}
+                          aria-label={`kilogramos serie ${si + 1}`}
                         />
                         {loadHint[si] && (
                           <span className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap" title="Sin equivalencia en kg: no se guarda como peso">

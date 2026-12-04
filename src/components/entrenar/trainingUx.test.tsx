@@ -44,12 +44,12 @@ describe('Todas las series son editables directamente', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('kilogramos serie 1')).toBeInTheDocument()
     })
-    // Sin marcar: no hay R visible en la celda de reps.
-    const repsCell = screen.getByLabelText('repeticiones serie 1').parentElement!
-    expect(repsCell.textContent).not.toContain('R')
+    // Sin marcar: R desactivado en esa serie.
+    const rBtn = screen.getByLabelText('modo R serie 1')
+    expect(rBtn).toHaveAttribute('aria-pressed', 'false')
 
-    fireEvent.click(screen.getByLabelText('modo R serie 1'))
-    expect(repsCell.textContent).toContain('R')
+    fireEvent.click(rBtn)
+    expect(rBtn).toHaveAttribute('aria-pressed', 'true')
 
     fireEvent.click(screen.getByLabelText('Confirmar serie 1'))
     expect(onComplete).toHaveBeenCalledTimes(1)
@@ -72,10 +72,10 @@ describe('Todas las series son editables directamente', () => {
     await waitFor(() => {
       expect(screen.getByLabelText('kilogramos serie 1')).toBeInTheDocument()
     })
-    const cell1 = screen.getByLabelText('repeticiones serie 1').parentElement!
-    const cell2 = screen.getByLabelText('repeticiones serie 2').parentElement!
-    await waitFor(() => { expect(cell1.textContent).toContain('R') })
-    expect(cell2.textContent).not.toContain('R')
+    await waitFor(() => {
+      expect(screen.getByLabelText('modo R serie 1')).toHaveAttribute('aria-pressed', 'true')
+    })
+    expect(screen.getByLabelText('modo R serie 2')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('No existe botón Editar para ninguna serie completada', async () => {    const onComplete = vi.fn()
