@@ -150,9 +150,27 @@ const chipCls = (active: boolean) =>
 export default function Onboarding() {
   const nav = useNavigate();
   const [step, setStep] = useState(0);
-  const total = 8;
+  const total = 9;
   const [err, setErr] = useState<string | null>(null);
   const [draftLoaded, setDraftLoaded] = useState(false);
+  const [notifStatus, setNotifStatus] = useState<NotificationPermission | 'unsupported'>('default');
+  const [notifBusy, setNotifBusy] = useState(false);
+  const [installDone, setInstallDone] = useState(false);
+
+  useEffect(() => {
+    void (async () => {
+      try {
+        const { permissionStatus } = await import('@/services/notifications/scheduler');
+        setNotifStatus(await permissionStatus());
+      } catch {
+        setNotifStatus('unsupported');
+      }
+      try {
+        const { isAppInstalled } = await import('@/services/pwa/installPrompt');
+        setInstallDone(isAppInstalled() || window.matchMedia('(display-mode: standalone)').matches);
+      } catch { /* noop */ }
+    })();
+  }, []);
 
   // Obligatorios: solo entrenamiento
   const [modalidad, setModalidad] = useState<'gym' | 'crossfit' | 'both' | ''>('');
@@ -959,6 +977,60 @@ export default function Onboarding() {
             </p>
           </div>
         )}
+
+        {/* 8 - INSTALAR Y NOTIFICACIONES */}
+        {step === 8 && (
+          <div className="space-y-3">
+            <h1 className="font-headline-lg text-3xl lg:text-4xl font-semibold tracking-tight text-on-surface">
+              ?ltimo paso
+            </h1>
+            <p className="font-body-md text-sm text-on-surface-variant">
+              Para no perderte entrenos ni recordatorios, instal? la app y activ? las notificaciones.
+            </p>
+            <StepSection title="Instalar la app" subtitle="Acceso r?pido desde tu pantalla de inicio">
+              {installDone ? (
+                <p className="font-body-md text-sm text-primary font-semibold">? App instalada / disponible en modo app.</p>
+              ) : (
+                <button type="button" onClick={async () => {
+                  try {
+                    const { getInstallPrompt, clearInstallPrompt, isAppInstalled } = await import('@/services/pwa/installPrompt');
+                    if (isAppInstalled()) { setInstallDone(true); return; }
+                    const promptEvent = getInstallPrompt();
+                    if (promptEvent) {
+                      await promptEvent.prompt();
+                      const { outcome } = await promptEvent.userChoice;
+                      clearInstallPrompt();
+                      if (outcome === 'accepted') { setInstallDone(true); }
+                    } else {
+                      setErr('Si no aparece el instalador, us? el men? del navegador: "Instalar app" o "Agregar a pantalla de inicio".');
+                    }
+                  } catch { setErr('No se pudo abrir el instalador. Pod?s hacerlo desde el men? del navegador.'); }
+                }} className="w-full min-h-[48px] rounded-lg bg-primary text-on-primary font-label-md text-[11px] font-semibold uppercase tracking-widest">Instalar app</button>
+              )}
+            </StepSection>
+            <StepSection title="Notificaciones" subtitle="Recordatorios de entrenamiento, agua y recuperaci?n">
+              <p className="font-body-sm text-sm text-on-surface-variant">Estado: {notifStatus === 'granted' ? 'activadas' : notifStatus === 'denied' ? 'bloqueadas en el navegador' : notifStatus === 'unsupported' ? 'no disponibles en este dispositivo' : 'sin activar'}</p>
+              <button type="button" disabled={notifBusy} onClick={async () => {
+                setNotifBusy(true); setErr(null);
+                try {
+                  const { requestPermission, permissionStatus } = await import('@/services/notifications/scheduler');
+                  const p = await requestPermission();
+                  const status = p || await permissionStatus();
+                  setNotifStatus(status);
+                  if (status === 'granted') {
+                    try { const { enablePush } = await import('@/services/firebase/messaging'); await enablePush(); } catch { /* opcional */ }
+                  } else if (status === 'denied') {
+                    setErr('Notificaciones bloqueadas. Pod?s habilitarlas desde la configuraci?n del navegador.');
+                  }
+                } catch { setErr('No se pudo activar notificaciones.'); }
+                finally { setNotifBusy(false); }
+              }} className="w-full min-h-[48px] rounded-lg bg-surface-container-low/90 border border-outline-variant text-on-surface font-label-md text-[11px] font-semibold uppercase tracking-widest disabled:opacity-50">
+                {notifBusy ? 'Verificando...' : notifStatus === 'granted' ? 'Notificaciones activadas ?' : 'Activar notificaciones'}
+              </button>
+              {notifStatus === 'granted' && <p className="font-body-sm text-[12px] text-primary">Verificaci?n OK: el navegador permiti? notificaciones.</p>}
+            </StepSection>
+          </div>
+        )}
       </div>
 
       <div className="p-4 space-y-2">
@@ -994,7 +1066,7 @@ export default function Onboarding() {
             onClick={next}
             className="flex-1 py-4 rounded-lg bg-primary text-on-surface font-semibold"
           >
-            {step === 7 ? 'COMENZAR →' : 'Siguiente →'}
+            {step === 8 ? 'COMENZAR →' : 'Siguiente →'}
           </button>
         </div>
       </div>
