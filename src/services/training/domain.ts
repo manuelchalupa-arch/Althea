@@ -3,27 +3,48 @@
 // Planificación (Routine*) ≠ Ejecución (TrainingSession*) ≠ Historial (ExerciseHistoryEntry).
 
 export type SessionStatus =
-  | 'PLANNED' | 'READY' | 'IN_PROGRESS' | 'PAUSED'
-  | 'COMPLETING' | 'COMPLETED' | 'PARTIAL'
-  | 'CANCELLED' | 'ABANDONED';
+  | 'PLANNED'
+  | 'READY'
+  | 'IN_PROGRESS'
+  | 'PAUSED'
+  | 'COMPLETING'
+  | 'COMPLETED'
+  | 'PARTIAL'
+  | 'CANCELLED'
+  | 'ABANDONED';
 
 export type SessionExerciseStatus =
-  | 'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'PARTIAL'
-  | 'SKIPPED' | 'REPLACED' | 'EXTRA';
+  'PENDING' | 'IN_PROGRESS' | 'COMPLETED' | 'PARTIAL' | 'SKIPPED' | 'REPLACED' | 'EXTRA';
 
 export type SetRecordStatus = 'PENDING' | 'COMPLETED' | 'SKIPPED';
 
 export type SetType =
-  | 'NORMAL' | 'ASCENDING' | 'DESCENDING'
-  | 'PYRAMID_ASCENDING' | 'PYRAMID_DESCENDING' | 'PYRAMID_FULL'
-  | 'DROP_SET' | 'CUSTOM';
+  | 'NORMAL'
+  | 'ASCENDING'
+  | 'DESCENDING'
+  | 'PYRAMID_ASCENDING'
+  | 'PYRAMID_DESCENDING'
+  | 'PYRAMID_FULL'
+  | 'DROP_SET'
+  | 'CUSTOM';
 
 export type SessionEventType =
-  | 'SESSION_CREATED' | 'SESSION_STARTED' | 'SESSION_PAUSED' | 'SESSION_RESUMED'
-  | 'EXERCISE_STARTED' | 'SET_COMPLETED' | 'SET_SKIPPED'
-  | 'EXERCISE_MODIFIED' | 'EXERCISE_REPLACED' | 'EXERCISE_SKIPPED' | 'EXERCISE_ADDED'
-  | 'SESSION_COMPLETING' | 'SESSION_COMPLETED' | 'SESSION_PARTIAL'
-  | 'SESSION_CANCELLED' | 'SESSION_ABANDONED';
+  | 'SESSION_CREATED'
+  | 'SESSION_STARTED'
+  | 'SESSION_PAUSED'
+  | 'SESSION_RESUMED'
+  | 'EXERCISE_STARTED'
+  | 'SET_COMPLETED'
+  | 'SET_SKIPPED'
+  | 'EXERCISE_MODIFIED'
+  | 'EXERCISE_REPLACED'
+  | 'EXERCISE_SKIPPED'
+  | 'EXERCISE_ADDED'
+  | 'SESSION_COMPLETING'
+  | 'SESSION_COMPLETED'
+  | 'SESSION_PARTIAL'
+  | 'SESSION_CANCELLED'
+  | 'SESSION_ABANDONED';
 
 // ---- Matriz única de transiciones (spec §4). No duplicar.
 export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
@@ -34,8 +55,9 @@ export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
   COMPLETING: ['COMPLETED', 'PARTIAL'],
   COMPLETED: [],
   PARTIAL: [],
-  CANCELLED: [],
-  ABANDONED: [],
+  // Se permite retomar sesiones no finalizadas correctamente.
+  CANCELLED: ['IN_PROGRESS'],
+  ABANDONED: ['IN_PROGRESS'],
 };
 
 export function canTransitionSession(from: SessionStatus, to: SessionStatus): boolean {
@@ -43,11 +65,17 @@ export function canTransitionSession(from: SessionStatus, to: SessionStatus): bo
 }
 
 export function assertTransitionSession(from: SessionStatus, to: SessionStatus): void {
-  if (!canTransitionSession(from, to)) {throw new Error(`Transición inválida: ${from} → ${to}`);}
+  if (!canTransitionSession(from, to)) {
+    throw new Error(`Transición inválida: ${from} → ${to}`);
+  }
 }
 
 // ---- Entidades oficiales (§29-31, §44)
-export interface DayChange { reason: string; comment?: string; at: string }
+export interface DayChange {
+  reason: string;
+  comment?: string;
+  at: string;
+}
 
 export interface TrainingSession {
   id: string;
@@ -103,7 +131,12 @@ export interface TrainingSession {
 
 // Plan POR SERIE: cada serie lleva sus propios reps/weight. `weight: null`
 // significa "sin peso informado" (bodyweight, ejercicio sin carga) y NUNCA 0.
-export interface PlannedSetSnapshot { order: number; reps: number; weight: number | null; setType?: SetType }
+export interface PlannedSetSnapshot {
+  order: number;
+  reps: number;
+  weight: number | null;
+  setType?: SetType;
+}
 
 export interface SessionExercise {
   sessionExerciseId: string;
@@ -256,9 +289,15 @@ export interface PostWorkoutSurvey {
 export function validateSurvey(s: Partial<PostWorkoutSurvey>): string[] {
   const errs: string[] = [];
   const range = (v: unknown, lo: number, hi: number) => typeof v === 'number' && v >= lo && v <= hi;
-  if (!range(s.sessionRating, 1, 5)) {errs.push('sessionRating 1–5');}
-  if (s.pain !== 0 && s.pain !== 1) {errs.push('pain 0 o 1');}
-  if (s.pain === 1 && !(s.painZone || '').trim()) {errs.push('painZone requerido si hay dolor');}
+  if (!range(s.sessionRating, 1, 5)) {
+    errs.push('sessionRating 1–5');
+  }
+  if (s.pain !== 0 && s.pain !== 1) {
+    errs.push('pain 0 o 1');
+  }
+  if (s.pain === 1 && !(s.painZone || '').trim()) {
+    errs.push('painZone requerido si hay dolor');
+  }
   return errs;
 }
 
@@ -292,10 +331,19 @@ export function setRecordIdFor(sessionExerciseId: string, order: number): string
 // Validación de integridad antes de cerrar (§12).
 export function validateBeforeFinish(s: TrainingSession, exercises: SessionExercise[]): string[] {
   const errs: string[] = [];
-  if (!s.sessionId) {errs.push('READY sin sessionId');}
-  if (!s.routineId) {errs.push('IN_PROGRESS sin rutina');}
-  if (!s.startedAt && (s.sessionStatus === 'COMPLETED' || s.sessionStatus === 'PARTIAL')) {errs.push('COMPLETED sin startedAt');}
-  if (s.sessionStatus === 'PARTIAL' && !exercises.some((e) => e.status === 'SKIPPED' || e.status === 'PARTIAL' || e.status === 'PENDING')) {
+  if (!s.sessionId) {
+    errs.push('READY sin sessionId');
+  }
+  if (!s.routineId) {
+    errs.push('IN_PROGRESS sin rutina');
+  }
+  if (!s.startedAt && (s.sessionStatus === 'COMPLETED' || s.sessionStatus === 'PARTIAL')) {
+    errs.push('COMPLETED sin startedAt');
+  }
+  if (
+    s.sessionStatus === 'PARTIAL' &&
+    !exercises.some(e => e.status === 'SKIPPED' || e.status === 'PARTIAL' || e.status === 'PENDING')
+  ) {
     errs.push('PARTIAL sin pendientes identificados');
   }
   return errs;

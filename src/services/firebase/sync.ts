@@ -423,3 +423,28 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
     /* sin conexión o sin permisos: lo local queda intacto */
   }
 }
+
+// Borrado completo de los datos del usuario en Firestore (users/{uid}/...).
+// Se usa al eliminar cuenta para que no quede información en la nube.
+export async function deleteAllUserCloudData(uid: string): Promise<void> {
+  const fsdb = firebaseDb();
+  const deleteCollection = async (colName: string) => {
+    try {
+      const snap = await getDocs(collection(fsdb, 'users', uid, colName));
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 450) {
+        const batch = writeBatch(fsdb);
+        for (const d of docs.slice(i, i + 450)) {
+          batch.delete(d.ref);
+        }
+        await batch.commit();
+      }
+    } catch {
+      /* mejor esfuerzo por colección */
+    }
+  };
+  for (const table of TABLES) {
+    await deleteCollection(table);
+  }
+  await deleteCollection('meta');
+}

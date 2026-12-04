@@ -796,14 +796,28 @@ export default function Perfil() {
       const u = currentUser();
       uid = u?.uid;
       if (u) {
-        const { deleteUser } = await import('firebase/auth');
-        await deleteUser(u);
+        // Borrar datos en nube mientras la sesión Auth sigue vigente.
+        try {
+          const { deleteAllUserCloudData } = await import('@/services/firebase/sync');
+          await deleteAllUserCloudData(u.uid);
+        } catch {
+          /* mejor esfuerzo */
+        }
+        try {
+          const { deleteUser } = await import('firebase/auth');
+          await deleteUser(u);
+        } catch {
+          // Si falla (p.ej. login reciente requerido), cerrar sesión igual para
+          // no dejar la cuenta viva en el dispositivo.
+          try {
+            const { signOut } = await import('@/services/firebase/auth');
+            await signOut();
+          } catch {
+            /* noop */
+          }
+        }
       }
     } catch {
-      // Cuenta viva p.ej. por CREDENTIAL_TOO_OLD_LOGIN_AGAIN (login reciente
-      // obligatorio): sin signOut la sesión sobrevive y el gate devuelve al
-      // usuario al onboarding de la cuenta vieja, sin poder crear la nueva.
-      // Al volver a entrar la credencial queda fresca y la eliminación funciona.
       try {
         const { signOut } = await import('@/services/firebase/auth');
         await signOut();
@@ -813,6 +827,17 @@ export default function Perfil() {
     }
     const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
     await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    try {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    } catch {
+      /* noop */
+    }
     window.location.href = '/login';
   };
 
@@ -1386,25 +1411,29 @@ export default function Perfil() {
                   </div>
                   <div className="flex flex-wrap gap-1 mt-1">
                     {c.times.map(t => (
-                      <button
+                      <span
                         key={t}
-                        onClick={() => {
-                          setEditTimeId(c.id);
-                          setEditTimeIdx(c.times.indexOf(t));
-                        }}
                         className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surface-container-high border border-outline-variant/50 font-mono text-[12px] text-on-surface-variant hover:border-primary/50 transition-colors"
                       >
-                        {t}
-                        <span
-                          onClick={e => {
-                            e.stopPropagation();
-                            removeTime(c.id, t);
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditTimeId(c.id);
+                            setEditTimeIdx(c.times.indexOf(t));
                           }}
-                          className="text-on-surface-variant/60 hover:text-error"
+                          className="focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary rounded"
+                        >
+                          {t}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Quitar ${t}`}
+                          onClick={() => removeTime(c.id, t)}
+                          className="text-on-surface-variant/60 hover:text-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-error rounded"
                         >
                           ×
-                        </span>
-                      </button>
+                        </button>
+                      </span>
                     ))}
                   </div>
                 </div>

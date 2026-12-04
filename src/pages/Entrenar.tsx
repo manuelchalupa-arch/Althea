@@ -748,8 +748,40 @@ export default function Entrenar() {
         setExs([]);
         return;
       }
-      // Solo se expulsa si de verdad NO hay sesión activa.
+      // Sin sesión activa: buscar sesión abandonada/cancelada no finalizada para retomar.
       if (!active) {
+        try {
+          const all = await db.trainingSessions.toArray().catch(() => []);
+          const resumable = all
+            .filter(
+              (s: any) =>
+                s &&
+                ['ABANDONED', 'CANCELLED'].includes(s.sessionStatus) &&
+                s.sessionStatus !== 'COMPLETED' &&
+                s.sessionStatus !== 'PARTIAL'
+            )
+            .sort(
+              (a: any, b: any) =>
+                new Date(b.updatedAt || b.createdAt || 0).getTime() -
+                new Date(a.updatedAt || a.createdAt || 0).getTime()
+            )[0];
+          if (resumable) {
+            const { getSessionExercises } = await import('@/services/training/sessionStore');
+            const seList = await getSessionExercises(resumable.sessionId).catch(() => []);
+            setResumeBanner({
+              sessionId: resumable.sessionId,
+              calendarDate: resumable.calendarDate,
+              routineName: resumable.routineName || 'Rutina',
+              dayName: resumable.actualDayName || resumable.plannedDayName || '',
+              status: resumable.sessionStatus,
+              exerciseCount: seList.length,
+            } as never);
+            setExs([]);
+            return;
+          }
+        } catch {
+          /* noop */
+        }
         setRedirectHome(true);
       }
     } catch {
@@ -2380,7 +2412,7 @@ export default function Entrenar() {
         setFinishError('La sesión a retomar ya no existe.');
         return;
       }
-      if (full.sessionStatus === 'PAUSED') {
+      if (['PAUSED', 'ABANDONED', 'CANCELLED'].includes(full.sessionStatus)) {
         await store.transitionSession(full.sessionId, 'IN_PROGRESS');
       }
       setResumeBanner(null);
