@@ -13,6 +13,7 @@ import {
   traditionalForGroup,
   type TraditionalGroupId,
 } from '@/data/traditionalCatalog';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import * as Gym from '@/services/exerciseGym';
 import { db } from '@/services/storage/db';
 import type { CustomExercise } from '@/services/training/customExercises';
@@ -49,6 +50,7 @@ export default function Biblioteca() {
   const loadRequestRef = useRef(0);
   const handledGlobalSearchRef = useRef<string | null>(null);
   const online = typeof navigator !== 'undefined' ? navigator.onLine : true;
+  const detailDialogRef = useDialogA11y<HTMLDivElement>(Boolean(detail), () => setDetail(null));
 
   useEffect(() => {
     db.userProfile
@@ -227,11 +229,17 @@ export default function Biblioteca() {
 
   const BODY_PART_GROUP: Record<string, TraditionalGroupId> = {
     legs: 'piernas',
+    'upper legs': 'piernas',
+    'lower legs': 'piernas',
     chest: 'pecho',
     back: 'espalda',
+    neck: 'espalda',
     core: 'core',
+    waist: 'core',
     shoulders: 'hombros-y-brazos',
     arms: 'hombros-y-brazos',
+    'upper arms': 'hombros-y-brazos',
+    'lower arms': 'hombros-y-brazos',
   };
   const groupOf = (ex: Gym.Exercise) =>
     groupById[ex.id] ?? BODY_PART_GROUP[ex.bodyPart] ?? '__all__';
@@ -382,7 +390,7 @@ export default function Biblioteca() {
               setShowAll(next);
               setOnlyFavs(false);
               setQ('');
-              load('__all__', next, purpose);
+              void load(selectedKey, next, purpose);
             }}
             className={`w-full py-2.5 rounded-lg font-label-md text-[11px] font-semibold uppercase tracking-widest border flex items-center justify-center gap-2 min-h-[48px] transition-colors ${showAll ? 'bg-primary text-on-surface border-primary' : 'bg-surface-container-low/90 border-outline-variant text-on-surface-variant hover:border-primary/50'}`}
           >
@@ -531,12 +539,13 @@ export default function Biblioteca() {
 
       {/* Detalle solo informativo */}
       {detail && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => setDetail(null)}
-        >
+        <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
           <div
-            onClick={e => e.stopPropagation()}
+            ref={detailDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={detail.name}
+            tabIndex={-1}
             className="bg-surface-container-low/90 backdrop-blur-md border-t border-outline-variant rounded-t-2xl w-full max-w-lg lg:max-w-2xl max-h-[85vh] overflow-auto"
           >
             <div className="relative w-full bg-black/40 border-b border-outline-variant flex items-center justify-center min-h-[240px] p-2">
