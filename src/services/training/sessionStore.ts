@@ -215,6 +215,40 @@ export async function transitionSession(
   return withSessionLock(sessionId, () => transitionInner(sessionId, target, opts));
 }
 
+// Reabre una sesión abandonada/cancelada para que el usuario pueda retomarla.
+export async function resumeUnfinishedSession(sessionId: string): Promise<TrainingSession> {
+  return withSessionLock(sessionId, async () => {
+    const s = await getSession(sessionId);
+    if (!s) {throw new Error(`Sesión inexistente: ${sessionId}`);}
+    if (isActiveSessionStatus(s.sessionStatus)) {return s;}
+    if (!['ABANDONED', 'CANCELLED'].includes(s.sessionStatus)) {
+      throw new Error(`No se puede retomar una sesión en estado ${s.sessionStatus}`);
+    }
+    const now = new Date().toISOString();
+    const nx: TrainingSession = {
+      ...s,
+      sessionStatus: 'IN_PROGRESS',
+      updatedAt: now,
+      startedAt: s.startedAt ?? now,
+      resumedAt: now,
+      pausedAt: undefined,
+      endedAt: undefined,
+      completedAt: undefined,
+      cancelledAt: undefined,
+      abandonedAt: undefined,
+    };
+    await db.trainingSessions.put(nx);
+    await logEvent(s.sessionId, 'SESSION_RESUMED', {
+      fromStatus: s.sessionStatus,
+      toStatus: 'IN_PROGRESS',
+      metadata: { reason: 'resume_unfinished' },
+    });
+    setActiveSessionId(s.sessionId);
+    notifySessionChanged();
+    return nx;
+  });
+}
+
 async function transitionInner(
   sessionId: string, target: SessionStatus,
   opts?: { reason?: string; comment?: string },

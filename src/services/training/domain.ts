@@ -55,9 +55,8 @@ export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
   COMPLETING: ['COMPLETED', 'PARTIAL'],
   COMPLETED: [],
   PARTIAL: [],
-  // Se permite retomar sesiones no finalizadas correctamente.
-  CANCELLED: ['IN_PROGRESS'],
-  ABANDONED: ['IN_PROGRESS'],
+  CANCELLED: [],
+  ABANDONED: [],
 };
 
 export function canTransitionSession(from: SessionStatus, to: SessionStatus): boolean {

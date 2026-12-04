@@ -2412,8 +2412,10 @@ export default function Entrenar() {
         setFinishError('La sesión a retomar ya no existe.');
         return;
       }
-      if (['PAUSED', 'ABANDONED', 'CANCELLED'].includes(full.sessionStatus)) {
+      if (full.sessionStatus === 'PAUSED') {
         await store.transitionSession(full.sessionId, 'IN_PROGRESS');
+      } else if (['ABANDONED', 'CANCELLED'].includes(full.sessionStatus)) {
+        await store.resumeUnfinishedSession(full.sessionId);
       }
       setResumeBanner(null);
       const fresh = await store.getSession(sess.sessionId);
