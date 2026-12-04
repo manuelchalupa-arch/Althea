@@ -412,6 +412,12 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
         await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
         try { localStorage.clear(); } catch { /* noop */ }
         try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch { /* noop */ }
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch { /* noop */ }
       } catch { /* noop */ }
       try {
         const { signOut } = await import('@/services/firebase/auth');

@@ -219,14 +219,14 @@ function TimePickerModal({
     return mm;
   });
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-      onClick={onClose}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        className="bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4"
-      >
+    <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+      <button
+        type="button"
+        aria-label="Cerrar selector de hora"
+        className="absolute inset-0 w-full h-full bg-black/60"
+        onClick={onClose}
+      />
+      <div className="relative bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4">
         <h3 className="font-headline-lg text-base font-semibold text-on-surface text-center">
           Seleccionar hora
         </h3>
@@ -325,14 +325,14 @@ function AddNotifModal({
 
   if (step === 'time') {
     return (
-      <div
-        className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-        onClick={onClose}
-      >
-        <div
-          onClick={e => e.stopPropagation()}
-          className="bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4"
-        >
+      <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+        <button
+          type="button"
+          aria-label="Cerrar"
+          className="absolute inset-0 w-full h-full bg-black/60"
+          onClick={onClose}
+        />
+        <div className="relative bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4">
           <h3 className="font-headline-lg text-base font-semibold text-on-surface">¿A qué hora?</h3>
           <TimePickerModal value={time} onChange={setTime} onClose={() => {}} />
           <div className="flex gap-2 mt-2">
@@ -357,14 +357,14 @@ function AddNotifModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-      onClick={onClose}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        className="bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4"
-      >
+    <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+      <button
+        type="button"
+        aria-label="Cerrar"
+        className="absolute inset-0 w-full h-full bg-black/60"
+        onClick={onClose}
+      />
+      <div className="relative bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4">
         <h3 className="font-headline-lg text-base font-semibold text-on-surface">
           Nueva notificación
         </h3>
@@ -835,6 +835,14 @@ export default function Perfil() {
     try {
       const keys = await caches.keys();
       await Promise.all(keys.map(k => caches.delete(k)));
+    } catch {
+      /* noop */
+    }
+    try {
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
     } catch {
       /* noop */
     }
@@ -1636,14 +1644,14 @@ export default function Perfil() {
       {showAddNotif && <AddNotifModal onAdd={addNotif} onClose={() => setShowAddNotif(false)} />}
 
       {showBiblio && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => setShowBiblio(false)}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-lg max-h-[80vh] overflow-auto p-5 space-y-4"
-          >
+        <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+          <button
+            type="button"
+            aria-label="Cerrar ejercicios excluidos"
+            className="absolute inset-0 w-full h-full bg-black/60"
+            onClick={() => setShowBiblio(false)}
+          />
+          <div className="relative bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-lg max-h-[80vh] overflow-auto p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-headline-lg text-base font-semibold text-on-surface">
                 Ejercicios excluidos
@@ -1747,14 +1755,14 @@ export default function Perfil() {
       )}
 
       {showLogout && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => setShowLogout(false)}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4"
-          >
+        <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+          <button
+            type="button"
+            aria-label="Cerrar confirmación de cierre de sesión"
+            className="absolute inset-0 w-full h-full bg-black/60"
+            onClick={() => setShowLogout(false)}
+          />
+          <div className="relative bg-surface-container/95 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-xs p-5 space-y-4">
             <h3 className="font-headline-lg text-base font-semibold text-on-surface text-center">
               ¿Cerrar sesión?
             </h3>
@@ -1779,17 +1787,17 @@ export default function Perfil() {
       )}
 
       {showDelete && (
-        <div
-          className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
-          onClick={() => {
-            setShowDelete(false);
-            setDeleteConfirm('');
-          }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            className="bg-surface-container/95 backdrop-blur-md border border-error/40 rounded-2xl w-full max-w-xs p-5 space-y-4"
-          >
+        <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
+          <button
+            type="button"
+            aria-label="Cerrar confirmación de eliminación"
+            className="absolute inset-0 w-full h-full bg-black/60"
+            onClick={() => {
+              setShowDelete(false);
+              setDeleteConfirm('');
+            }}
+          />
+          <div className="relative bg-surface-container/95 backdrop-blur-md border border-error/40 rounded-2xl w-full max-w-xs p-5 space-y-4">
             <h3 className="font-headline-lg text-base font-semibold text-error text-center">
               Eliminar cuenta
             </h3>
