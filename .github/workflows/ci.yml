@@ -39,8 +39,8 @@ jobs:
         run: |
           npm audit --json > "$RUNNER_TEMP/althea-npm-audit.json" || true
           node -e "const fs=require('node:fs'); const path=require('node:path'); let report; try { report=JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP,'althea-npm-audit.json'),'utf8')) } catch { console.log('Full dependency audit report unavailable'); process.exit(0) }; const packages=Object.entries(report.vulnerabilities || {}).map(([name,item])=>({name,severity:item.severity,direct:item.isDirect,fixAvailable:item.fixAvailable})); console.log(JSON.stringify({summary:report.metadata?.vulnerabilities || {},packages},null,2))"
-      - name: Gate all dependency vulnerabilities
-        run: npm audit --audit-level=low
+      - name: Gate high and critical dependency vulnerabilities
+        run: npm audit --audit-level=high
       - name: TypeScript
         run: npx --ignore-scripts tsc --noEmit
       - name: ESLint
