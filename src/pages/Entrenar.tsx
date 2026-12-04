@@ -119,8 +119,7 @@ export default function Entrenar() {
         try {
           const { db } = await import('@/services/storage/db');
           const session = await db.trainingSessions.get(storeS.sessionId);
-          const dayN = session?.actualDay ?? session?.plannedDay ?? null;
-          if (session && dayN !== null) {
+          if (session) {
             const { getDayExercises } = await import('@/utils/routine');
             const { getActiveVersion, PROFILE_SCOPE } =
               await import('@/services/planning/cycleVersions');
@@ -129,74 +128,81 @@ export default function Entrenar() {
               weekMap: [null, null, null, null, null, null, null],
               trainingDays: [],
             }) as any;
-            const dayExs = await getDayExercises(dayN, cycle);
-            if (dayExs.length > 0) {
-              const { v4: uuid } = await import('uuid');
-              const { setRecordIdFor } = await import('@/services/training/domain');
-              const { resolveSetType } = await import('@/services/training/setPlanner');
-              const now = new Date().toISOString();
-              for (let i = 0; i < dayExs.length; i++) {
-                const p: any = dayExs[i];
-                const plan =
-                  p.series && p.series.length > 0
-                    ? p.series.map((s: any, k: number) => ({
-                        order: k + 1,
-                        reps: s.reps,
-                        weight: s.weight ?? null,
-                        setType: resolveSetType(p.seriesType),
-                      }))
-                    : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
-                        order: k + 1,
-                        reps: p.reps,
-                        weight: p.weight ?? null,
-                        setType: resolveSetType(p.seriesType),
-                      }));
-                const se: any = {
-                  sessionExerciseId: uuid(),
-                  sessionId: storeS.sessionId,
-                  exerciseId: p.exId || p.id,
-                  exerciseName: p.name,
-                  routineExerciseId: p.routineExerciseId,
-                  order: i,
-                  planned: true,
-                  completed: false,
-                  status: 'PENDING',
-                  plannedSetCount: plan.length,
-                  actualSetCount: 0,
-                  plannedSets: plan,
-                  restSec: p.restSec,
-                  restBetweenExercisesSec: p.restBetweenExercisesSec,
-                  transitionRestSec: p.transitionRestSec,
-                  seriesType: resolveSetType(p.seriesType),
-                  tempo: p.tempo,
-                  targetRir: p.rir,
-                  targetRpe: p.rpe,
-                  notes: p.notes,
-                  supersetId: p.supersetId ?? null,
-                  supersetOrder: p.supersetOrder ?? null,
-                  createdAt: now,
-                  updatedAt: now,
-                };
-                await db.sessionExercises.put(se);
-                for (const ps of plan) {
-                  await db.setRecords.put({
-                    setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
+            let dayN: number | null = session.actualDay ?? session.plannedDay ?? null;
+            if (dayN === null) {
+              const dow = new Date().getDay();
+              dayN = cycle.weekMap?.[dow] ?? null;
+            }
+            if (dayN !== null) {
+              const dayExs = await getDayExercises(dayN, cycle);
+              if (dayExs.length > 0) {
+                const { v4: uuid } = await import('uuid');
+                const { setRecordIdFor } = await import('@/services/training/domain');
+                const { resolveSetType } = await import('@/services/training/setPlanner');
+                const now = new Date().toISOString();
+                for (let i = 0; i < dayExs.length; i++) {
+                  const p: any = dayExs[i];
+                  const plan =
+                    p.series && p.series.length > 0
+                      ? p.series.map((s: any, k: number) => ({
+                          order: k + 1,
+                          reps: s.reps,
+                          weight: s.weight ?? null,
+                          setType: resolveSetType(p.seriesType),
+                        }))
+                      : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
+                          order: k + 1,
+                          reps: p.reps,
+                          weight: p.weight ?? null,
+                          setType: resolveSetType(p.seriesType),
+                        }));
+                  const se: any = {
+                    sessionExerciseId: uuid(),
                     sessionId: storeS.sessionId,
-                    sessionExerciseId: se.sessionExerciseId,
                     exerciseId: p.exId || p.id,
-                    order: ps.order,
-                    setType: ps.setType ?? 'NORMAL',
-                    plannedReps: ps.reps,
-                    plannedWeight: ps.weight ?? null,
-                    actualReps: ps.reps,
-                    actualWeight: null,
+                    exerciseName: p.name,
+                    routineExerciseId: p.routineExerciseId,
+                    order: i,
+                    planned: true,
+                    completed: false,
                     status: 'PENDING',
+                    plannedSetCount: plan.length,
+                    actualSetCount: 0,
+                    plannedSets: plan,
+                    restSec: p.restSec,
+                    restBetweenExercisesSec: p.restBetweenExercisesSec,
+                    transitionRestSec: p.transitionRestSec,
+                    seriesType: resolveSetType(p.seriesType),
+                    tempo: p.tempo,
+                    targetRir: p.rir,
+                    targetRpe: p.rpe,
+                    notes: p.notes,
+                    supersetId: p.supersetId ?? null,
+                    supersetOrder: p.supersetOrder ?? null,
                     createdAt: now,
                     updatedAt: now,
-                  });
+                  };
+                  await db.sessionExercises.put(se);
+                  for (const ps of plan) {
+                    await db.setRecords.put({
+                      setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
+                      sessionId: storeS.sessionId,
+                      sessionExerciseId: se.sessionExerciseId,
+                      exerciseId: p.exId || p.id,
+                      order: ps.order,
+                      setType: ps.setType ?? 'NORMAL',
+                      plannedReps: ps.reps,
+                      plannedWeight: ps.weight ?? null,
+                      actualReps: ps.reps,
+                      actualWeight: null,
+                      status: 'PENDING',
+                      createdAt: now,
+                      updatedAt: now,
+                    });
+                  }
                 }
+                seList = await getSessionExercises(storeS.sessionId);
               }
-              seList = await getSessionExercises(storeS.sessionId);
             }
           }
         } catch {
@@ -571,9 +577,104 @@ export default function Entrenar() {
         ['READY', 'IN_PROGRESS', 'PAUSED', 'COMPLETING'].includes(active.sessionStatus)
       ) {
         // Verificar que la sesion tenga ejercicios en la DB antes de usarla.
-        const seCount = await getSE(active.sessionId)
+        let seCount = await getSE(active.sessionId)
           .then(l => l.length)
           .catch(() => 0);
+        if (seCount === 0) {
+          // Reconstrucción defensiva: si la sesión existe pero quedó sin ejercicios
+          // (creación incompleta, sync, corrupción local), se rearma desde la rutina
+          // para que el usuario nunca quede bloqueado teniendo rutina armada.
+          try {
+            const { getDayExercises } = await import('@/utils/routine');
+            const { getActiveVersion, PROFILE_SCOPE } =
+              await import('@/services/planning/cycleVersions');
+            const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null);
+            const cycle = (pv?.cycle ?? {
+              weekMap: [null, null, null, null, null, null, null],
+              trainingDays: [],
+            }) as any;
+            let dayN: number | null = active.actualDay ?? active.plannedDay ?? null;
+            if (dayN === null) {
+              const dow = new Date().getDay();
+              dayN = cycle.weekMap?.[dow] ?? null;
+            }
+            if (dayN !== null) {
+              const dayExs = await getDayExercises(dayN, cycle);
+              if (dayExs.length > 0) {
+                const { v4: uuid } = await import('uuid');
+                const { setRecordIdFor } = await import('@/services/training/domain');
+                const { resolveSetType } = await import('@/services/training/setPlanner');
+                const now = new Date().toISOString();
+                for (let i = 0; i < dayExs.length; i++) {
+                  const p: any = dayExs[i];
+                  const plan =
+                    p.series && p.series.length > 0
+                      ? p.series.map((s: any, k: number) => ({
+                          order: k + 1,
+                          reps: s.reps,
+                          weight: s.weight ?? null,
+                          setType: resolveSetType(p.seriesType),
+                        }))
+                      : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
+                          order: k + 1,
+                          reps: p.reps,
+                          weight: p.weight ?? null,
+                          setType: resolveSetType(p.seriesType),
+                        }));
+                  const se: any = {
+                    sessionExerciseId: uuid(),
+                    sessionId: active.sessionId,
+                    exerciseId: p.exId || p.id,
+                    exerciseName: p.name,
+                    routineExerciseId: p.routineExerciseId,
+                    order: i,
+                    planned: true,
+                    completed: false,
+                    status: 'PENDING',
+                    plannedSetCount: plan.length,
+                    actualSetCount: 0,
+                    plannedSets: plan,
+                    restSec: p.restSec,
+                    restBetweenExercisesSec: p.restBetweenExercisesSec,
+                    transitionRestSec: p.transitionRestSec,
+                    seriesType: resolveSetType(p.seriesType),
+                    tempo: p.tempo,
+                    targetRir: p.rir,
+                    targetRpe: p.rpe,
+                    notes: p.notes,
+                    supersetId: p.supersetId ?? null,
+                    supersetOrder: p.supersetOrder ?? null,
+                    createdAt: now,
+                    updatedAt: now,
+                  };
+                  await db.sessionExercises.put(se);
+                  for (const ps of plan) {
+                    await db.setRecords.put({
+                      setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
+                      sessionId: active.sessionId,
+                      sessionExerciseId: se.sessionExerciseId,
+                      exerciseId: p.exId || p.id,
+                      order: ps.order,
+                      setType: ps.setType ?? 'NORMAL',
+                      plannedReps: ps.reps,
+                      plannedWeight: ps.weight ?? null,
+                      actualReps: ps.reps,
+                      actualWeight: null,
+                      status: 'PENDING',
+                      createdAt: now,
+                      updatedAt: now,
+                    });
+                  }
+                }
+                seCount = await getSE(active.sessionId)
+                  .then(l => l.length)
+                  .catch(() => 0);
+              }
+            }
+          } catch {
+            /* si no se puede reconstruir, se conserva el comportamiento anterior */
+          }
+        }
         if (seCount > 0) {
           // La sesión activa de HOY es la fuente de verdad. Se adopta SIEMPRE,
           // aunque la planificación haya cambiado fuera (bug: limpiar + rebotar
@@ -609,9 +710,8 @@ export default function Entrenar() {
           await handleSessionLoaded(active as any);
           return;
         } else {
-          // Sesión de HOY SIN ejercicios (día de descanso o sin rutina): no es
-          // un entrenamiento en curso. No se adopta ni se muestra una sesión
-          // vacía: se vuelve a Inicio, donde se elige el día o se navega.
+          // Sesión de HOY SIN ejercicios: se intenta cargar desde la rutina sin
+          // depender de la sesión (último recurso antes de volver a Inicio).
           setRedirectHome(true);
           return;
         }
@@ -2528,6 +2628,113 @@ export default function Entrenar() {
     });
   };
 
+  const recoverFromRoutine = async () => {
+    try {
+      const { getActiveSession, getSessionExercises } =
+        await import('@/services/training/sessionStore');
+      const active = await getActiveSession().catch(() => null);
+      if (!active) {
+        loadRef.current();
+        return;
+      }
+      let seList = await getSessionExercises(active.sessionId).catch(() => []);
+      if (seList.length === 0) {
+        const { getDayExercises } = await import('@/utils/routine');
+        const { getActiveVersion, PROFILE_SCOPE } =
+          await import('@/services/planning/cycleVersions');
+        const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null);
+        const cycle = (pv?.cycle ?? {
+          weekMap: [null, null, null, null, null, null, null],
+          trainingDays: [],
+        }) as any;
+        let dayN: number | null = active.actualDay ?? active.plannedDay ?? null;
+        if (dayN === null) {
+          const dow = new Date().getDay();
+          dayN = cycle.weekMap?.[dow] ?? null;
+        }
+        if (dayN !== null) {
+          const dayExs = await getDayExercises(dayN, cycle);
+          if (dayExs.length > 0) {
+            const { v4: uuid } = await import('uuid');
+            const { setRecordIdFor } = await import('@/services/training/domain');
+            const { resolveSetType } = await import('@/services/training/setPlanner');
+            const now = new Date().toISOString();
+            for (let i = 0; i < dayExs.length; i++) {
+              const p: any = dayExs[i];
+              const plan =
+                p.series && p.series.length > 0
+                  ? p.series.map((s: any, k: number) => ({
+                      order: k + 1,
+                      reps: s.reps,
+                      weight: s.weight ?? null,
+                      setType: resolveSetType(p.seriesType),
+                    }))
+                  : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
+                      order: k + 1,
+                      reps: p.reps,
+                      weight: p.weight ?? null,
+                      setType: resolveSetType(p.seriesType),
+                    }));
+              const se: any = {
+                sessionExerciseId: uuid(),
+                sessionId: active.sessionId,
+                exerciseId: p.exId || p.id,
+                exerciseName: p.name,
+                routineExerciseId: p.routineExerciseId,
+                order: i,
+                planned: true,
+                completed: false,
+                status: 'PENDING',
+                plannedSetCount: plan.length,
+                actualSetCount: 0,
+                plannedSets: plan,
+                restSec: p.restSec,
+                restBetweenExercisesSec: p.restBetweenExercisesSec,
+                transitionRestSec: p.transitionRestSec,
+                seriesType: resolveSetType(p.seriesType),
+                tempo: p.tempo,
+                targetRir: p.rir,
+                targetRpe: p.rpe,
+                notes: p.notes,
+                supersetId: p.supersetId ?? null,
+                supersetOrder: p.supersetOrder ?? null,
+                createdAt: now,
+                updatedAt: now,
+              };
+              await db.sessionExercises.put(se);
+              for (const ps of plan) {
+                await db.setRecords.put({
+                  setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
+                  sessionId: active.sessionId,
+                  sessionExerciseId: se.sessionExerciseId,
+                  exerciseId: p.exId || p.id,
+                  order: ps.order,
+                  setType: ps.setType ?? 'NORMAL',
+                  plannedReps: ps.reps,
+                  plannedWeight: ps.weight ?? null,
+                  actualReps: ps.reps,
+                  actualWeight: null,
+                  status: 'PENDING',
+                  createdAt: now,
+                  updatedAt: now,
+                });
+              }
+            }
+          }
+        }
+        seList = await getSessionExercises(active.sessionId).catch(() => []);
+      }
+      if (seList.length > 0) {
+        initSessionRef.current = null;
+        await handleSessionLoaded(active as any);
+        return;
+      }
+      loadRef.current();
+    } catch {
+      loadRef.current();
+    }
+  };
+
   // Agregar ejercicio EXTRA (no planificado, §22): picker del mismo grupo + motivo.
   // Siempre abre el modal (aunque falle la red o no haya `cur`): las opciones
   // propias/compartidas se suman y en modo offline queda el botón de crear.
@@ -2780,16 +2987,35 @@ export default function Entrenar() {
         <p className="font-body-md text-[15px] text-on-surface">
           No se pudieron cargar los ejercicios de la sesión.
         </p>
-        {session ? (
+        <p className="font-body-sm text-[13px] text-on-surface-variant">
+          Si tenés una rutina armada para hoy, podés reintentar la carga.
+        </p>
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => {
-              void openAddExtra();
+              void recoverFromRoutine();
             }}
-            className="px-4 py-2 rounded bg-primary text-on-primary"
+            className="px-4 py-2 rounded bg-primary text-on-primary min-h-[48px]"
           >
-            Agregar o crear ejercicio
+            Reintentar cargar rutina
           </button>
-        ) : null}
+          {session ? (
+            <button
+              onClick={() => {
+                void openAddExtra();
+              }}
+              className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px]"
+            >
+              Agregar o crear ejercicio
+            </button>
+          ) : null}
+          <button
+            onClick={() => setRedirectHome(true)}
+            className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px]"
+          >
+            Volver a Inicio
+          </button>
+        </div>
         <AddExtraModal
           show={showAddEx}
           onClose={() => setShowAddEx(false)}
@@ -4199,9 +4425,10 @@ export default function Entrenar() {
                     .map((ex, fi) => {
                       const origIdx = exs.indexOf(ex);
                       return (
-                        <div
+                        <button
                           key={origIdx}
-                          className="bg-surface-container-low border border-outline-variant/50 rounded-xl p-5  hover:border-secondary/40 transition-colors group cursor-pointer"
+                          type="button"
+                          className="w-full text-left bg-surface-container-low border border-outline-variant/50 rounded-xl p-5  hover:border-secondary/40 transition-colors group cursor-pointer"
                           onClick={() => {
                             goToExercise(origIdx);
                           }}
@@ -4236,7 +4463,7 @@ export default function Entrenar() {
                               className="text-secondary text-[20px]"
                             />
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                 </div>
