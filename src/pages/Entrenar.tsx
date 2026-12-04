@@ -2981,7 +2981,9 @@ export default function Entrenar() {
           </div>
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-4 space-y-2">
             <div className="font-body-md text-[15px] text-on-surface font-medium">
-              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+              {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status)
+                ? `Tenés un entrenamiento sin finalizar (${resumeBanner.calendarDate}).`
+                : `Tenés un entrenamiento en progreso (${resumeBanner.calendarDate}).`}
             </div>
             <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">
               {resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} ·{' '}
@@ -2992,7 +2994,7 @@ export default function Entrenar() {
                 onClick={() => localAdoptResumeSession(resumeBanner, false)}
                 className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
               >
-                Continuar
+                {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) ? 'Retomar' : 'Continuar'}
               </button>
               <button
                 onClick={() => localAdoptResumeSession(resumeBanner, true)}
@@ -3000,12 +3002,14 @@ export default function Entrenar() {
               >
                 Finalizar
               </button>
-              <button
-                onClick={localAbandonResume}
-                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
-              >
-                Abandonar
-              </button>
+              {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
+                <button
+                  onClick={localAbandonResume}
+                  className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+                >
+                  Abandonar
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -3298,7 +3302,9 @@ export default function Entrenar() {
         {resumeBanner && (
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
             <div className="text-[13px] text-on-surface font-medium">
-              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+              {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status)
+                ? `Tenés un entrenamiento sin finalizar (${resumeBanner.calendarDate}).`
+                : `Tenés un entrenamiento en progreso (${resumeBanner.calendarDate}).`}
             </div>
             <div className="font-label-caps text-[11px] uppercase text-on-surface-variant tracking-wider">
               {resumeBanner.routineName} — {resumeBanner.dayName} · {resumeBanner.exerciseCount}{' '}
@@ -3309,7 +3315,7 @@ export default function Entrenar() {
                 onClick={() => localAdoptResumeSession(resumeBanner, false)}
                 className="flex-1 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[11px] uppercase font-bold"
               >
-                Continuar
+                {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) ? 'Retomar' : 'Continuar'}
               </button>
               <button
                 onClick={() => localAdoptResumeSession(resumeBanner, true)}
@@ -3317,12 +3323,14 @@ export default function Entrenar() {
               >
                 Finalizar
               </button>
-              <button
-                onClick={localAbandonResume}
-                className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant"
-              >
-                Abandonar
-              </button>
+              {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
+                <button
+                  onClick={localAbandonResume}
+                  className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant"
+                >
+                  Abandonar
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -3941,7 +3949,9 @@ export default function Entrenar() {
         {resumeBanner && (
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-4 space-y-2">
             <div className="font-body-md text-[15px] text-on-surface font-medium">
-              Tenés un entrenamiento en progreso ({resumeBanner.calendarDate}).
+              {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status)
+                ? `Tenés un entrenamiento sin finalizar (${resumeBanner.calendarDate}).`
+                : `Tenés un entrenamiento en progreso (${resumeBanner.calendarDate}).`}
             </div>
             <div className="font-label-caps text-[10px] uppercase text-on-surface-variant tracking-wider">
               {resumeBanner.routineName} — {resumeBanner.dayName} · estado {resumeBanner.status} ·{' '}
@@ -3952,7 +3962,7 @@ export default function Entrenar() {
                 onClick={() => localAdoptResumeSession(resumeBanner, false)}
                 className="flex-1 min-h-[48px] py-2 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold"
               >
-                Continuar
+                {['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) ? 'Retomar' : 'Continuar'}
               </button>
               <button
                 onClick={() => localAdoptResumeSession(resumeBanner, true)}
@@ -3960,12 +3970,14 @@ export default function Entrenar() {
               >
                 Finalizar
               </button>
-              <button
-                onClick={localAbandonResume}
-                className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
-              >
-                Abandonar
-              </button>
+              {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
+                <button
+                  onClick={localAbandonResume}
+                  className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+                >
+                  Abandonar
+                </button>
+              )}
             </div>
           </div>
         )}
