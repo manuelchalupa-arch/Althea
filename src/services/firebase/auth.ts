@@ -8,6 +8,7 @@ import {
   signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
+  updateProfile,
   type User,
 } from 'firebase/auth'
 
@@ -84,10 +85,14 @@ export function toMessage(code: string, fallback: string): string {
   return map[code] || fallback
 }
 
-export async function signUp(email: string, password: string): Promise<User> {
+export async function signUp(email: string, password: string, displayName?: string): Promise<User> {
   try {
     await authPersistenceReady()
     const cred = await createUserWithEmailAndPassword(firebaseAuth(), email.trim(), password)
+    const name = (displayName || '').trim()
+    if (name) {
+      try { await updateProfile(cred.user, { displayName: name }) } catch { /* noop */ }
+    }
     setOfflineMode(false)
     return cred.user
   } catch (e: any) {

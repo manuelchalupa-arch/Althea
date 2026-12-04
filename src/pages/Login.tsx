@@ -6,8 +6,12 @@ type Mode = 'in' | 'up' | 'reset'
 
 export default function Login({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<Mode>('in')
+  const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [showPass, setShowPass] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
   const [error, setError] = useState('')
   const [ok, setOk] = useState('')
   const [busy, setBusy] = useState(false)
@@ -43,21 +47,64 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const submit = async () => {
     setError('')
     setOk('')
-    if (!email.includes('@')) {
+    const cleanEmail = email.trim()
+    const cleanName = name.trim()
+    if (!cleanEmail.includes('@')) {
       setError('Ingresá un correo válido.')
+      return
+    }
+    if (mode === 'up' && cleanName.length < 2) {
+      setError('Ingresá tu nombre.')
       return
     }
     if (mode !== 'reset' && password.length < 6) {
       setError('La contraseña debe tener al menos 6 caracteres.')
       return
     }
+    if (mode === 'up' && password !== confirm) {
+      setError('Las contraseñas no coinciden.')
+      return
+    }
     setBusy(true)
     try {
-      if (mode === 'in') {await signIn(email, password)}
-      else if (mode === 'up') {await signUp(email, password)}
-      else {
-        await resetPassword(email)
-        setOk('Te enviamos un correo para restablecer la contraseña.')
+      if (mode === 'in') {
+        await signIn(cleanEmail, password)
+      } else if (mode === 'up') {
+        const user = await signUp(cleanEmail, password, cleanName)
+        try {
+          const { db } = await import('@/services/storage/db')
+          const existing = await db.userProfile.get('me').catch(() => null) as any
+          if (!existing) {
+            await db.userProfile.put({
+              id: 'me',
+              displayName: cleanName,
+              email: cleanEmail,
+              goal: 'mantenimiento',
+              level: 'principiante',
+              availableDays: [],
+              trainingTime: '',
+              equipment: [],
+              units: { weight: 'kg', liquid: 'ml' },
+              lang: 'es',
+              coachIntensity: 'profesional',
+              onboardingDone: false,
+              hydrationGoalMl: 2000,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            } as any)
+          } else if (!existing.displayName || !existing.email) {
+            await db.userProfile.put({
+              ...existing,
+              displayName: existing.displayName || cleanName,
+              email: existing.email || cleanEmail,
+              updatedAt: new Date().toISOString(),
+            })
+          }
+          void user
+        } catch { /* noop: perfil mínimo no bloquea */ }
+      } else {
+        await resetPassword(cleanEmail)
+        setOk('Te enviamos un correo para restablecer la contraseña. Revisá también spam.')
         return
       }
       onDone()
@@ -70,9 +117,6 @@ export default function Login({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="min-h-screen bg-transparent p-4 sm:px-5 lg:px-8 mx-auto flex flex-col justify-center gap-4">
-      {/* Ancla de marca: el busto es lo primero que ve quien entra.
-          Un solo busto (el grande, 200px) centrado arriba; el CSS de marca
-          pisa las variantes responsive, por eso no se emparejan dos. */}
       <div className="flex flex-col items-center gap-3 text-center">
         <AltheaAvatar
           context="hero"
@@ -83,13 +127,46 @@ export default function Login({ onDone }: { onDone: () => void }) {
           <div className="font-headline-lg text-3xl lg:text-4xl font-semibold tracking-tight text-on-surface">Althea</div>
           <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mt-1">
             {mode === 'in' && 'Iniciá sesión para sincronizar tu entrenamiento'}
-            {mode === 'up' && 'Creá tu cuenta con correo electrónico'}
+            {mode === 'up' && 'Creá tu cuenta con datos mínimos'}
             {mode === 'reset' && 'Recuperá tu contraseña'}
           </p>
         </div>
       </div>
 
       <div className="bg-surface-container-low/90 backdrop-blur-sm border border-outline-variant rounded-lg p-4 space-y-3">
+        {mode !== 'reset' && (
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => { setMode('in'); setError(''); setOk(''); }}
+              className={`min-h-[44px] rounded-lg border font-label-md text-[10px] font-semibold uppercase tracking-widest ${mode === 'in' ? 'bg-primary text-on-primary border-primary' : 'bg-surface/60 border-outline-variant text-on-surface-variant'}`}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => { setMode('up'); setError(''); setOk(''); }}
+              className={`min-h-[44px] rounded-lg border font-label-md text-[10px] font-semibold uppercase tracking-widest ${mode === 'up' ? 'bg-primary text-on-primary border-primary' : 'bg-surface/60 border-outline-variant text-on-surface-variant'}`}
+            >
+              Crear cuenta
+            </button>
+          </div>
+        )}
+
+        {mode === 'up' && (
+          <label className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+            Nombre
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Tu nombre"
+              autoComplete="name"
+              className="w-full mt-1 bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface"
+            />
+          </label>
+        )}
+
         <label className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
           Correo electrónico
           <input
@@ -101,21 +178,58 @@ export default function Login({ onDone }: { onDone: () => void }) {
             className="w-full mt-1 bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface"
           />
         </label>
+
         {mode !== 'reset' && (
           <label className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
             Contraseña
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mínimo 6 caracteres"
-              autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
-              className="w-full mt-1 bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface"
-            />
+            <div className="relative mt-1">
+              <input
+                type={showPass ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Mínimo 6 caracteres"
+                autoComplete={mode === 'up' ? 'new-password' : 'current-password'}
+                className="w-full bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-3 pr-14 font-body-md text-sm text-on-surface"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPass(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] px-2 font-label-md text-[10px] font-semibold uppercase tracking-widest text-primary"
+                aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              >
+                {showPass ? 'Ocultar' : 'Ver'}
+              </button>
+            </div>
           </label>
         )}
+
+        {mode === 'up' && (
+          <label className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+            Confirmar contraseña
+            <div className="relative mt-1">
+              <input
+                type={showConfirm ? 'text' : 'password'}
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                placeholder="Repetí la contraseña"
+                autoComplete="new-password"
+                className="w-full bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-3 pr-14 font-body-md text-sm text-on-surface"
+              />
+              <button
+                type="button"
+                onClick={() => setShowConfirm(v => !v)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 min-h-[44px] px-2 font-label-md text-[10px] font-semibold uppercase tracking-widest text-primary"
+                aria-label={showConfirm ? 'Ocultar confirmación' : 'Mostrar confirmación'}
+              >
+                {showConfirm ? 'Ocultar' : 'Ver'}
+              </button>
+            </div>
+          </label>
+        )}
+
         {error && <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant st-error-text">{error}</p>}
         {ok && <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant st-success-text">{ok}</p>}
+
         <button onClick={submit} disabled={busy} className="btn-primary w-full disabled:opacity-50">
           {busy
             ? 'Procesando…'
@@ -126,7 +240,12 @@ export default function Login({ onDone }: { onDone: () => void }) {
                 : 'Enviar correo'}
         </button>
 
-        {/* Google Sign-In: funciona en iPhone (redirect) y desktop (popup). */}
+        {mode === 'up' && (
+          <p className="font-body-sm text-[11px] text-on-surface-variant text-center">
+            Después de crear la cuenta vas a completar tu perfil en el onboarding.
+          </p>
+        )}
+
         {mode !== 'reset' && (
           <>
             <div className="flex items-center gap-3 py-1">
@@ -149,15 +268,14 @@ export default function Login({ onDone }: { onDone: () => void }) {
             </button>
           </>
         )}
+
         <div className="flex justify-between font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
           {mode === 'in' ? (
-            <>
-              <button onClick={() => setMode('reset')} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Olvidé mi contraseña</button>
-              <button onClick={() => setMode('up')} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Crear cuenta</button>
-            </>
+            <button onClick={() => { setMode('reset'); setError(''); setOk(''); }} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Olvidé mi contraseña</button>
           ) : (
-            <button onClick={() => setMode('in')} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Ya tengo cuenta</button>
+            <button onClick={() => { setMode('in'); setError(''); setOk(''); }} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Volver</button>
           )}
+          {mode === 'in' && <span className="px-3 py-1.5 text-on-surface-variant/70">¿Borraste tu cuenta? Creá una nueva.</span>}
         </div>
       </div>
 
