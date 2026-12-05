@@ -273,8 +273,19 @@ function Layout() {
                 }
               })();
             } else {
-              setNeedsLogin(true);
-              setAuthChecked(true);
+              // Esperar redirect de Google antes de mandar a /login: evita el
+              // bucle "vuelve de Google -> null -> login -> recarga" en m?vil.
+              void (async () => {
+                try {
+                  const { completeGoogleRedirect } = await import('@/services/firebase/auth');
+                  const redirectUser = await completeGoogleRedirect();
+                  if (!alive || redirectUser) { return; }
+                } catch { /* noop */ }
+                if (alive) {
+                  setNeedsLogin(true);
+                  setAuthChecked(true);
+                }
+              })();
             }
           });
         }
