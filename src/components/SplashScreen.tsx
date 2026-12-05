@@ -6,26 +6,23 @@ const SAFETY_TIMEOUT_MS = 15000;
 const MAX_BUFFER_MS = 1000;
 
 /**
- * Marca de consumo por documento: garantiza una única reproducción del splash
- * por carga de página. Vive en `window`, por lo que sobrevive a remontajes de
- * React (StrictMode, HMR, resets del árbol) y desaparece sola con la recarga
- * del documento. No usa storage: una recarga completa debe habilitar un
- * nuevo splash. Solo se escribe al INICIAR efectivamente el primer splash
- * móvil; nunca se borra ni se revierte.
+ * Marca de consumo: muestra el splash solo al iniciar la app (una vez por
+ * sesi?n de pesta?a/PWA). Sobrevive recargas/redirects (ej. login Google) y
+ * no vuelve a aparecer hasta cerrar y abrir la app.
  */
 const SPLASH_SHOWN_THIS_DOCUMENT = '__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__';
+const SPLASH_SHOWN_SESSION = 'althea:splash-shown:v1';
 
 export function isMobileSplashConsumedThisDocument(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] === true
-  );
+  if (typeof window === 'undefined') { return false; }
+  if ((window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] === true) { return true; }
+  try { return sessionStorage.getItem(SPLASH_SHOWN_SESSION) === '1'; } catch { return false; }
 }
 
 function consumeMobileSplashThisDocument(): void {
-  if (typeof window !== 'undefined') {
-    (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] = true;
-  }
+  if (typeof window === 'undefined') { return; }
+  (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] = true;
+  try { sessionStorage.setItem(SPLASH_SHOWN_SESSION, '1'); } catch { /* noop */ }
 }
 
 export function SplashScreen({ onComplete }: { onComplete: () => void }) {
