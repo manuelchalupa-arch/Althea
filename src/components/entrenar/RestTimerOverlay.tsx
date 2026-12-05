@@ -77,9 +77,11 @@ export default function RestTimerOverlay({
   };
 
   return (
-    <div className="mx-3 mb-3" aria-label={label} onKeyDown={onKeyDown}>
+    <div className="mx-3 mb-3" onKeyDown={onKeyDown}>
       <section
         ref={sectionRef}
+        role="region"
+        aria-label={label}
         className="w-full rounded-2xl border border-secondary/40 bg-surface-container-low p-4 sm:p-5 shadow-lg"
       >
         {question}
