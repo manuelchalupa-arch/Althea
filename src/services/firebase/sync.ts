@@ -473,6 +473,11 @@ export async function isAccountDeletedRemotely(uid: string): Promise<boolean> {
 // Borrado completo de los datos del usuario en Firestore (users/{uid}/...).
 // Se usa al eliminar cuenta para que no quede información en la nube.
 // Escribe tombstone accountStatus para que otros dispositivos detecten el borrado.
+export async function clearAccountDeletedTombstone(uid: string): Promise<void> {
+  const fsdb = firebaseDb();
+  try { await deleteDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC)); } catch { /* noop */ }
+}
+
 export async function deleteAllUserCloudData(uid: string): Promise<void> {
   const fsdb = firebaseDb();
   try {

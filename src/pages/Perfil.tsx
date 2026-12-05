@@ -796,7 +796,7 @@ export default function Perfil() {
       const u = currentUser();
       uid = u?.uid;
       if (u) {
-        // Borrar datos en nube mientras la sesión Auth sigue vigente.
+        // Borrar datos en nube mientras la sesi?n Auth sigue vigente.
         try {
           const { deleteAllUserCloudData } = await import('@/services/firebase/sync');
           await deleteAllUserCloudData(u.uid);
@@ -807,23 +807,23 @@ export default function Perfil() {
           const { deleteUser } = await import('firebase/auth');
           await deleteUser(u);
         } catch {
-          // Si falla (p.ej. login reciente requerido), cerrar sesión igual para
-          // no dejar la cuenta viva en el dispositivo.
+          // Si falla (p.ej. requiere login reciente), quitar tombstone para no
+          // bloquear reingreso al mismo correo; cerrar sesi?n y dejar wipe local.
+          try {
+            const { clearAccountDeletedTombstone } = await import('@/services/firebase/sync');
+            await clearAccountDeletedTombstone(u.uid);
+          } catch { /* noop */ }
           try {
             const { signOut } = await import('@/services/firebase/auth');
             await signOut();
-          } catch {
-            /* noop */
-          }
+          } catch { /* noop */ }
         }
       }
     } catch {
       try {
         const { signOut } = await import('@/services/firebase/auth');
         await signOut();
-      } catch {
-        /* noop */
-      }
+      } catch { /* noop */ }
     }
     const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
     await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
