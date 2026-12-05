@@ -406,7 +406,8 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       return;
     }
-    if (await isAccountDeletedRemotely(uid)) {
+    const accountStatus = await getAccountCloudStatus(uid);
+    if (accountStatus === 'deleted') {
       try {
         const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
         await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
@@ -425,6 +426,15 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
       } catch { /* noop */ }
       try { window.location.href = '/login'; } catch { /* noop */ }
       return;
+    }
+    if (accountStatus === 'stale_tombstone') {
+      // Borrado incompleto previo (Auth no se pudo borrar): limpiar tombstone y
+      // dejar la cuenta como inicio limpio para poder reingresar/onboardear.
+      try { await clearAccountDeletedTombstone(uid); } catch { /* noop */ }
+      try {
+        const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
+        await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
+      } catch { /* noop */ }
     }
     let last = 0;
     try {
@@ -446,11 +456,24 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
 
 const ACCOUNT_STATUS_DOC = 'accountStatus';
 
-export async function isAccountDeletedRemotely(uid: string): Promise<boolean> {
+export async function getAccountCloudStatus(uid: string): Promise<'deleted' | 'stale_tombstone' | 'ok'> {
   try {
     const fsdb = firebaseDb();
     const snap = await getDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC));
-    return snap.exists() && snap.data()?.deleted === true;
+    if (snap.exists() && snap.data()?.deleted === true) {
+      // Tombstone existe: si Auth sigue v?lido, la eliminaci?n fue incompleta
+      // (deleteUser fall?). Permitir reingreso limpiando el tombstone.
+      try {
+        const { firebaseAuth } = await import('./config');
+        const user = firebaseAuth().currentUser;
+        if (user && user.uid === uid) {
+          await user.getIdToken(true);
+          return 'stale_tombstone';
+        }
+      } catch { /* token inv?lido => borrado real */ }
+      return 'deleted';
+    }
+    return 'ok';
   } catch (e: any) {
     const code = String(e?.code || '');
     if (code.includes('permission-denied') || code.includes('unauthenticated')) {
@@ -460,19 +483,16 @@ export async function isAccountDeletedRemotely(uid: string): Promise<boolean> {
         if (user && user.uid === uid) {
           await user.getIdToken(true);
         }
-        return false;
+        return 'ok';
       } catch {
-        // Token inválido/revocado: tratar como cuenta ya no accesible.
-        return true;
+        // Token inv?lido/revocado: tratar como cuenta ya no accesible.
+        return 'deleted';
       }
     }
-    return false;
+    return 'ok';
   }
 }
 
-// Borrado completo de los datos del usuario en Firestore (users/{uid}/...).
-// Se usa al eliminar cuenta para que no quede información en la nube.
-// Escribe tombstone accountStatus para que otros dispositivos detecten el borrado.
 export async function clearAccountDeletedTombstone(uid: string): Promise<void> {
   const fsdb = firebaseDb();
   try { await deleteDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC)); } catch { /* noop */ }
