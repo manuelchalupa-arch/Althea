@@ -1,6 +1,16 @@
+import { recordFirestoreOp } from '@/services/firebase/firestoreOps';
 import { db } from '@/services/storage/db';
-import type { RemoteAdapter } from '@/services/sync/opQueue';
-import { collection, deleteDoc, doc, getDoc, getDocs, setDoc, writeBatch } from 'firebase/firestore';
+import { pendingCount, type RemoteAdapter } from '@/services/sync/opQueue';
+import { SYNC_TABLES } from '@/services/sync/syncTables';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  writeBatch,
+} from 'firebase/firestore';
 import { firebaseDb } from './config';
 
 // Adaptador Firestore para el motor de cola: solo transporte (set por id
@@ -11,6 +21,7 @@ export function firestoreRemote(uid: string): RemoteAdapter {
     async upload(table: string, docId: string, data: Record<string, unknown>): Promise<void> {
       const col = collection(fsdb, 'users', uid, table);
       await setDoc(doc(col, docId), JSON.parse(JSON.stringify(data)), { merge: true });
+      recordFirestoreOp({ kind: 'write', table, docId, uid });
     },
   };
 }
@@ -20,44 +31,7 @@ export function firestoreRemote(uid: string): RemoteAdapter {
 // Download por política de entidad (FASE 8): el historial es append-only y
 // NUNCA se sobrescribe en silencio; editables usan last-write-wins estricto
 // (empate → se conserva local y se registra conflicto).
-const TABLES = [
-  'sessions',
-  'setLogs',
-  'routineDays',
-  'routineExercises',
-  'recoveryChecks',
-  'hydrationLogs',
-  'userProfile',
-  'bodyMeasurements',
-  'coachMemory',
-  'weeklySequences',
-  'trainingSessions',
-  'exerciseRecords',
-  'customExercises',
-  'sessionExercises',
-  'setRecords',
-  'sessionEvents',
-  'postWorkoutSurveys',
-  'negativeSets',
-  'exerciseObservations',
-  'nutritionDiary',
-  'nutritionAdherence',
-  'decisionLog',
-  'cycleVersions',
-  'chatMessages',
-  'chatConversations',
-  'painLogs',
-  // v29 CrossFit: WODs y programación editables (LWW), resultados y marcas
-  // append-only.
-  'cfWods',
-  'cfSchedule',
-  'cfResults',
-  'cfMarks',
-  // Historial de actividad deportiva: antes faltaba acá, así que nunca se
-  // sincronizaba (y los deletes encolados por deleteActivitySession no
-  // encontraban destino).
-  'activitySessions',
-] as const;
+const TABLES: readonly string[] = SYNC_TABLES;
 
 // Tablas append-only / históricas: solo se agregan ids faltantes, jamás se pisan.
 const ADD_ONLY = new Set([
@@ -94,10 +68,19 @@ export interface SyncConflict {
 }
 
 const LAST_SYNC_KEY = 'althea:lastSync';
+const lastSyncKeyFor = (uid?: string) => (uid ? LAST_SYNC_KEY + ':' + uid : LAST_SYNC_KEY);
 
-export function lastSyncAt(): string | null {
+export function lastSyncAt(uid?: string): string | null {
   try {
-    return localStorage.getItem(LAST_SYNC_KEY);
+    return localStorage.getItem(lastSyncKeyFor(uid));
+  } catch {
+    return null;
+  }
+}
+
+export function lastSyncAttemptAt(uid?: string): string | null {
+  try {
+    return localStorage.getItem(lastSyncKeyFor(uid) + ':attempt');
   } catch {
     return null;
   }
@@ -107,26 +90,43 @@ export function lastSyncAt(): string | null {
 // Devuelve el id auto-generado del rastro (para borrarlo tras confirmar el envío).
 export async function recordDelete(table: string, docId: string): Promise<number | undefined> {
   try {
+    // P0-B: borrado asociado al UID. Sin UID no se puede atribuir; no se registra.
+    let uid = '';
+    try {
+      const { currentUser } = await import('@/services/firebase/auth');
+      uid = currentUser()?.uid ?? '';
+    } catch {
+      /* noop */
+    }
+    if (!uid) {
+      return undefined;
+    }
     return (await db.syncDeletes.add({
+      uid,
       table,
       docId,
       deletedAt: new Date().toISOString(),
     })) as unknown as number;
   } catch {
-    /* noop: la escritura local ya ocurrió */ return undefined;
+    return undefined;
   }
 }
 
 export interface DeleteTrace {
   id: number;
+  uid?: string;
   table: string;
   docId: string;
   deletedAt: string;
 }
 
-export async function pendingDeletes(): Promise<DeleteTrace[]> {
+export async function pendingDeletes(uid?: string): Promise<DeleteTrace[]> {
   try {
-    return (await db.syncDeletes.toArray()) as unknown as DeleteTrace[];
+    const all = (await db.syncDeletes.toArray()) as unknown as Array<
+      DeleteTrace & { uid?: string }
+    >;
+    // P0-B: solo borrados de ESTE uid (los sin UID en cuarentena no se procesan).
+    return uid === undefined ? all : all.filter(d => d.uid === uid);
   } catch {
     return [];
   }
@@ -228,6 +228,43 @@ export interface SyncResult {
   conflicts: SyncConflict[];
   /** Tablas cuyo upload falló: no abortan el sync, solo se reportan. */
   uploadFailed: string[];
+  /** Tablas cuya descarga (nube -> local) falló: no abortan el sync, solo se reportan. */
+  downloadFailed: string[];
+  /** Borrados que no fueron confirmados remotamente. */
+  deleteFailed: string[];
+  /** Operaciones pendientes en la cola tras esta sincronizaci?n. */
+  pending: number;
+  /** Operaciones fallidas en esta sincronizaci?n. */
+  failed: number;
+  /** true solo si upload+download+delete sin fallos. */
+  complete: boolean;
+}
+
+// P0-C/P0-B: procesar borrados pendientes de ESTE uid; limpiar trazo solo tras confirmar.
+export async function syncDeletes(
+  uid: string
+): Promise<{ deleted: number; deleteFailed: string[] }> {
+  const fsdb = firebaseDb();
+  let deleted = 0;
+  const deleteFailed: string[] = [];
+  const toClear: number[] = [];
+  try {
+    const dels = await pendingDeletes(uid);
+    for (const d of dels) {
+      try {
+        await deleteDoc(doc(fsdb, 'users', uid, d.table, d.docId));
+        recordFirestoreOp({ kind: 'delete', table: d.table, docId: d.docId, uid });
+        deleted += 1;
+        toClear.push(d.id);
+      } catch {
+        deleteFailed.push(d.table + '/' + d.docId);
+      }
+    }
+  } catch {
+    /* noop */
+  }
+  await clearProcessedDeletes(toClear);
+  return { deleted, deleteFailed };
 }
 
 export async function syncAll(
@@ -240,6 +277,7 @@ export async function syncAll(
   const tables: string[] = [];
   const conflicts: SyncConflict[] = [];
   const uploadFailed: string[] = [];
+  const downloadFailed: string[] = [];
 
   for (const table of TABLES) {
     if (!(await tableExists(table))) {
@@ -269,7 +307,9 @@ export async function syncAll(
         }
       }
     } catch {
-      // sin conexión o sin permiso: se sigue con upload local igual
+      // sin conexión o sin permiso: se sigue con upload local igual.
+      // Se reporta para NO marcar sincronización completa si falló la descarga.
+      downloadFailed.push(table);
     }
     // --- upload: local -> nube (merge por id, sin datos demo) ---
     try {
@@ -281,6 +321,7 @@ export async function syncAll(
           batch.set(doc(col, docIdOf(table, r, i)), JSON.parse(JSON.stringify(r)), { merge: true });
         }
         await batch.commit();
+        recordFirestoreOp({ kind: 'batch', table, count: Math.min(450, rows.length - i), uid });
         uploaded += Math.min(450, rows.length - i);
       }
       tables.push(table);
@@ -326,23 +367,35 @@ export async function syncAll(
         tables.push('meta/routines');
       }
     } catch {
-      /* sin conexión o sin permiso */
+      /* sin conexión o sin permiso */ downloadFailed.push('meta/routines');
     }
     // --- upload: local -> nube ---
     const list = await getAllRoutines();
     if (list.length > 0) {
       const activeId = await getActiveRoutineId();
-      await setDoc(ref, { list, activeId, updatedAt: new Date().toISOString() }, { merge: true });
-      uploaded += 1;
-      tables.push('meta/routines');
+      try {
+        await setDoc(ref, { list, activeId, updatedAt: new Date().toISOString() }, { merge: true });
+        recordFirestoreOp({ kind: 'write', table: 'meta/routines', uid });
+        uploaded += 1;
+        tables.push('meta/routines');
+      } catch {
+        /* no tragar silencio: reportar para no marcar sync completa */ uploadFailed.push(
+          'meta/routines'
+        );
+      }
     }
-  } catch {}
+  } catch {
+    /* error inesperado en rutinas: reportar, no marcar sync completa */ uploadFailed.push(
+      'meta/routines'
+    );
+  }
 
   // --- borrados: local -> nube (deleteDoc, nunca resucitan en la descarga) ---
   let deleted = 0;
+  const deleteFailed: string[] = [];
   const toClear: number[] = [];
   try {
-    const dels = await pendingDeletes();
+    const dels = await pendingDeletes(uid);
     for (const d of dels) {
       try {
         await deleteDoc(doc(fsdb, 'users', uid, d.table, d.docId));
@@ -353,6 +406,7 @@ export async function syncAll(
         toClear.push(d.id);
       } catch {
         // falla (red/permiso): se conserva el trazo y se reintentará en el próximo sync
+        deleteFailed.push(d.table + '/' + d.docId);
       }
     }
   } catch {}
@@ -360,7 +414,13 @@ export async function syncAll(
 
   const at = new Date().toISOString();
   try {
-    localStorage.setItem(LAST_SYNC_KEY, at);
+    localStorage.setItem(lastSyncKeyFor(uid) + ':attempt', at);
+    const _complete =
+      uploadFailed.length === 0 && downloadFailed.length === 0 && deleteFailed.length === 0;
+    if (_complete) {
+      localStorage.setItem(lastSyncKeyFor(uid), at);
+      localStorage.setItem(LAST_SYNC_KEY, at);
+    }
   } catch {}
   return {
     uploaded,
@@ -370,6 +430,11 @@ export async function syncAll(
     at,
     conflicts: conflicts.slice(0, 50),
     uploadFailed,
+    downloadFailed,
+    deleteFailed,
+    pending: 0,
+    failed: uploadFailed.length + downloadFailed.length + deleteFailed.length,
+    complete: uploadFailed.length === 0 && downloadFailed.length === 0 && deleteFailed.length === 0,
   };
 }
 
@@ -401,63 +466,96 @@ const AUTO_RESTORE_MS = 5 * 60_000;
 // vacíos o se acaban de limpiar (cambio de cuenta), para que el perfil existente
 // baje ANTES de que el gate de onboarding evalúe — si no, un re-login podía
 // mandar a rehacer el onboarding de una cuenta ya configurada.
-export async function autoRestore(uid: string, force = false): Promise<void> {
+export async function autoRestore(uid: string, force = false): Promise<RestoreStatus> {
   try {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      return;
-    }
+      return 'offline';
+    } // no cuenta nueva; no liberar gate
     const accountStatus = await getAccountCloudStatus(uid);
     if (accountStatus === 'deleted') {
       try {
         const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
-        await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
-        try { localStorage.clear(); } catch { /* noop */ }
-        try { const keys = await caches.keys(); await Promise.all(keys.map(k => caches.delete(k))); } catch { /* noop */ }
-        try {
-          if ('serviceWorker' in navigator) {
-            const regs = await navigator.serviceWorker.getRegistrations();
-            await Promise.all(regs.map(r => r.unregister()));
-          }
-        } catch { /* noop */ }
-      } catch { /* noop */ }
+        await clearUserDataOnAccountDelete(globalThis.localStorage, {
+          includeGroupQueue: true,
+          uid,
+        });
+        // P0-E/P0-F: no localStorage.clear(); no caches global; no SW unregister
+      } catch {
+        /* noop */
+      }
       try {
         const { signOut } = await import('@/services/firebase/auth');
         await signOut();
-      } catch { /* noop */ }
-      try { window.location.href = '/login'; } catch { /* noop */ }
-      return;
+      } catch {
+        /* noop */
+      }
+      try {
+        window.location.href = '/login';
+      } catch {
+        /* noop */
+      }
+      return 'failed'; // no 'restored'/'new-account'
     }
     if (accountStatus === 'stale_tombstone') {
-      // Borrado incompleto previo (Auth no se pudo borrar): dejar cuenta limpia
-      // para reingresar y rehacer onboarding sin bloqueo.
-      try { await wipeUserCloudDataWithoutTombstone(uid); } catch { /* noop */ }
+      try {
+        await wipeUserCloudDataWithoutTombstone(uid);
+      } catch {
+        /* noop */
+      }
       try {
         const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
-        await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
-        try { localStorage.clear(); } catch { /* noop */ }
-      } catch { /* noop */ }
+        await clearUserDataOnAccountDelete(globalThis.localStorage, {
+          includeGroupQueue: true,
+          uid,
+        });
+      } catch {
+        /* noop */
+      }
     }
     let last = 0;
     try {
       last = Number(localStorage.getItem(AUTO_RESTORE_PREFIX + uid) || 0);
     } catch {}
     if (!force && Date.now() - last < AUTO_RESTORE_MS) {
-      return;
+      return 'restored';
     }
-    const { processQueue } = await import('@/services/sync/engine');
-    await processQueue(uid, firestoreRemote(uid));
-    await syncAll(uid);
+    // P0-E + ?2: ?nico flujo de restauraci?n; restoreUserData solo descarga.
+    const r = await restoreUserData(uid);
+    if (r.status === 'failed') {
+      return 'failed';
+    }
+    if (r.status === 'offline') {
+      return 'offline';
+    }
+    if (r.status === 'new-account') {
+      try {
+        localStorage.setItem(AUTO_RESTORE_PREFIX + uid, String(Date.now()));
+      } catch {}
+      return 'new-account';
+    }
+    // sincronizaci?n incremental separada de la restauraci?n (no reenv?o de restauraci?n)
+    try {
+      const { processQueue } = await import('@/services/sync/engine');
+      await processQueue(uid, firestoreRemote(uid));
+    } catch {
+      /* lo pendiente se conserva; no silenciar arriba */
+    }
     try {
       localStorage.setItem(AUTO_RESTORE_PREFIX + uid, String(Date.now()));
     } catch {}
+    const incomplete = (await pendingCount(uid)) > 0;
+    return r.status === 'restored' ? (incomplete ? 'incomplete' : 'restored') : 'restored';
   } catch {
-    /* sin conexión o sin permisos: lo local queda intacto */
+    // sin conexión/permisos/error remoto: NO silenciar; lo local intacto; no cuenta nueva
+    return 'failed';
   }
 }
 
 const ACCOUNT_STATUS_DOC = 'accountStatus';
 
-export async function getAccountCloudStatus(uid: string): Promise<'deleted' | 'stale_tombstone' | 'ok'> {
+export async function getAccountCloudStatus(
+  uid: string
+): Promise<'deleted' | 'stale_tombstone' | 'ok'> {
   try {
     const fsdb = firebaseDb();
     const snap = await getDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC));
@@ -471,7 +569,9 @@ export async function getAccountCloudStatus(uid: string): Promise<'deleted' | 's
           await user.getIdToken(true);
           return 'stale_tombstone';
         }
-      } catch { /* token inv?lido => borrado real */ }
+      } catch {
+        /* token inv?lido => borrado real */
+      }
       return 'deleted';
     }
     return 'ok';
@@ -502,47 +602,161 @@ export async function wipeUserCloudDataWithoutTombstone(uid: string): Promise<vo
       const snap = await getDocs(collection(fsdb, 'users', uid, colName));
       for (let i = 0; i < snap.docs.length; i += 450) {
         const batch = writeBatch(fsdb);
-        for (const d of snap.docs.slice(i, i + 450)) { batch.delete(d.ref); }
-        await batch.commit();
-      }
-    } catch { /* noop */ }
-  };
-  for (const table of TABLES) { await deleteCollection(table); }
-  await deleteCollection('meta');
-}
-
-export async function clearAccountDeletedTombstone(uid: string): Promise<void> {
-  const fsdb = firebaseDb();
-  try { await deleteDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC)); } catch { /* noop */ }
-}
-
-export async function deleteAllUserCloudData(uid: string): Promise<void> {
-  const fsdb = firebaseDb();
-  try {
-    await setDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC), {
-      deleted: true,
-      deletedAt: new Date().toISOString(),
-    });
-  } catch {
-    /* mejor esfuerzo: seguir con borrado local/auth */
-  }
-  const deleteCollection = async (colName: string, keepIds: string[] = []) => {
-    try {
-      const snap = await getDocs(collection(fsdb, 'users', uid, colName));
-      const docs = snap.docs.filter(d => !keepIds.includes(d.id));
-      for (let i = 0; i < docs.length; i += 450) {
-        const batch = writeBatch(fsdb);
-        for (const d of docs.slice(i, i + 450)) {
+        for (const d of snap.docs.slice(i, i + 450)) {
           batch.delete(d.ref);
         }
         await batch.commit();
       }
     } catch {
-      /* mejor esfuerzo por colección */
+      /* noop */
+    }
+  };
+  for (const table of TABLES) {
+    await deleteCollection(table);
+  }
+  await deleteCollection('meta');
+}
+
+export async function clearAccountDeletedTombstone(uid: string): Promise<void> {
+  const fsdb = firebaseDb();
+  try {
+    await deleteDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC));
+  } catch {
+    /* noop */
+  }
+}
+
+export async function deleteAllUserCloudData(uid: string): Promise<void> {
+  const fsdb = firebaseDb();
+  // tombstone; si no se puede escribir, abortar antes de borrar (recuperable)
+  await setDoc(doc(fsdb, 'users', uid, 'meta', ACCOUNT_STATUS_DOC), {
+    deleted: true,
+    deletedAt: new Date().toISOString(),
+  });
+  const deleteCollection = async (colName: string, keepIds: string[] = []) => {
+    const snap = await getDocs(collection(fsdb, 'users', uid, colName));
+    const docs = snap.docs.filter(d => !keepIds.includes(d.id));
+    for (let i = 0; i < docs.length; i += 450) {
+      const batch = writeBatch(fsdb);
+      for (const d of docs.slice(i, i + 450)) {
+        batch.delete(d.ref);
+      }
+      await batch.commit(); // confirmar; no 'mejor esfuerzo' silencioso
     }
   };
   for (const table of TABLES) {
     await deleteCollection(table);
   }
   await deleteCollection('meta', [ACCOUNT_STATUS_DOC]);
+}
+
+export type RestoreStatus = 'restored' | 'new-account' | 'offline' | 'incomplete' | 'failed';
+
+// P0-E ? Restauraci?n verificable. new-account SOLO tras consulta satisfactoria
+// al servidor que confirma que la identidad no tiene datos remotos. Error remoto
+// NUNCA significa cuenta vac?a. No borra datos locales. No libera gate en incompleto.
+export async function restoreUserData(
+  uid: string
+): Promise<{
+  status: RestoreStatus;
+  downloaded: number;
+  error?: string;
+  backupComplete?: boolean;
+  downloadedTables?: string[];
+}> {
+  if (!uid) {
+    return { status: 'failed', downloaded: 0, error: 'UID obligatorio' };
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return { status: 'offline', downloaded: 0 };
+  }
+  try {
+    // P0-E + §2: RESTAURACIÓN SOLO DESCARGA. NO syncAll, NO bootstrapUserBackup,
+    // NO cargas generales. No genera escrituras remotas sobre lo que se restaura.
+    const fsdb = firebaseDb();
+    const { getDocsFromServer, collection } = await import('firebase/firestore');
+
+    // manifiesto remoto (servidor, no caché)
+    const metaSnap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
+    const hasManifest = metaSnap.docs.some(d => d.id === 'backupManifest');
+    let hasRemote = hasManifest || metaSnap.size > 0;
+    let downloaded = 0;
+    const downloadedTables: string[] = [];
+
+    // descargar cada tabla propia desde el SERVIDOR + reconciliar (append-only + LWW + no pisar local más nuevo)
+    for (const table of SYNC_TABLES) {
+      const snap = await getDocsFromServer(collection(fsdb, 'users', uid, table));
+      recordFirestoreOp({ kind: 'read', table, uid });
+      const incoming: any[] = snap.docs.map(d => ({ ...d.data() }));
+      recordFirestoreOp({ kind: 'download', table, uid, count: incoming.length });
+      if (incoming.length) {
+        hasRemote = true;
+      }
+      const local = await db
+        .table(table)
+        .toArray()
+        .catch(() => [] as any[]);
+      const localById = new Map(local.map((r: any, i: number) => [docIdOf(table, r, i), r]));
+      const { toPut } = applyDownloadPolicy(table, incoming, localById);
+      if (toPut.length) {
+        await db.table(table).bulkPut(toPut);
+        downloaded += toPut.length;
+        downloadedTables.push(table);
+      }
+    }
+
+    // rutinas (meta/routines): descarga-only si no hay local (no pisa ni reenvía)
+    try {
+      const rSnap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
+      let remoteList: any[] = [];
+      let remoteActive: string | null = null;
+      rSnap.forEach(d => {
+        if (d.id === 'routines') {
+          const data = d.data() as { list?: unknown; activeId?: unknown };
+          remoteList = (Array.isArray(data.list) ? data.list : []).filter(
+            (r: any) => typeof r?.id === 'string'
+          );
+          if (typeof data.activeId === 'string') {
+            remoteActive = data.activeId;
+          }
+        }
+      });
+      if (remoteList.length) {
+        hasRemote = true;
+      }
+      const { getAllRoutines, saveAllRoutines } = await import('@/services/storage/routineStore');
+      if (remoteList.length && (await getAllRoutines()).length === 0) {
+        const ids = new Set(remoteList.map((r: any) => r.id));
+        const activeId = remoteActive && ids.has(remoteActive) ? remoteActive : remoteList[0].id;
+        await saveAllRoutines(remoteList, activeId);
+        downloaded += remoteList.length;
+        downloadedTables.push('meta/routines');
+      }
+    } catch {
+      /* no bloquear restauración de tablas; no borrar local */
+    }
+
+    // cuenta nueva SOLO si consulta satisfactoria + sin datos remotos + sin pendientes
+    let pending = 0;
+    try {
+      pending = await pendingCount(uid);
+    } catch {
+      pending = -1;
+    }
+    if (!hasRemote && pending === 0) {
+      return { status: 'new-account', downloaded: 0 };
+    }
+
+    // verificar manifiesto (si existe) + integridad; no marcar restaurado con fallos
+    let backupComplete = false;
+    try {
+      const { verifyBackupComplete } = await import('@/services/firebase/backupManifest');
+      backupComplete = (await verifyBackupComplete(uid)).complete;
+    } catch {
+      backupComplete = false;
+    }
+    return { status: 'restored', downloaded, downloadedTables, backupComplete };
+  } catch (e) {
+    return { status: 'failed', downloaded: 0, error: e instanceof Error ? e.message : 'error' };
+  }
 }

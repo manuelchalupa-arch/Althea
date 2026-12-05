@@ -5,6 +5,8 @@ import {
   NutricionErrorBoundary,
   ProgresoErrorBoundary,
 } from '@/components/ErrorBoundary';
+
+import { AppRecoveryScreen } from '@/components/AppRecoveryScreen';
 import {
   isMobileSplashConsumedThisDocument,
   MOBILE_SPLASH_BREAKPOINT,
@@ -29,6 +31,8 @@ import { resolveOnboardingGate } from '@/services/storage/onboardingGate';
 import { weekdayOfKey } from '@/utils/dates';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+
+const restoringUids = new Set<string>();
 
 // Lazy load all pages to reduce initial bundle size
 const Inicio = lazy(() => import('@/pages/Inicio'));
@@ -137,6 +141,14 @@ function Layout() {
 
   const [updateReady, setUpdateReady] = useState(false);
   const [updateDialogOpen, setUpdateDialogOpen] = useState(false);
+  const [appRecovery, setAppRecovery] = useState<
+    | 'checking-auth'
+    | 'restoring'
+    | 'ready'
+    | 'offline-with-local-data'
+    | 'recovery-required'
+    | 'unauthenticated'
+  >('checking-auth' as any);
   const [authChecked, setAuthChecked] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [isFirebaseConfigured, setIsFirebaseConfigured] = useState(false);
@@ -248,28 +260,53 @@ function Layout() {
                   /* noop: jamás bloquear el login */
                 }
                 try {
-                  const { autoRestore } = await import('@/services/firebase/sync');
-                  // force: sin throttle cuando hay que bajar el perfil primero.
-                  const restoring = autoRestore(u.uid, restoreFirst);
-                  // Al terminar el restore, re-evaluar el gate de onboarding:
-                  // si bajó el perfil completo, hay que salir del onboarding forzado.
-                  void restoring
-                    .catch(() => {})
-                    .finally(() => {
-                      if (alive) {
-                        setGateTick(t => t + 1);
-                      }
-                    });
-                  if (restoreFirst) {
-                    await restoring;
+                  const { autoRestore, localUserDataEmpty } =
+                    await import('@/services/firebase/sync');
+                  // P0-E: ?nico coordinador; no dos restauraciones paralelas por UID.
+                  if (restoringUids.has(u.uid)) {
+                    return;
                   }
-                } catch {
-                  /* noop */
+                  restoringUids.add(u.uid);
+                  if (alive) {
+                    setAppRecovery('restoring');
+                  }
+                  try {
+                    // force: sin throttle cuando hay que bajar el perfil primero.
+                    // autoRestore reutiliza restoreUserData / coordinador com?n; NO esconde errores.
+                    const status = await autoRestore(u.uid, restoreFirst);
+                    if (!alive) {
+                      return;
+                    }
+                    const localData = !(await localUserDataEmpty().catch(() => true));
+                    if (status === 'restored' || status === 'new-account') {
+                      setAppRecovery('ready');
+                      if (alive) {
+                        setAuthChecked(true);
+                      }
+                    } else if (status === 'offline') {
+                      setAppRecovery(localData ? 'offline-with-local-data' : 'recovery-required');
+                      if (alive && localData) {
+                        setAuthChecked(true);
+                      }
+                    } else {
+                      // incomplete/failed: NO liberar gate, NO perfil vac?o, NO onboarding, NO borrar
+                      setAppRecovery('recovery-required');
+                    }
+                    if (alive) {
+                      setGateTick(t => t + 1);
+                    }
+                  } finally {
+                    restoringUids.delete(u.uid);
+                  }
+                } catch (e) {
+                  // NO .catch(()=>{}); no liberar gate en fallo
+                  if (alive) {
+                    setAppRecovery('recovery-required');
+                  }
                 }
-                // Siempre liberar el gate, aunque el restore falle.
+                // liberar gate solo si no requiere recuperaci?n
                 if (alive) {
                   setNeedsLogin(false);
-                  setAuthChecked(true);
                 }
               })();
             } else {
@@ -279,8 +316,12 @@ function Layout() {
                 try {
                   const { completeGoogleRedirect } = await import('@/services/firebase/auth');
                   const redirectUser = await completeGoogleRedirect();
-                  if (!alive || redirectUser) { return; }
-                } catch { /* noop */ }
+                  if (!alive || redirectUser) {
+                    return;
+                  }
+                } catch {
+                  /* noop */
+                }
                 if (alive) {
                   setNeedsLogin(true);
                   setAuthChecked(true);
@@ -327,6 +368,21 @@ function Layout() {
       } catch {
         /* noop: lo pendiente se conserva en la cola */
       }
+      // P0-C: drenado peri?dico REAL de la cola de sincronizaci?n (no solo indicador).
+      try {
+        const { isFirebaseConfigured } = await import('@/services/firebase/config');
+        if (isFirebaseConfigured() && (typeof navigator === 'undefined' || navigator.onLine)) {
+          const { currentUser } = await import('@/services/firebase/auth');
+          const u = currentUser();
+          if (u) {
+            const { processQueue } = await import('@/services/sync/engine');
+            const { firestoreRemote } = await import('@/services/firebase/sync');
+            await processQueue(u.uid, firestoreRemote(u.uid));
+          }
+        }
+      } catch {
+        /* noop: lo pendiente se conserva en la cola; sin ocultar errores arriba */
+      }
     };
     void run();
     // Push en primer plano: al tocar abre destino (cuestionario si viene marcado)
@@ -350,13 +406,19 @@ function Layout() {
         void (async () => {
           try {
             const { isFirebaseConfigured } = await import('@/services/firebase/config');
-            if (!isFirebaseConfigured()) {return;}
+            if (!isFirebaseConfigured()) {
+              return;
+            }
             const { currentUser } = await import('@/services/firebase/auth');
             const u = currentUser();
-            if (!u) {return;}
+            if (!u) {
+              return;
+            }
             const { autoRestore } = await import('@/services/firebase/sync');
             await autoRestore(u.uid, false);
-          } catch { /* noop */ }
+          } catch {
+            /* noop */
+          }
         })();
       }
     };
@@ -457,6 +519,16 @@ function Layout() {
     }
   }, [loc.pathname, navigate, authChecked, gateTick]);
 
+  // P0-E: recupera??o total; n?o liberar uso normal; n?o perfil vazio
+  if (appRecovery === 'restoring' || appRecovery === 'recovery-required') {
+    return (
+      <AppRecoveryScreen
+        state={appRecovery}
+        online={typeof navigator === 'undefined' ? true : navigator.onLine}
+        onRetry={() => setAppRecovery('checking-auth')}
+      />
+    );
+  }
   if (!authChecked) {
     return <div className="p-8 text-center">Cargando…</div>;
   }

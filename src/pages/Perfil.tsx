@@ -22,6 +22,7 @@ import {
   IconWater,
 } from '@/components/brand/FitnessIcons';
 import { DataOwnership } from '@/components/profile/DataOwnership';
+import { LogoutSyncBlockedModal } from '@/components/sync/LogoutSyncBlockedModal';
 import { SyncStatusCard } from '@/components/sync/SyncStatusCard';
 import {
   toggleGroupExcluded,
@@ -45,6 +46,7 @@ import {
 } from '@/services/notifications/scheduler';
 import { getCanonicalMethodId } from '@/services/planning/cycleVersions';
 import { db } from '@/services/storage/db';
+import type { LogoutSyncResult } from '@/services/sync/protectedLogout';
 import {
   applyAppearance,
   getTextScale,
@@ -441,7 +443,11 @@ export default function Perfil() {
   const [theme, setTheme] = useState(getTheme);
   const [textScale, setTextScale] = useState(getTextScale);
   const [showLogout, setShowLogout] = useState(false);
+  // Prioridad 0-D: cierre protegido. null = no bloqueado; objeto = modal fullscreen.
+  const [logoutBlocked, setLogoutBlocked] = useState<LogoutSyncResult | null>(null);
+  const [logoutBusy, setLogoutBusy] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [email, setEmail] = useState<string | null>(null);
   const [firebaseReady, setFirebaseReady] = useState(false);
@@ -763,92 +769,118 @@ export default function Perfil() {
   };
 
   const handleLogout = async () => {
-    if (firebaseReady) {
+    // Prioridad 0-D: `firebaseReady === false` NO puede conservar comportamiento
+    // previo. Sin nube no se puede verificar protección → bloqueo explícito.
+    const finishLogout = async () => {
+      try {
+        const { signOut } = await import('@/services/firebase/auth');
+        await signOut(); // no traga errores: si lanza, no afirmar cierre
+      } catch (e) {
+        setLogoutBlocked({
+          ok: false,
+          online: typeof navigator === 'undefined' ? true : navigator.onLine,
+          pending: -1,
+          failedOps: 0,
+          uploadFailed: 0,
+          downloadFailed: 0,
+          reason: 'sync_error',
+          message:
+            'No se pudo cerrar la sesión en Firebase. ' + (e instanceof Error ? e.message : ''),
+        });
+        return;
+      }
+      // Confirmar el cierre antes de redirigir.
       try {
         const { currentUser } = await import('@/services/firebase/auth');
-        const u = currentUser();
-        if (u && navigator.onLine) {
-          const { syncAll } = await import('@/services/firebase/sync');
-          await syncAll(u.uid);
+        if (currentUser() !== null) {
+          setLogoutBlocked({
+            ok: false,
+            online: typeof navigator === 'undefined' ? true : navigator.onLine,
+            pending: -1,
+            failedOps: 0,
+            uploadFailed: 0,
+            downloadFailed: 0,
+            reason: 'sync_error',
+            message: 'Firebase no confirmó el cierre de sesión.',
+          });
+          return;
         }
       } catch {
         /* noop */
       }
-      try {
-        const { signOut } = await import('@/services/firebase/auth');
-        await signOut();
-      } catch {
-        /* noop */
-      }
+      setEmail(null);
+      setShowLogout(false);
+      setLogoutBlocked(null);
+      window.location.href = '/login';
+    };
+
+    if (!firebaseReady) {
+      setLogoutBlocked({
+        ok: false,
+        online: typeof navigator === 'undefined' ? true : navigator.onLine,
+        pending: -1,
+        failedOps: 0,
+        uploadFailed: 0,
+        downloadFailed: 0,
+        reason: 'not_configured',
+        message: 'Firebase no está configurado; no se puede verificar el respaldo.',
+      });
+      return;
     }
-    setEmail(null);
-    setShowLogout(false);
-    window.location.href = '/login';
+
+    let uid: string | null = null;
+    try {
+      const { currentUser } = await import('@/services/firebase/auth');
+      uid = currentUser()?.uid ?? null;
+    } catch {
+      /* noop */
+    }
+    if (!uid) {
+      await finishLogout(); // no hay sesión Firebase que proteger ni cerrar
+      return;
+    }
+
+    // Prioridad 0-D: sincronizar + verificar ANTES de cerrar. signOut SOLO si ok.
+    setLogoutBusy(true);
+    try {
+      const { syncBeforeLogout } = await import('@/services/sync/protectedLogout');
+      const result = await syncBeforeLogout(uid);
+      if (!result.ok) {
+        setLogoutBlocked(result); // bloquear; no signOut; no perder datos
+        return;
+      }
+      await finishLogout();
+    } catch (e) {
+      setLogoutBlocked({
+        ok: false,
+        online: typeof navigator === 'undefined' ? true : navigator.onLine,
+        pending: -1,
+        failedOps: 0,
+        uploadFailed: 0,
+        downloadFailed: 0,
+        reason: 'sync_error',
+        message: e instanceof Error ? e.message : 'error de sincronización',
+      });
+    } finally {
+      setLogoutBusy(false);
+    }
   };
 
   const handleDeleteAccount = async () => {
     if (deleteConfirm !== 'ELIMINAR') {
       return;
-    }
-    let uid: string | undefined;
-    try {
-      const { currentUser } = await import('@/services/firebase/auth');
-      const u = currentUser();
-      uid = u?.uid;
-      if (u) {
-        // Borrar datos en nube mientras la sesi?n Auth sigue vigente.
-        try {
-          const { deleteAllUserCloudData } = await import('@/services/firebase/sync');
-          await deleteAllUserCloudData(u.uid);
-        } catch {
-          /* mejor esfuerzo */
-        }
-        try {
-          const { deleteUser } = await import('firebase/auth');
-          await deleteUser(u);
-        } catch {
-          // Si falla (p.ej. requiere login reciente), quitar tombstone para no
-          // bloquear reingreso al mismo correo; cerrar sesi?n y dejar wipe local.
-          try {
-            const { clearAccountDeletedTombstone } = await import('@/services/firebase/sync');
-            await clearAccountDeletedTombstone(u.uid);
-          } catch { /* noop */ }
-          try {
-            const { signOut } = await import('@/services/firebase/auth');
-            await signOut();
-          } catch { /* noop */ }
-        }
-      }
-    } catch {
-      try {
-        const { signOut } = await import('@/services/firebase/auth');
-        await signOut();
-      } catch { /* noop */ }
-    }
-    const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
-    await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
-    try {
-      localStorage.clear();
-    } catch {
-      /* noop */
-    }
-    try {
-      const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
-    } catch {
-      /* noop */
-    }
-    try {
-      if ('serviceWorker' in navigator) {
-        const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
-      }
-    } catch {
-      /* noop */
-    }
-    window.location.href = '/login';
+    } // confirmación explícita
+    setDeleteError('');
+    // P0-F FAIL CLOSED: no existe backend administrativo (Cloud Functions +
+    // Firebase Admin SDK) verificado. NO se ejecuta deleteAllUserCloudData,
+    // NO deleteUser, NO se borra local, NO se crea tombstone. Cuenta intacta.
+    const msg =
+      'La eliminación permanente todavía no está disponible: requiere un backend ' +
+      'administrativo seguro (reautenticación interactiva + operación remota ' +
+      'durable + Firebase Admin SDK). No se ha borrado nada; tu cuenta y tus datos siguen intactos.';
+    setDeleteError(msg);
+    return;
   };
-
   const goal = profile?.trainingGoal ? GOAL_MAP[profile.trainingGoal] : undefined;
   // Canónico-primero (FASE 1M-B): la versión activa de db.cycleVersions manda;
   // el snapshot legacy profile.cycle sólo rellena cuando no hay versión.
@@ -1786,6 +1818,16 @@ export default function Perfil() {
         </div>
       )}
 
+      {/* Prioridad 0-D: bloqueo de pantalla completa; no cerrar ignorando pendientes. */}
+      {logoutBlocked && (
+        <LogoutSyncBlockedModal
+          result={logoutBlocked}
+          busy={logoutBusy}
+          onRetry={handleLogout}
+          onCancel={() => setLogoutBlocked(null)}
+        />
+      )}
+
       {showDelete && (
         <div className="fixed inset-0 flex items-center justify-center z-50 p-4 althea-modal">
           <button
@@ -1821,6 +1863,11 @@ export default function Perfil() {
                 <SemanticIcon name="close" size={16} ariaHidden />
                 Cancelar
               </button>
+              {deleteError && (
+                <p className="text-sm text-error text-center" role="alert">
+                  {deleteError}
+                </p>
+              )}
               <button
                 onClick={handleDeleteAccount}
                 disabled={deleteConfirm !== 'ELIMINAR'}

@@ -236,7 +236,7 @@ export async function saveActivitySession(
   // Mismo patrón que el resto de servicios: la cola sube el cambio sin esperar
   // al sync completo (antes activitySessions no estaba en TABLES de syncAll).
   import('@/services/sync/opQueue')
-    .then(({ enqueueOp }) => enqueueOp('activitySessions', record.id))
+    .then(({ enqueueForCurrentUser }) => enqueueForCurrentUser('activitySessions', record.id))
     .catch(() => {});
   return record;
 }

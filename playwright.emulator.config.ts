@@ -1,4 +1,4 @@
-import { defineConfig, devices } from '@playwright/test'
+import { defineConfig, devices } from '@playwright/test';
 
 const EMULATOR_ENV = {
   VITE_FIREBASE_EMULATOR: '1',
@@ -8,11 +8,12 @@ const EMULATOR_ENV = {
   VITE_FIREBASE_STORAGE_BUCKET: 'demo-althea.appspot.com',
   VITE_FIREBASE_MESSAGING_SENDER_ID: '123456789',
   VITE_FIREBASE_APP_ID: '1:123456789:web:demo',
-}
+};
 
 export default defineConfig({
   testDir: './tests',
   testMatch: [
+    'e2e-recovery-infra.spec.ts',
     'grupos-programacion-emulator.spec.ts',
     'grupos-resultados-emulator.spec.ts',
     'etapa4a-coentrenadores-emulator.spec.ts',
@@ -28,4 +29,4 @@ export default defineConfig({
     reuseExistingServer: false,
     env: EMULATOR_ENV,
   },
-})
+});
