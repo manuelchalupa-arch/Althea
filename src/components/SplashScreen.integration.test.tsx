@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MOBILE_SPLASH_BREAKPOINT, SplashScreen, isMobileSplashConsumedThisDocument } from './SplashScreen'
 
 const SPLASH_FLAG = '__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__'
+const SPLASH_SESSION_KEY = 'althea:splash-shown:v1'
 
 function clearSplashFlag() {
   delete (window as unknown as Record<string, unknown>)[SPLASH_FLAG]
+  try { sessionStorage.removeItem(SPLASH_SESSION_KEY) } catch { /* noop */ }
 }
 
 // Réplica del patrón de integración de App.tsx: la app real (con su ruta
