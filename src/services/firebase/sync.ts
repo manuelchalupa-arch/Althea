@@ -428,12 +428,13 @@ export async function autoRestore(uid: string, force = false): Promise<void> {
       return;
     }
     if (accountStatus === 'stale_tombstone') {
-      // Borrado incompleto previo (Auth no se pudo borrar): limpiar tombstone y
-      // dejar la cuenta como inicio limpio para poder reingresar/onboardear.
-      try { await clearAccountDeletedTombstone(uid); } catch { /* noop */ }
+      // Borrado incompleto previo (Auth no se pudo borrar): dejar cuenta limpia
+      // para reingresar y rehacer onboarding sin bloqueo.
+      try { await wipeUserCloudDataWithoutTombstone(uid); } catch { /* noop */ }
       try {
         const { clearUserDataOnAccountDelete } = await import('@/services/storage/accountWipe');
         await clearUserDataOnAccountDelete(globalThis.localStorage, { includeGroupQueue: true, uid });
+        try { localStorage.clear(); } catch { /* noop */ }
       } catch { /* noop */ }
     }
     let last = 0;
@@ -491,6 +492,23 @@ export async function getAccountCloudStatus(uid: string): Promise<'deleted' | 's
     }
     return 'ok';
   }
+}
+
+// Limpia nube sin dejar tombstone (reingreso tras borrado incompleto).
+export async function wipeUserCloudDataWithoutTombstone(uid: string): Promise<void> {
+  const fsdb = firebaseDb();
+  const deleteCollection = async (colName: string) => {
+    try {
+      const snap = await getDocs(collection(fsdb, 'users', uid, colName));
+      for (let i = 0; i < snap.docs.length; i += 450) {
+        const batch = writeBatch(fsdb);
+        for (const d of snap.docs.slice(i, i + 450)) { batch.delete(d.ref); }
+        await batch.commit();
+      }
+    } catch { /* noop */ }
+  };
+  for (const table of TABLES) { await deleteCollection(table); }
+  await deleteCollection('meta');
 }
 
 export async function clearAccountDeletedTombstone(uid: string): Promise<void> {

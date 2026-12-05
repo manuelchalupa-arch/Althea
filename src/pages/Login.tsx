@@ -275,7 +275,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
           ) : (
             <button onClick={() => { setMode('in'); setError(''); setOk(''); }} className="min-w-[44px] min-h-[44px] px-3 py-1.5 text-primary">Volver</button>
           )}
-          {mode === 'in' && <span className="px-3 py-1.5 text-on-surface-variant/70">¿Borraste tu cuenta? Creá una nueva.</span>}
+          {mode === 'in' && <span className="px-3 py-1.5 text-on-surface-variant/70">?Borraste tu cuenta? Inici? sesi?n o cre? una nueva.</span>}
         </div>
       </div>
 
