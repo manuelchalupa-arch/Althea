@@ -981,10 +981,17 @@ export function FinishModal({
   setSessionStatus: (s: any) => void;
 }) {
   const [showSummaryDetail, setShowSummaryDetail] = useState(false);
+  const [confirmArmed, setConfirmArmed] = useState(false);
+  useEffect(() => {
+    if (!show) {
+      setConfirmArmed(false);
+    }
+  }, [show]);
   if (!show) {
     return null;
   }
   const s = summary;
+  const isComplete = s.pendingIdx.length === 0 && s.skippedIdx.length === 0;
   const setSurvey = (k: string, v: any) => setFinishSurvey((p: any) => ({ ...p, [k]: v }));
   return (
     <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal">
@@ -1284,16 +1291,31 @@ export function FinishModal({
         {finishError && <p className="text-sm text-error">{finishError}</p>}
 
         <button
-          onClick={onConfirm}
+          onClick={() => {
+            if (isComplete || confirmArmed) {
+              onConfirm();
+              return;
+            }
+            setConfirmArmed(true);
+          }}
           disabled={isSaving}
           className="w-full py-3 px-5 rounded bg-primary hover:bg-primary-fixed text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm disabled:opacity-50"
         >
           {isSaving
             ? 'Guardando…'
-            : s.pendingIdx.length === 0 && s.skippedIdx.length === 0
+            : isComplete
               ? 'Confirmar — COMPLETADO'
-              : `Confirmar — PARCIAL (${s.exPct}%)`}
+              : confirmArmed
+                ? `Tocá de nuevo para finalizar — PARCIAL (${s.exPct}%)`
+                : `Confirmar — PARCIAL (${s.exPct}%)`}
         </button>
+        {!isComplete && !isSaving && (
+          <p className="text-[11px] text-on-surface-variant text-center -mt-1">
+            {confirmArmed
+              ? 'Doble confirmación para evitar finalizar por error.'
+              : 'Como la rutina no está completa, se pedirá doble confirmación.'}
+          </p>
+        )}
         <button
           onClick={async () => {
             try {
@@ -1337,6 +1359,12 @@ export function EarlyFinishModal({
   onConfirm: () => void;
   isSaving: boolean;
 }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!show) {
+      setArmed(false);
+    }
+  }, [show]);
   if (!show) {
     return null;
   }
@@ -1374,12 +1402,29 @@ export function EarlyFinishModal({
           queda parcial.
         </p>
         <button
-          onClick={onConfirm}
+          onClick={() => {
+            if (armed) {
+              onConfirm();
+              return;
+            }
+            setArmed(true);
+          }}
           disabled={isSaving}
           className="w-full py-3 rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest disabled:opacity-50"
         >
-          {isSaving ? 'Guardando…' : 'Finalizar sesión anticipadamente'}
+          {isSaving
+            ? 'Guardando…'
+            : armed
+              ? 'Tocá de nuevo para finalizar'
+              : 'Finalizar sesión anticipadamente'}
         </button>
+        {!isSaving && (
+          <p className="font-body-sm text-[11px] text-on-surface-variant text-center -mt-1">
+            {armed
+              ? 'Doble confirmación para evitar finalizar por error.'
+              : 'Se pedirá doble confirmación.'}
+          </p>
+        )}
         <button
           onClick={onClose}
           className="w-full py-2.5 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"

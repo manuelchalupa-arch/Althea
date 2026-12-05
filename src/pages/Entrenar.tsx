@@ -1170,6 +1170,23 @@ export default function Entrenar() {
         onAnswered={handlePainAnswered}
       />
     ) : null;
+  const nextSeriesInfo = (() => {
+    if (restSec > 0 && cur) {
+      const doneCount = (logs[current] || []).length;
+      const total = cur.plannedSetValues?.length || cur.sets || 1;
+      const nextIdx = Math.min(doneCount, total - 1);
+      const planned = cur.plannedSetValues?.[nextIdx];
+      const w = planned?.weight ?? cur.weight;
+      const r = planned?.reps ?? cur.reps;
+      return {
+        exerciseName: cur.name,
+        setLabel: `Serie ${Math.min(doneCount + 1, total)} de ${total}`,
+        detail: `${w ?? '-'} kg × ${r} reps`,
+      };
+    }
+    return undefined;
+  })();
+
   const restOverlay =
     restBetweenExSec > 0 || restSec > 0 ? (
       <RestTimerOverlay
@@ -1178,6 +1195,7 @@ export default function Entrenar() {
         onAdjust={restBetweenExSec > 0 ? adjustRestBetweenEx : adjustRest}
         onFinish={restBetweenExSec > 0 ? skipRestBetweenEx : skipRest}
         question={painForOverlay ?? undefined}
+        nextSeries={restSec > 0 ? nextSeriesInfo : undefined}
       />
     ) : null;
 
@@ -3300,7 +3318,7 @@ export default function Entrenar() {
   if (isMobile) {
     return (
       <div className="space-y-2">
-        {restOverlay}
+        {null /* restOverlay moved */}
         {resumeBanner && (
           <div className="rounded-xl bg-secondary-container/20 border border-secondary/30 p-3 space-y-2">
             <div className="text-[13px] text-on-surface font-medium">
@@ -3584,6 +3602,7 @@ export default function Entrenar() {
               </div>
             )}
 
+            {restOverlay}
             <div className="p-3">
               <ExerciseSeriesTable
                 key={cur.exId}
