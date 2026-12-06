@@ -988,9 +988,17 @@ export default function RutinaPage() {
             className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
             onClick={() => setShowNew(false)}
           >
+            <button
+              type="button"
+              aria-label="Cerrar"
+              title="Cerrar"
+              onClick={() => setShowNew(false)}
+              className="absolute inset-0 h-full w-full cursor-default bg-transparent"
+              tabIndex={0}
+            />
             <div
               onClick={e => e.stopPropagation()}
-              className="bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-4 space-y-3"
+              className="relative bg-surface/90 backdrop-blur-md border border-outline-variant rounded-2xl w-full max-w-md p-4 space-y-3"
             >
               <h3 className="font-headline-lg text-base font-semibold text-on-surface">
                 Crear nueva rutina
