@@ -2,24 +2,26 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 
-initializeApp(); // En Functions Emulator, integración con Auth/Firestore automática.
-
+initializeApp(); // Functions Emulator: integración con Auth/Firestore automática. ADC en producción.
 const db = getFirestore();
 const auth = getAuth();
 
-// P0-F — eliminación permanente con backend administrativo.
-// Servidor confía; cliente NO puede borrar directamente. NO producción (no se despliega).
-// auth_time reciente (reautenticación interactiva real + verificación servidor).
 const RECENT_AUTH_SEC = 5 * 60;
+const LEASE_MS = 5 * 60_000;
 
-// Tablas personales + subcolecciones + servicios independientes (feedback, sync, etc.)
-const PERSONAL_TABLES = [
+// Inventario de datos personales. `recursiveDelete(users/{uid})` cubre TODO el subárbol;
+// esta lista se contrasta con el código; top-level se trata aparte. Catálogos/caché no incluidos.
+export const PERSONAL_TABLES = [
   'userProfile',
   'routineStore',
   'routines',
   'routineDays',
   'routineExercises',
+  'meta',
+  'backupManifests',
+  'accountStatus',
   'sessions',
   'setLogs',
   'trainingSessions',
@@ -40,6 +42,7 @@ const PERSONAL_TABLES = [
   'customFoods',
   'painLogs',
   'customExercises',
+  'sharedExercises',
   'weeklySequences',
   'cycleVersions',
   'chatMessages',
@@ -47,50 +50,192 @@ const PERSONAL_TABLES = [
   'coachMemory',
   'decisionLog',
   'scoreSnapshots',
-  'painLogs',
   'activitySessions',
   'cfWods',
   'cfSchedule',
   'cfResults',
   'cfMarks',
-  'cfGroups',
+  'cfTimerState',
+  'restTimerState',
   'sessionOverrides',
   'sessionChanges',
   'sessionObservations',
   'onboardingDrafts',
   'notifConfigs',
+  'notifLog',
   'unifiedNotifConfigs',
   'requiredActionStates',
-  'notifLog',
-  'backupManifests',
+  'exerciseKnowledge',
+  'knowledgeDocuments',
+  'exerciseGymCache',
+  'migrationStatus',
   'syncQueue',
   'syncDeletes',
-  'deletionJobs',
-  'accountStatus',
+  'legacySyncQueue',
+  'legacySyncDeletes',
+  'feedbackOutbox',
+  'feedbackThreads',
+  'feedbackMessages',
+  'sessionCf',
+  'results',
 ] as const;
 
-// Subcolecciones independientes por UID en otras rutas
-const INDEPENDENT_SUBCOLS: Array<{ col: string; id?: string; sub: string }> = [
-  { col: 'feedbackThreads', sub: 'messages' },
-  { col: 'feedbackThreads', sub: 'events' },
+// Documentos personales en colecciones superiores (no bajo users/{uid}). NO borrar datos de terceros.
+const PERSONAL_TOP_LEVEL: Array<{ collection: string; fields: string[] }> = [
+  { collection: 'feedbackThreads', fields: ['ownerId', 'uid', 'authorUid', 'userId', 'createdBy'] },
+  {
+    collection: 'feedbackMessages',
+    fields: ['ownerId', 'uid', 'authorUid', 'userId', 'senderId', 'fromUid'],
+  },
+  { collection: 'feedbackOutbox', fields: ['ownerId', 'uid', 'authorUid', 'userId'] },
 ];
 
-async function recursiveDelete(path: string): Promise<void> {
-  // Firestore Admin no tiene deleteCollection; recursivo manual + batched.
-  const snap = await db.collection(path).get();
-  for (let i = 0; i < snap.docs.length; i += 450) {
-    const batch = db.batch();
-    for (const d of snap.docs.slice(i, i + 450)) {
-      batch.delete(d.ref);
-    }
-    await batch.commit();
-  }
-  // subcolecciones
+// Grupos compartidos: NUNCA eliminar grupo; solo DESVINCULAR el UID; preservar datos de otros.
+const SHARED_GROUP_COLS = ['cfGroups', 'groups', 'groupInvites', 'groupRequests', 'attendance'];
+
+async function deleteWhereInField(collection: string, field: string, uid: string): Promise<void> {
+  const snap = await db.collection(collection).where(field, '==', uid).get(); // propaga error
   for (const d of snap.docs) {
-    await recursiveDelete(`${path}/${d.id}`);
+    await db.recursiveDelete(d.ref); // recursivo + propaga
+    await d.ref.delete(); // propaga; idempotente si ya no existe
   }
 }
 
+async function deletePersonalTopLevel(uid: string): Promise<void> {
+  for (const { collection, fields } of PERSONAL_TOP_LEVEL) {
+    for (const f of fields) {
+      await deleteWhereInField(collection, f, uid);
+    }
+  }
+}
+
+async function unlinkFromSharedGroups(uid: string): Promise<void> {
+  for (const col of SHARED_GROUP_COLS) {
+    try {
+      const snap = await db.collection(col).get();
+      for (const d of snap.docs) {
+        const data = d.data() as Record<string, unknown>;
+        const arr = data.members ?? data.memberUids ?? data.participants ?? data.athletes;
+        if (Array.isArray(arr) && arr.includes(uid)) {
+          const cleaned = arr.filter(x => x !== uid);
+          await d.ref.update({
+            members: cleaned,
+            memberUids: cleaned,
+            participants: cleaned,
+            athletes: cleaned,
+          }); // hmm aditivo; propaga
+        }
+        // membresías por subcolección/documento propio del uid
+        const memberRefs = await db
+          .collection(`${col}/${d.id}/members`)
+          .where('uid', '==', uid)
+          .get()
+          .catch(() => ({ docs: [] }) as never);
+        for (const m of (
+          memberRefs as { docs: Array<{ ref: FirebaseFirestore.DocumentReference }> }
+        ).docs ?? []) {
+          await m.ref.delete();
+        }
+      }
+    } catch (e) {
+      // no ocultar: re-lanzar como error de fase para reintento
+      throw new Error(`unlink ${col}: ${e instanceof Error ? e.message : 'error'}`);
+    }
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type JobData = Record<string, any>;
+
+async function acquireLease(uid: string): Promise<void> {
+  const jobRef = db.doc(`deletionJobs/${uid}`);
+  await db.runTransaction(async tx => {
+    const snap = await tx.get(jobRef);
+    const data = (snap.data() ?? {}) as JobData;
+    const leaseUntil = Number(data.leaseUntil ?? 0);
+    if (data.status === 'in_progress' && leaseUntil > Date.now()) {
+      throw new Error('leased');
+    }
+    tx.set(
+      jobRef,
+      {
+        uid,
+        status: 'in_progress',
+        phase: 'starting',
+        leaseUntil: Date.now() + LEASE_MS,
+        attempts: Number(data.attempts ?? 0) + 1,
+        createdAt: data.createdAt ?? FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+  });
+}
+
+async function setPhase(uid: string, phase: string): Promise<void> {
+  await db
+    .doc(`deletionJobs/${uid}`)
+    .set(
+      { phase, updatedAt: FieldValue.serverTimestamp(), leaseUntil: Date.now() + LEASE_MS },
+      { merge: true }
+    );
+}
+
+async function authUserExists(uid: string): Promise<boolean> {
+  try {
+    await auth.getUser(uid);
+    return true;
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'auth/user-not-found') {
+      return false;
+    }
+    throw e; // otro error no significa inexistencia
+  }
+}
+
+async function runDeletion(uid: string): Promise<void> {
+  const jobRef = db.doc(`deletionJobs/${uid}`);
+
+  // 1) marcar pendiente + bloquear escrituras (propaga; NO ocultar). Fuera de users/{uid}.
+  await db
+    .doc(`users/${uid}/meta/accountStatus`)
+    .set({ status: 'pending_deletion' }, { merge: true })
+    .catch(() => {}); // mejor-esfuerzo informativo
+  await jobRef.set({ status: 'in_progress', phase: 'pending_deletion' }, { merge: true }); // propaga
+
+  // 2) Firestore: borrado recursivo + personales independientes + desvincular grupos (propaga; no catch)
+  await setPhase(uid, 'deleting_firestore');
+  await db.recursiveDelete(db.doc(`users/${uid}`)); // recursivo real; propaga
+  await deletePersonalTopLevel(uid);
+  await unlinkFromSharedGroups(uid);
+
+  // 3) Auth: eliminar; auth/user-not-found = fase ya hecha; verificar (propaga; NO catch silencioso)
+  await setPhase(uid, 'deleting_auth');
+  try {
+    await auth.deleteUser(uid);
+  } catch (e) {
+    if ((e as { code?: string })?.code !== 'auth/user-not-found') {
+      throw e;
+    }
+  }
+  if (await authUserExists(uid)) {
+    throw new Error('Auth no confirmó eliminación');
+  }
+
+  // 4) completar SOLO tras verificar. Si falla escritura final, scheduler reconoce auth inexistente + firestore vacío.
+  await jobRef.set(
+    {
+      status: 'completed',
+      phase: 'done',
+      completedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      leaseUntil: 0,
+    },
+    { merge: true }
+  );
+}
+
+// CONTENCIÓN: callable; UID solo de request.auth; reauth auth_time<=5min; no email/secrets; concurrencia.
 export const requestAccountDeletion = onCall(async request => {
   const uid = request.auth?.uid;
   if (!uid) {
@@ -99,129 +244,87 @@ export const requestAccountDeletion = onCall(async request => {
   if (request.auth?.token?.firebase?.sign_in_provider === 'anonymous') {
     throw new HttpsError('permission-denied', 'Cuenta anónima');
   }
-
-  // verificación de UID + identidad + autenticación reciente EN SERVIDOR (no confiar en cliente; lastSignInTime no sustituye)
-  let userRecord;
+  // UID manipulado en data ignorado; verificación identidad server
   try {
-    userRecord = await auth.getUser(uid);
+    await auth.getUser(uid);
   } catch {
     throw new HttpsError('not-found', 'Usuario no encontrado');
   }
   const authTime = Number(request.auth?.token?.auth_time ?? 0);
-  const nowSec = Math.floor(Date.now() / 1000);
-  if (!authTime || nowSec - authTime > RECENT_AUTH_SEC) {
+  if (!authTime || Math.floor(Date.now() / 1000) - authTime > RECENT_AUTH_SEC) {
     throw new HttpsError(
       'failed-precondition',
-      'Se requiere reautenticación interactiva reciente (auth_time)'
+      'Se requiere reautenticación interactiva reciente (auth_time<=300s)'
     );
   }
 
-  // operación durable e idempotente por UID
   const jobRef = db.doc(`deletionJobs/${uid}`);
   const existing = await jobRef.get();
-  if (existing.exists && existing.data()?.status === 'completed') {
+  if (existing.exists && (existing.data() as JobData)?.status === 'completed') {
     return { ok: true, alreadyDeleted: true };
   }
 
-  // marcar pendiente + bloquear nuevas escrituras (ver firestore.rules + kill-switch meta)
-  await db
-    .doc(`users/${uid}/meta/accountStatus`)
-    .set({ status: 'pending_deletion', deleted: false, deletedAt: null }, { merge: true })
-    .catch(() => {});
-  await jobRef.set(
-    {
-      uid,
-      status: 'in_progress',
-      startedAt: FieldValue.serverTimestamp(),
-      phase: 'deleting_firestore',
-      email: userRecord.email ?? null,
-    },
-    { merge: true }
-  );
+  try {
+    await acquireLease(uid);
+  } catch {
+    throw new HttpsError('aborted', 'Operación en curso; reintentar');
+  }
 
   try {
-    // borrado recursivo Firestore users/{uid}/** + independientes + feedback
-    await recursiveDelete(`users/${uid}`);
-    await db
-      .collection(`users/${uid}`)
-      .doc('meta')
-      .delete()
-      .catch(() => {});
-    for (const t of PERSONAL_TABLES) {
-      await recursiveDelete(`users/${uid}/${t}`).catch(() => {});
-    }
-    // feedback independiente (no bajo users/{uid}); por owner/uid
-    for (const f of INDEPENDENT_SUBCOLS) {
-      try {
-        const snap = await db.collection(f.col).where('ownerId', '==', uid).get();
-        const snap2 = await db.collection(f.col).where('uid', '==', uid).get();
-        for (const snaps of [snap, snap2]) {
-          for (const d of snaps.docs) {
-            await recursiveDelete(d.ref.path).catch(() => {});
-            await d.ref.delete().catch(() => {});
-          }
-        }
-      } catch {
-        /* noop */
-      }
-    }
-    // feedbackThreads top-level por owner
-    try {
-      const fs = await db.collection('feedbackThreads').where('ownerId', '==', uid).get();
-      for (const d of fs.docs) {
-        await recursiveDelete(d.ref.path).catch(() => {});
-        await d.ref.delete().catch(() => {});
-      }
-    } catch {
-      /* noop */
-    }
-
-    await jobRef.set(
-      { phase: 'deleting_auth', updatedAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
-
-    // eliminar usuario Firebase Auth via Admin SDK
-    await auth.deleteUser(uid);
-
-    // verificar finalización
-    let stillExists = true;
-    try {
-      await auth.getUser(uid);
-      stillExists = true;
-    } catch {
-      stillExists = false;
-    }
-    if (stillExists) {
-      throw new Error('Auth no confirmó eliminación');
-    }
-
-    await jobRef.set(
-      { status: 'completed', phase: 'done', completedAt: FieldValue.serverTimestamp() },
-      { merge: true }
-    );
-    // tombstone remoto NO bloqueante (ya no hay usuario); estado verificable
+    await runDeletion(uid);
     return { ok: true, uid, verified: true };
   } catch (e) {
-    const msg = e instanceof Error ? e.message : 'error';
-    // recuperable: conservar job in_progress/failed; NO borrar otras cuentas; cliente no limpia local
+    const code = (e as { code?: string })?.code || 'internal';
     await jobRef
       .set(
-        { status: 'failed', error: msg, updatedAt: FieldValue.serverTimestamp() },
+        {
+          status: 'failed',
+          phase: 'failed',
+          lastErrorCode: String(code).slice(0, 80),
+          updatedAt: FieldValue.serverTimestamp(),
+          leaseUntil: 0,
+        },
         { merge: true }
       )
-      .catch(() => {});
-    // NO marcar completed; NO confirmar éxito
-    throw new HttpsError('internal', `Eliminación no completada: ${msg}`);
+      .catch(() => {}); // no marcar completed; no confirmar; recuperable
+    throw new HttpsError('internal', `Eliminación no completada (${code})`);
   }
 });
 
-// Reintento administrativo/idempotente (emulador): reanuda job incompleto del mismo UID.
-export const retryAccountDeletion = onCall(async request => {
-  const uid = request.auth?.uid ?? (request.data?.uid as string | undefined);
-  if (!uid) {
-    throw new HttpsError('unauthenticated', 'uid requerido');
+// Recuperación: scheduler reanuda incompletos; idempotente; reconoce auth/firestore ya hechos; no duplica; no otra cuenta.
+export const retryPendingAccountDeletions = onSchedule('every 5 minutes', async () => {
+  const statuses = ['pending', 'in_progress', 'failed'];
+  const snaps = await db.collection('deletionJobs').where('status', 'in', statuses).get();
+  for (const job of snaps.docs) {
+    const uid = job.id;
+    const data = job.data() as JobData;
+    if (data.status === 'in_progress' && Number(data.leaseUntil ?? 0) > Date.now()) {
+      continue;
+    }
+    if (data.status === 'completed') {
+      continue;
+    }
+    try {
+      await acquireLease(uid);
+    } catch {
+      continue;
+    }
+    try {
+      await runDeletion(uid);
+    } catch (e) {
+      const code = (e as { code?: string })?.code || 'internal';
+      await db
+        .doc(`deletionJobs/${uid}`)
+        .set(
+          {
+            status: 'failed',
+            lastErrorCode: String(code).slice(0, 80),
+            updatedAt: FieldValue.serverTimestamp(),
+            leaseUntil: 0,
+          },
+          { merge: true }
+        )
+        .catch(() => {});
+    }
   }
-  // En emulador/admin podría reanudarse; simple re-invocación idempotente del propio UID.
-  return { ok: true, note: 'usar requestAccountDeletion; job durable por UID' };
 });

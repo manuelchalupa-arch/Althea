@@ -5,12 +5,20 @@ import { getMethod } from '@/services/ai/trainingMethodsDB';
 import { fetchByMuscle, type Exercise } from '@/services/exerciseGym';
 import { EXERCISE_GYM_BASE as GYM_BASE } from '@/services/exerciseGymBase';
 import { db } from '@/services/storage/db';
+import type { MeasurementMode } from '@/types';
 import { todayKey } from '@/utils/dates';
 import { GROUP_MAP, PIERNA_FAMILY, displayMuscle, parseDayMuscles } from '@/utils/muscleMap';
 import { buildAiTrainingContext, getTrainingPreferences } from '@/utils/profilePreferences';
 import { exercisePurpose, type ExercisePurpose } from '@/utils/stretching';
 import { aiLimitMessage, getAiAuthHeaders, isLimitError, stripLimitPrefix } from './aiAuth';
 import { getGroqHeaders, getProxyUrl } from './groqConfig';
+import {
+  modeContext,
+  validateSetForMode,
+  type ExerciseModes,
+  type MeasuredSet,
+  type NormalizedMeasuredSet,
+} from './measurementIA';
 
 const RATE_LIMIT_KEY = 'groq:lastRequestAt';
 const MIN_GAP_MS = 12_000;
@@ -107,8 +115,8 @@ export interface GeneratedRoutine {
       id: string;
       exId: string;
       sets: number;
-      reps: number;
-      weight: number;
+      reps?: number;
+      weight?: number;
       gifUrl?: string;
       name?: string;
       muscle?: string;
@@ -119,6 +127,15 @@ export interface GeneratedRoutine {
       isStretch?: boolean;
       sequenceRole?: 'warmup' | 'primary' | 'secondary' | 'cooldown';
       durationMin?: number;
+      measurementMode?: MeasurementMode;
+      measurementModes?: MeasurementMode[];
+      defaultMeasurementMode?: MeasurementMode;
+      targetWeightKg?: number;
+      targetReps?: number;
+      targetRepsCount?: number;
+      targetDurationSec?: number;
+      normalizedSet?: NormalizedMeasuredSet;
+      modeContext?: ReturnType<typeof modeContext>;
     }[]
   >;
   explanation: {
@@ -540,13 +557,18 @@ function maxSetsForLevel(level: string): number {
   return 5;
 }
 
-type PoolEx = {
+type PoolEx = ExerciseModes & {
   id: string;
   name: string;
   eq: string;
   gif: string;
   muscle: string;
   purpose?: ExercisePurpose;
+  measurementMode?: MeasurementMode;
+  targetWeightKg?: number;
+  targetReps?: number;
+  targetRepsCount?: number;
+  targetDurationSec?: number;
 };
 type RoutineExercise = GeneratedRoutine['dayExercises'][number][number];
 
@@ -677,6 +699,7 @@ async function loadMusclePools(
         gif: e.gifUrl,
         muscle: e.muscle || muscle,
         purpose,
+        ...modeFieldsOf(e),
       };
       if (purpose !== 'conventional') {
         warmupPool.push(candidate);
@@ -707,6 +730,7 @@ async function loadMusclePools(
         gif: e.gifUrl,
         muscle: e.muscle || muscle,
         purpose,
+        ...modeFieldsOf(e),
       });
     }
     pools[muscle] = picked;
@@ -737,6 +761,7 @@ async function loadMusclePools(
       gif: seed.gymId ? `${GYM_BASE}/api/es/exercises/${seed.gymId}.gif` : '',
       muscle: seed.muscle,
       purpose: seed.purpose,
+      ...modeFieldsOf(seed),
     }));
   const warmRank = (p: PoolEx) => (p.purpose === 'stretch' ? 0 : p.purpose === 'warmup' ? 1 : 2);
   const uniqueWarmups = new Map([...curatedWarmups, ...warmupPool].map(item => [item.id, item]));
@@ -747,17 +772,136 @@ async function loadMusclePools(
   return pools;
 }
 
-function newExercise(c: PoolEx, sets: number, reps: number): RoutineExercise {
+type ModeContext = ReturnType<typeof modeContext>;
+type ModeSource = ExerciseModes & { measurementMode?: MeasurementMode };
+
+/** Propaga la modalidad del catálogo sin inventarla; lo ausente queda ausente. */
+function modeFieldsOf(source: ModeSource & Partial<PoolEx>): Partial<PoolEx> {
+  const out: Partial<PoolEx> = {};
+  if (source.measurementModes) {
+    out.measurementModes = source.measurementModes;
+  }
+  if (source.defaultMeasurementMode) {
+    out.defaultMeasurementMode = source.defaultMeasurementMode;
+  }
+  if (source.measurementMode) {
+    out.measurementMode = source.measurementMode;
+  }
+  if (source.targetWeightKg !== undefined) {
+    out.targetWeightKg = source.targetWeightKg;
+  }
+  if (source.targetReps !== undefined) {
+    out.targetReps = source.targetReps;
+  }
+  if (source.targetRepsCount !== undefined) {
+    out.targetRepsCount = source.targetRepsCount;
+  }
+  if (source.targetDurationSec !== undefined) {
+    out.targetDurationSec = source.targetDurationSec;
+  }
+  return out;
+}
+
+function modeContextFor(exercise: ModeSource): ModeContext & { measurementMode: MeasurementMode } {
+  const base = modeContext(exercise);
+  const chosen = exercise.measurementMode ?? base.defaultMeasurementMode;
+  if (!chosen) {
+    throw new Error('El ejercicio no tiene modalidad canónica.');
+  }
+  return { ...modeContext(exercise, chosen), measurementMode: chosen };
+}
+
+function measuredSetFor(exercise: RoutineExercise, mode: MeasurementMode): MeasuredSet {
+  const normalized = exercise.normalizedSet;
   return {
+    measurementMode: exercise.measurementMode ?? normalized?.measurementMode ?? mode,
+    ...(exercise.weight !== undefined ? { weight: exercise.weight } : {}),
+    ...(exercise.reps !== undefined ? { reps: exercise.reps } : {}),
+    ...(exercise.targetWeightKg !== undefined
+      ? { targetWeightKg: exercise.targetWeightKg }
+      : normalized?.targetWeightKg !== undefined
+        ? { targetWeightKg: normalized.targetWeightKg }
+        : {}),
+    ...(exercise.targetReps !== undefined
+      ? { targetReps: exercise.targetReps }
+      : normalized?.targetReps !== undefined
+        ? { targetReps: normalized.targetReps }
+        : {}),
+    ...(exercise.targetRepsCount !== undefined
+      ? { targetRepsCount: exercise.targetRepsCount }
+      : {}),
+    ...(exercise.targetDurationSec !== undefined
+      ? { targetDurationSec: exercise.targetDurationSec }
+      : normalized?.targetDurationSec !== undefined
+        ? { targetDurationSec: normalized.targetDurationSec }
+        : {}),
+    ...(exercise.durationMin !== undefined ? { durationMin: exercise.durationMin } : {}),
+  };
+}
+
+function validatedExercise(exercise: RoutineExercise, source: ModeSource = {}): RoutineExercise {
+  const context = modeContextFor({
+    ...source,
+    ...exercise,
+    measurementModes: exercise.measurementModes ?? source.measurementModes,
+    defaultMeasurementMode: exercise.defaultMeasurementMode ?? source.defaultMeasurementMode,
+  });
+  const mode = context.measurementMode ?? context.defaultMeasurementMode;
+  const canonical = {
+    measurementModes: context.measurementModes,
+    defaultMeasurementMode: context.defaultMeasurementMode,
+  };
+  if (!Number.isInteger(exercise.sets) || exercise.sets < 1) {
+    throw new Error(`Series inválidas para ${exercise.exId}.`);
+  }
+  const set = measuredSetFor(exercise, mode);
+  for (let index = 0; index < exercise.sets; index++) {
+    const result = validateSetForMode(set, mode, canonical);
+    if (!result.ok) {
+      throw new Error(
+        `${exercise.exId}: ${result.error || 'serie incompatible con la modalidad.'}`
+      );
+    }
+  }
+  return { ...exercise, ...context, modeContext: context };
+}
+
+// Etapa 4: validación final. Ninguna rutina se devuelve sin superar la
+// validación de modalidades. Reutiliza validatedExercise/validateSetForMode.
+export function assertRoutineModesValid(routine: GeneratedRoutine): void {
+  const days = routine.dayExercises || {};
+  for (const key of Object.keys(days)) {
+    const day = Number(key);
+    days[day] = (days[day] || []).map(exercise => {
+      // Etapa 4: rechazar ejercicios sin modalidad válida; no aceptar compatibilidad histórica.
+      if (!Array.isArray(exercise.measurementModes) || exercise.measurementModes.length === 0) {
+        throw new Error(`${exercise.exId}: ejercicio sin modalidad válida.`);
+      }
+      return validatedExercise(exercise);
+    });
+  }
+}
+
+function newExercise(c: PoolEx, sets: number, reps: number): RoutineExercise {
+  const base: RoutineExercise = {
     id: uid(),
     exId: c.id,
     name: c.name,
     muscle: c.muscle,
     sets,
-    reps,
-    weight: 0,
     gifUrl: c.gif || `${GYM_BASE}/api/es/exercises/${c.id}.gif`,
   };
+  const context = modeContextFor(c);
+  const exercise: RoutineExercise = {
+    ...base,
+    // DURATION no exige ni inventa repeticiones ni peso.
+    ...(context.measurementMode === 'DURATION' ? {} : { reps }),
+    ...(context.measurementMode === 'WEIGHT_REPS' ? { weight: c.targetWeightKg ?? 0 } : {}),
+    ...(context.measurementMode === 'DURATION' && c.targetDurationSec !== undefined
+      ? { targetDurationSec: c.targetDurationSec }
+      : {}),
+  };
+  return validatedExercise(exercise, c);
 }
 
 function fillDay(
@@ -782,7 +926,7 @@ function fillDay(
       if (!cand) {
         continue;
       }
-      list.push(make(cand));
+      list.push(validatedExercise(make(cand), cand));
       used.add(cand.id);
       added = true;
       if (list.length >= target) {
@@ -823,7 +967,7 @@ function ensureIncludes(
         target.list.splice(target.list.length - 1 - idx, 1);
       }
     }
-    target.list.push(make(cand));
+    target.list.push(validatedExercise(make(cand), cand));
   }
 }
 
@@ -949,7 +1093,6 @@ function applyRequestedSequence(
     ...e,
     isStretch: true,
     sets: 1,
-    reps: 1,
     restSec: 15,
     supersetId: null,
     supersetOrder: null,
@@ -962,8 +1105,6 @@ function applyRequestedSequence(
   const cool = mark(picked(cardioPool, s.cooldownCount, true), 'cooldown').map(e => ({
     ...e,
     sets: 1,
-    reps: 5,
-    durationMin: 5,
     restSec: 0,
     supersetId: null,
     supersetOrder: null,
@@ -975,7 +1116,13 @@ function applyRequestedSequence(
       main[i + 1] = { ...main[i + 1], supersetId: id, supersetOrder: 1, transitionRestSec: 15 };
     }
   }
-  return [...warm, ...main, ...secondary, ...cool];
+  const poolSourceFor = (exercise: RoutineExercise): ModeSource =>
+    Object.values(pools)
+      .flat()
+      .find(c => c.id === exercise.exId) ?? exercise;
+  return [...warm, ...main, ...secondary, ...cool].map(exercise =>
+    validatedExercise(exercise, poolSourceFor(exercise))
+  );
 }
 
 function normalizeRoutine(
@@ -1044,21 +1191,52 @@ function normalizeRoutine(
       if (!hit || seenDay.has(hit.id) || used.has(hit.id)) {
         continue;
       }
+
+      let context: ModeContext & { measurementMode: MeasurementMode };
+      try {
+        // La modalidad proviene exclusivamente del catálogo; la IA no puede alterarla.
+        context = modeContextFor(hit);
+      } catch {
+        continue;
+      }
+      const validated = validateSetForMode(raw, context.measurementMode, hit);
+      if (!validated.ok || !validated.normalized) {
+        continue;
+      }
+
       seenDay.add(hit.id);
       used.add(hit.id);
-      let sets = clampNum(Number(raw?.sets) || v.sets, 1, maxSetsForLevel(level));
-      let reps = clampNum(Number(raw?.reps) || v.reps, 1, 30);
-      if (instructions.lowVolumeHighIntensity) {
-        reps = clampNum(reps, 4, 10);
+      const normalized = validated.normalized;
+      const sets = clampNum(Number(raw?.sets) || v.sets, 1, maxSetsForLevel(level));
+      let normalizedSet = normalized;
+      let reps: number | undefined;
+      let weight: number | undefined;
+
+      if (normalized.measurementMode !== 'DURATION') {
+        reps = normalized.targetReps;
+        if (instructions.lowVolumeHighIntensity && reps !== undefined) {
+          reps = clampNum(reps, 4, 10);
+        }
+        normalizedSet = { ...normalized, targetReps: reps };
+        if (normalized.measurementMode === 'WEIGHT_REPS') {
+          weight = normalized.targetWeightKg;
+        }
       }
+
       list.push({
         id: uid(),
         exId: hit.id,
         name: hit.name,
         muscle: hit.muscle,
         sets,
-        reps,
-        weight: Math.max(0, Number(raw?.weight) || 0),
+        ...(reps !== undefined ? { reps } : {}),
+        ...(weight !== undefined ? { weight } : {}),
+        ...context,
+        measurementMode: context.measurementMode,
+        normalizedSet,
+        ...(normalized.targetDurationSec !== undefined
+          ? { targetDurationSec: normalized.targetDurationSec }
+          : {}),
         gifUrl: hit.gif || `${GYM_BASE}/api/es/exercises/${hit.id}.gif`,
         restSec: Number(raw?.restSec) > 0 ? Number(raw.restSec) : undefined,
         supersetId: raw?.supersetId ? String(raw.supersetId) : undefined,
@@ -1208,14 +1386,21 @@ function applySessionPreparation(
     item: PoolEx,
     role: 'warmup' | 'cooldown',
     stretch = false
-  ): RoutineExercise => ({
-    ...newExercise(item, 1, 1),
-    weight: 0,
-    restSec: 0,
-    durationMin: role === 'cooldown' ? 5 : 3,
-    sequenceRole: role,
-    isStretch: stretch,
-  });
+  ): RoutineExercise => {
+    const context = modeContextFor(item);
+    const mode = context.measurementMode ?? context.defaultMeasurementMode;
+    const prep: RoutineExercise = {
+      ...newExercise(item, 1, 1),
+      restSec: 0,
+      sequenceRole: role,
+      isStretch: stretch,
+    };
+    if (mode === 'DURATION') {
+      delete prep.reps;
+      prep.durationMin = role === 'cooldown' ? 5 : 3;
+    }
+    return validatedExercise(prep, item);
+  };
   const pickRotating = (
     pool: PoolEx[],
     dayIndex: number,
@@ -1662,7 +1847,14 @@ function buildPrompt(
       if (!exercise || selectedCount >= 72) {
         continue;
       }
-      const entry = `${exercise.id}|${exercise.name}|${exercise.eq}`;
+      const modes = Array.isArray(exercise.measurementModes) ? exercise.measurementModes : [];
+      const mode = exercise.measurementMode ?? exercise.defaultMeasurementMode ?? modes[0] ?? '';
+      const modeCtx = JSON.stringify({
+        measurementModes: modes,
+        defaultMeasurementMode: exercise.defaultMeasurementMode ?? modes[0] ?? null,
+        measurementMode: mode || null,
+      });
+      const entry = `${exercise.id}|${exercise.name}|${exercise.eq}|${modeCtx}`;
       const delta = entry.length + 1;
       if (selectedChars + delta > 4200) {
         continue;
@@ -1920,10 +2112,15 @@ export interface RoutineValidationResult {
 export function estimateRoutineMinutes(routine: GeneratedRoutine): number[] {
   return Object.values(routine.dayExercises).map(list => {
     const seconds = list.reduce((sum, ex) => {
-      const reps = Math.max(1, Number(ex.reps) || 10);
       const sets = Math.max(1, Number(ex.sets) || 3);
       const rest = Math.max(30, Number(ex.restSec) || 60);
       const transition = Number(ex.transitionRestSec) || 15;
+      if (ex.measurementMode === 'DURATION') {
+        const raw = ex.targetDurationSec ?? ex.normalizedSet?.targetDurationSec;
+        const durationSec = typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : 0;
+        return sum + sets * (durationSec + rest) + transition;
+      }
+      const reps = Math.max(1, Number(ex.reps) || 10);
       return sum + sets * (reps * 3 + rest) + transition;
     }, 0);
     return Math.round(8 + seconds / 60);
@@ -2028,8 +2225,38 @@ export function validateGeneratedRoutine(
       if (!Number.isInteger(ex.sets) || ex.sets < 1 || ex.sets > 6) {
         issues.push(`Día ${n}: series inválidas (${ex.sets}).`);
       }
-      if (!Number.isInteger(ex.reps) || ex.reps < 1 || ex.reps > 30) {
-        issues.push(`Día ${n}: repeticiones inválidas (${ex.reps}).`);
+      // P1: la validez de reps/peso/duración depende de la modalidad.
+      // DURATION no exige reps; REPS no exige peso; incompatibles se rechazan.
+      if ((ex.measurementMode as MeasurementMode | undefined) !== 'DURATION') {
+        // WEIGHT_REPS/REPS exigen reps enteras 1..30; DURATION no exige reps.
+        if (!Number.isInteger(ex.reps) || (ex.reps ?? 0) < 1 || (ex.reps ?? 0) > 30) {
+          issues.push(`Día ${n}: repeticiones inválidas (${ex.reps}).`);
+        }
+      }
+      const check = validateSetForMode(
+        {
+          measurementMode: ex.measurementMode,
+          ...(ex.weight !== undefined ? { weight: ex.weight } : {}),
+          ...(ex.reps !== undefined ? { reps: ex.reps } : {}),
+          ...(ex.targetWeightKg !== undefined ? { targetWeightKg: ex.targetWeightKg } : {}),
+          ...(ex.targetReps !== undefined ? { targetReps: ex.targetReps } : {}),
+          ...(ex.targetRepsCount !== undefined ? { targetRepsCount: ex.targetRepsCount } : {}),
+          ...(ex.targetDurationSec !== undefined
+            ? { targetDurationSec: ex.targetDurationSec }
+            : {}),
+          ...(ex.durationMin !== undefined ? { durationMin: ex.durationMin } : {}),
+        },
+        ex.measurementMode ?? 'WEIGHT_REPS',
+        {
+          measurementModes:
+            ex.measurementModes ?? (ex.measurementMode ? [ex.measurementMode] : ['WEIGHT_REPS']),
+          defaultMeasurementMode: ex.defaultMeasurementMode,
+        }
+      );
+      if (!check.ok) {
+        issues.push(
+          `Día ${n}: ${ex.exId}: ${check.error ?? 'serie incompatible con la modalidad.'}`
+        );
       }
     }
   }
@@ -2108,6 +2335,7 @@ async function fallbackWithDurationNotice(
       `Sesión estimada en ${estimates[0]} min para ${target} min disponibles: ajustá ejercicios o series en la rutina.`
     );
   }
+  assertRoutineModesValid(routine);
   return routine;
 }
 
@@ -2240,6 +2468,7 @@ export async function generateRoutineWithAI(wants: UserWants): Promise<Generated
         routine.explanation.keyFeatures.push(validation.suggestion);
       }
 
+      assertRoutineModesValid(routine);
       return routine;
     } catch (e: unknown) {
       if (e instanceof RoutineValidationError) {

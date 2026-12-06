@@ -669,7 +669,8 @@ export async function generateUnifiedRecommendation(ctx: AIContext): Promise<AIR
     reason += ' Tu perfil prioriza técnica y progresión gradual.';
   }
 
-  const m = rec.text.match(/(\d+(?:\.\d*)?) kg/);
+  // S8786: simplified regex to avoid ReDoS; captures weight and optional decimals
+  const m = rec.text.match(/(\d+(?:\.\d)?)\s*kg/);
   const confidence = warns.length > 0 ? 0.7 : safety.severity === 'warning' ? 0.55 : 0.6;
 
   await logDecision({

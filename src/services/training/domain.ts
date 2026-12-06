@@ -132,12 +132,16 @@ export interface TrainingSession {
 // significa "sin peso informado" (bodyweight, ejercicio sin carga) y NUNCA 0.
 export interface PlannedSetSnapshot {
   order: number;
+  /** P1 DURATION: duraci?n objetivo por serie (segundos). */
+  targetDurationSec?: number;
   reps: number;
   weight: number | null;
   setType?: SetType;
 }
 
 export interface SessionExercise {
+  /** P1: modalidad efectiva. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
   sessionExerciseId: string;
   sessionId: string;
   exerciseId: string;
@@ -194,6 +198,14 @@ export interface SetRecord {
   plannedWeight: number | null;
   actualReps: number;
   actualWeight: number | null;
+  /** P1 DURATION: duraci?n real (seg). */
+  actualDurationSec?: number;
+  /** P1 DURATION. */
+  finishReason?: 'target_reached' | 'finished_early';
+  /** P1: modalidad. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1: n?mero de serie. */
+  setNumber?: number;
   status: SetRecordStatus;
   observation?: string;
   obs?: string;

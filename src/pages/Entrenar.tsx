@@ -833,34 +833,28 @@ export default function Entrenar() {
       if (!alive || !sessionId) {
         return;
       }
-      try {
-        import('@/services/storage/db')
-          .then(async ({ db }) => {
-            if (!alive) {
-              return;
-            }
-            const today = todayKey();
-            if (!exs || exs.length === 0) {
-              return;
-            }
-            const promises = exs.map(async ex => {
-              if (!alive) {
-                return;
-              }
-              const existing = await db.painLogs
-                .where({ exerciseId: ex.exId, localDate: today })
-                .first()
-                .catch(() => null);
-              if (existing) {
-                painAskedRef.current.add(ex.exId);
-              }
-            });
-            await Promise.all(promises);
-          })
-          .catch(() => {});
-      } catch {
-        /* noop */
-      }
+      import('@/services/storage/db').then(async ({ db }) => {
+        if (!alive) {
+          return;
+        }
+        const today = todayKey();
+        if (!exs || exs.length === 0) {
+          return;
+        }
+        const promises = exs.map(async ex => {
+          if (!alive) {
+            return;
+          }
+          const existing = await db.painLogs
+            .where({ exerciseId: ex.exId, localDate: today })
+            .first()
+            .catch(() => null);
+          if (existing) {
+            painAskedRef.current.add(ex.exId);
+          }
+        });
+        await Promise.all(promises);
+      });
     })();
     return () => {
       alive = false;

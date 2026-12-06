@@ -186,6 +186,10 @@ type RutinaDayExercise = {
   reps: number;
   /** null = sin peso informado. Nunca se escribe 0 por dejar el campo vacío. */
   weight: number | null;
+  /** P1: modalidad de medición. Ausente en rutinas históricas = WEIGHT_REPS. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
   /** Plan POR SERIE: fuente de verdad cuando existe. */
   series?: RutinaSeriesPlan[];
   gifUrl?: string;
@@ -226,6 +230,18 @@ type RutinaData = {
   version?: number;
   archived?: boolean;
 };
+
+/** Convierte los ejercicios generados por IA; sin peso informado → null, sin reps (DURATION) → 0 sin dato. */
+function fromGeneratedDayExercises(
+  dayExercises: GeneratedRoutine['dayExercises']
+): Record<number, RutinaDayExercise[]> {
+  return Object.fromEntries(
+    Object.entries(dayExercises).map(([n, list]) => [
+      Number(n),
+      list.map(ex => ({ ...ex, reps: ex.reps ?? 0, weight: ex.weight ?? null })),
+    ])
+  );
+}
 
 // Texto de diferencia entre versiones para comparar sin modificar nada.
 function diffText(d: {
@@ -1146,7 +1162,7 @@ export default function RutinaPage() {
                 rotationDays: 30,
                 reviewDate: defaultReviewDate(createdISO3, 30),
                 cycle: { ...aiPreview.cycle, startDate: todayKey() },
-                dayExercises: aiPreview.dayExercises,
+                dayExercises: fromGeneratedDayExercises(aiPreview.dayExercises),
               };
               const next = [...routines, data];
               setRoutines(next);
@@ -2519,7 +2535,7 @@ export default function RutinaPage() {
               rotationDays: 30,
               reviewDate: defaultReviewDate(createdISO3, 30),
               cycle: { ...aiPreview.cycle, startDate: todayKey() },
-              dayExercises: aiPreview.dayExercises,
+              dayExercises: fromGeneratedDayExercises(aiPreview.dayExercises),
             };
             const next = [...routines, data];
             setRoutines(next);
@@ -3579,7 +3595,7 @@ function RoutineAIPreview({
                         <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
                           {ex.durationMin
                             ? `1×${ex.durationMin} min suaves`
-                            : `${ex.muscle || '—'} · ${ex.sets}×${ex.reps}${ex.weight > 0 ? ` · ${ex.weight}kg` : ''}`}
+                            : `${ex.muscle || '—'} · ${ex.sets}×${ex.reps}${(ex.weight ?? 0) > 0 ? ` · ${ex.weight}kg` : ''}`}
                         </div>
                       </div>
                       {ex.supersetId && (

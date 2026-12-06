@@ -275,8 +275,8 @@ function deepEqual(a: unknown, b: unknown): boolean {
     return a.length === b.length && a.every((item, i) => deepEqual(item, b[i]));
   }
   if (a && b && typeof a === 'object' && typeof b === 'object') {
-    const aKeys = Object.keys(a as Record<string, unknown>).sort();
-    const bKeys = Object.keys(b as Record<string, unknown>).sort();
+    const aKeys = Object.keys(a as Record<string, unknown>).sort((a, b) => a.localeCompare(b));
+    const bKeys = Object.keys(b as Record<string, unknown>).sort((a, b) => a.localeCompare(b));
     if (!deepEqual(aKeys, bKeys)) {
       return false;
     }

@@ -194,7 +194,6 @@ export default function GlobalSearchDialog({ onClose }: { onClose: () => void })
               onChange={event => setQuery(event.target.value)}
               placeholder="Ejercicio, alimento o rutina..."
               aria-label="Buscar ejercicios, alimentos o rutinas"
-              autoFocus
               className="w-full min-h-14 rounded-lg border border-outline-variant bg-surface px-3 text-base text-on-surface placeholder:text-on-surface-variant outline-none"
             />
           </div>

@@ -168,7 +168,9 @@ export default function Onboarding() {
       try {
         const { isAppInstalled } = await import('@/services/pwa/installPrompt');
         setInstallDone(isAppInstalled() || window.matchMedia('(display-mode: standalone)').matches);
-      } catch { /* noop */ }
+      } catch {
+        /* noop */
+      }
     })();
   }, []);
 
@@ -425,7 +427,10 @@ export default function Onboarding() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-transparent sm:px-5 lg:px-8 mx-auto">
+    <div
+      data-section="app"
+      className="min-h-screen flex flex-col bg-transparent sm:px-5 lg:px-8 mx-auto"
+    >
       <div className="p-4 space-y-3">
         <div className="flex justify-center">
           <AltheaAvatar
@@ -477,7 +482,11 @@ export default function Onboarding() {
                 <button
                   key={m.value}
                   onClick={() => setModalidad(m.value)}
-                  className={`p-4 rounded-lg border text-left font-body-md text-sm text-on-surface ${modalidad === m.value ? 'bg-primary text-on-surface border-primary' : 'bg-surface-container-low/90 backdrop-blur-sm border-outline-variant'}`}
+                  className={`p-4 rounded-lg border text-left font-body-md text-sm text-on-surface ${
+                    modalidad === m.value
+                      ? 'bg-primary text-on-surface border-primary'
+                      : 'bg-surface-container-low/90 backdrop-blur-sm border-outline-variant'
+                  }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-semibold">{m.label}</span>
@@ -985,49 +994,110 @@ export default function Onboarding() {
               ?ltimo paso
             </h1>
             <p className="font-body-md text-sm text-on-surface-variant">
-              Para no perderte entrenos ni recordatorios, instal? la app y activ? las notificaciones.
+              Para no perderte entrenos ni recordatorios, instal? la app y activ? las
+              notificaciones.
             </p>
-            <StepSection title="Instalar la app" subtitle="Acceso r?pido desde tu pantalla de inicio">
+            <StepSection
+              title="Instalar la app"
+              subtitle="Acceso r?pido desde tu pantalla de inicio"
+            >
               {installDone ? (
-                <p className="font-body-md text-sm text-primary font-semibold">? App instalada / disponible en modo app.</p>
+                <p className="font-body-md text-sm text-primary font-semibold">
+                  ? App instalada / disponible en modo app.
+                </p>
               ) : (
-                <button type="button" onClick={async () => {
-                  try {
-                    const { getInstallPrompt, clearInstallPrompt, isAppInstalled } = await import('@/services/pwa/installPrompt');
-                    if (isAppInstalled()) { setInstallDone(true); return; }
-                    const promptEvent = getInstallPrompt();
-                    if (promptEvent) {
-                      await promptEvent.prompt();
-                      const { outcome } = await promptEvent.userChoice;
-                      clearInstallPrompt();
-                      if (outcome === 'accepted') { setInstallDone(true); }
-                    } else {
-                      setErr('Si no aparece el instalador, us? el men? del navegador: "Instalar app" o "Agregar a pantalla de inicio".');
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const { getInstallPrompt, clearInstallPrompt, isAppInstalled } =
+                        await import('@/services/pwa/installPrompt');
+                      if (isAppInstalled()) {
+                        setInstallDone(true);
+                        return;
+                      }
+                      const promptEvent = getInstallPrompt();
+                      if (promptEvent) {
+                        await promptEvent.prompt();
+                        const { outcome } = await promptEvent.userChoice;
+                        clearInstallPrompt();
+                        if (outcome === 'accepted') {
+                          setInstallDone(true);
+                        }
+                      } else {
+                        setErr(
+                          'Si no aparece el instalador, us? el men? del navegador: "Instalar app" o "Agregar a pantalla de inicio".'
+                        );
+                      }
+                    } catch {
+                      setErr(
+                        'No se pudo abrir el instalador. Pod?s hacerlo desde el men? del navegador.'
+                      );
                     }
-                  } catch { setErr('No se pudo abrir el instalador. Pod?s hacerlo desde el men? del navegador.'); }
-                }} className="w-full min-h-[48px] rounded-lg bg-primary text-on-primary font-label-md text-[11px] font-semibold uppercase tracking-widest">Instalar app</button>
+                  }}
+                  className="w-full min-h-[48px] rounded-lg bg-primary text-on-primary font-label-md text-[11px] font-semibold uppercase tracking-widest"
+                >
+                  Instalar app
+                </button>
               )}
             </StepSection>
-            <StepSection title="Notificaciones" subtitle="Recordatorios de entrenamiento, agua y recuperaci?n">
-              <p className="font-body-sm text-sm text-on-surface-variant">Estado: {notifStatus === 'granted' ? 'activadas' : notifStatus === 'denied' ? 'bloqueadas en el navegador' : notifStatus === 'unsupported' ? 'no disponibles en este dispositivo' : 'sin activar'}</p>
-              <button type="button" disabled={notifBusy} onClick={async () => {
-                setNotifBusy(true); setErr(null);
-                try {
-                  const { requestPermission, permissionStatus } = await import('@/services/notifications/scheduler');
-                  const p = await requestPermission();
-                  const status = p || await permissionStatus();
-                  setNotifStatus(status);
-                  if (status === 'granted') {
-                    try { const { enablePush } = await import('@/services/firebase/messaging'); await enablePush(); } catch { /* opcional */ }
-                  } else if (status === 'denied') {
-                    setErr('Notificaciones bloqueadas. Pod?s habilitarlas desde la configuraci?n del navegador.');
+            <StepSection
+              title="Notificaciones"
+              subtitle="Recordatorios de entrenamiento, agua y recuperaci?n"
+            >
+              <p className="font-body-sm text-sm text-on-surface-variant">
+                Estado:{' '}
+                {notifStatus === 'granted'
+                  ? 'activadas'
+                  : notifStatus === 'denied'
+                    ? 'bloqueadas en el navegador'
+                    : notifStatus === 'unsupported'
+                      ? 'no disponibles en este dispositivo'
+                      : 'sin activar'}
+              </p>
+              <button
+                type="button"
+                disabled={notifBusy}
+                onClick={async () => {
+                  setNotifBusy(true);
+                  setErr(null);
+                  try {
+                    const { requestPermission, permissionStatus } =
+                      await import('@/services/notifications/scheduler');
+                    const p = await requestPermission();
+                    const status = p || (await permissionStatus());
+                    setNotifStatus(status);
+                    if (status === 'granted') {
+                      try {
+                        const { enablePush } = await import('@/services/firebase/messaging');
+                        await enablePush();
+                      } catch {
+                        /* opcional */
+                      }
+                    } else if (status === 'denied') {
+                      setErr(
+                        'Notificaciones bloqueadas. Pod?s habilitarlas desde la configuraci?n del navegador.'
+                      );
+                    }
+                  } catch {
+                    setErr('No se pudo activar notificaciones.');
+                  } finally {
+                    setNotifBusy(false);
                   }
-                } catch { setErr('No se pudo activar notificaciones.'); }
-                finally { setNotifBusy(false); }
-              }} className="w-full min-h-[48px] rounded-lg bg-surface-container-low/90 border border-outline-variant text-on-surface font-label-md text-[11px] font-semibold uppercase tracking-widest disabled:opacity-50">
-                {notifBusy ? 'Verificando...' : notifStatus === 'granted' ? 'Notificaciones activadas ?' : 'Activar notificaciones'}
+                }}
+                className="w-full min-h-[48px] rounded-lg bg-surface-container-low/90 border border-outline-variant text-on-surface font-label-md text-[11px] font-semibold uppercase tracking-widest disabled:opacity-50"
+              >
+                {notifBusy
+                  ? 'Verificando...'
+                  : notifStatus === 'granted'
+                    ? 'Notificaciones activadas ?'
+                    : 'Activar notificaciones'}
               </button>
-              {notifStatus === 'granted' && <p className="font-body-sm text-[12px] text-primary">Verificaci?n OK: el navegador permiti? notificaciones.</p>}
+              {notifStatus === 'granted' && (
+                <p className="font-body-sm text-[12px] text-primary">
+                  Verificaci?n OK: el navegador permiti? notificaciones.
+                </p>
+              )}
             </StepSection>
           </div>
         )}
@@ -1053,8 +1123,14 @@ export default function Onboarding() {
                 try {
                   const { setOfflineMode } = await import('@/services/firebase/auth');
                   setOfflineMode(false);
-                } catch { /* noop */ }
-                try { localStorage.removeItem('althea:offlineMode'); } catch { /* noop */ }
+                } catch {
+                  /* noop */
+                }
+                try {
+                  localStorage.removeItem('althea:offlineMode');
+                } catch {
+                  /* noop */
+                }
                 nav('/login', { replace: true });
               }}
               className="flex-1 py-4 rounded-lg bg-surface-container-low/90 backdrop-blur-sm border border-outline-variant font-body-md text-sm text-on-surface"

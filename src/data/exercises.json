@@ -5,61 +5,36 @@
       "name": "Press banca",
       "alias": "Bench press",
       "groupMain": "pecho",
-      "groupsSecondary": [
-        "triceps",
-        "hombros"
-      ],
+      "groupsSecondary": ["triceps", "hombros"],
       "equipment": "barra",
       "level": "intermedio",
       "pattern": "push",
       "description": "Empuje horizontal con barra",
-      "instructions": [
-        "Acuéstate, pies firmes",
-        "Baja barra al pecho",
-        "Empuja hasta extensión"
-      ],
-      "variantIds": [
-        "ex-002",
-        "ex-003"
-      ],
-      "muscles": [
-        "pectoral mayor",
-        "tríceps"
-      ],
-      "restrictions": [
-        "molestia hombro"
-      ],
-      "tags": [
-        "fuerza",
-        "hipertrofia"
-      ]
+      "instructions": ["Acuéstate, pies firmes", "Baja barra al pecho", "Empuja hasta extensión"],
+      "variantIds": ["ex-002", "ex-003"],
+      "muscles": ["pectoral mayor", "tríceps"],
+      "restrictions": ["molestia hombro"],
+      "tags": ["fuerza", "hipertrofia"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-002",
       "name": "Press mancuernas",
       "alias": "Dumbbell bench press",
       "groupMain": "pecho",
-      "groupsSecondary": [
-        "triceps"
-      ],
+      "groupsSecondary": ["triceps"],
       "equipment": "mancuernas",
       "level": "principiante",
       "pattern": "push",
       "description": "Press de banca con mancuernas",
-      "instructions": [
-        "Mancuernas al pecho",
-        "Empuja arriba"
-      ],
-      "variantIds": [
-        "ex-001"
-      ],
-      "muscles": [
-        "pectoral mayor"
-      ],
+      "instructions": ["Mancuernas al pecho", "Empuja arriba"],
+      "variantIds": ["ex-001"],
+      "muscles": ["pectoral mayor"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia"
-      ]
+      "tags": ["hipertrofia"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-003",
@@ -71,48 +46,31 @@
       "level": "principiante",
       "pattern": "push",
       "description": "Press en máquina guiada",
-      "instructions": [
-        "Ajusta asiento",
-        "Empuja manijas"
-      ],
-      "variantIds": [
-        "ex-001"
-      ],
-      "muscles": [
-        "pectoral mayor"
-      ],
+      "instructions": ["Ajusta asiento", "Empuja manijas"],
+      "variantIds": ["ex-001"],
+      "muscles": ["pectoral mayor"],
       "restrictions": [],
-      "tags": [
-        "maquina"
-      ]
+      "tags": ["maquina"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-004",
       "name": "Dominadas",
       "alias": "Pull-ups",
       "groupMain": "espalda",
-      "groupsSecondary": [
-        "biceps"
-      ],
+      "groupsSecondary": ["biceps"],
       "equipment": "peso_corporal",
       "level": "intermedio",
       "pattern": "pull",
       "description": "Tracción vertical en barra fija",
-      "instructions": [
-        "Cuelga de la barra",
-        "Tira mentón sobre la barra"
-      ],
-      "variantIds": [
-        "ex-005"
-      ],
-      "muscles": [
-        "dorsal",
-        "bíceps"
-      ],
+      "instructions": ["Cuelga de la barra", "Tira mentón sobre la barra"],
+      "variantIds": ["ex-005"],
+      "muscles": ["dorsal", "bíceps"],
       "restrictions": [],
-      "tags": [
-        "peso_corporal"
-      ]
+      "tags": ["peso_corporal"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-005",
@@ -124,50 +82,31 @@
       "level": "principiante",
       "pattern": "pull",
       "description": "Jalón en polea alta hacia el pecho",
-      "instructions": [
-        "Siéntate",
-        "Jala barra al pecho"
-      ],
-      "variantIds": [
-        "ex-004"
-      ],
-      "muscles": [
-        "dorsal"
-      ],
+      "instructions": ["Siéntate", "Jala barra al pecho"],
+      "variantIds": ["ex-004"],
+      "muscles": ["dorsal"],
       "restrictions": [],
-      "tags": [
-        "polea"
-      ]
+      "tags": ["polea"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-006",
       "name": "Sentadilla",
       "alias": "Back squat",
       "groupMain": "cuadriceps",
-      "groupsSecondary": [
-        "gluteos"
-      ],
+      "groupsSecondary": ["gluteos"],
       "equipment": "barra",
       "level": "intermedio",
       "pattern": "squat",
       "description": "Sentadilla con barra sobre la espalda",
-      "instructions": [
-        "Barra en trapecio",
-        "Flexiona rodillas"
-      ],
-      "variantIds": [
-        "ex-007"
-      ],
-      "muscles": [
-        "cuádriceps",
-        "glúteo"
-      ],
-      "restrictions": [
-        "dolor rodilla"
-      ],
-      "tags": [
-        "fuerza"
-      ]
+      "instructions": ["Barra en trapecio", "Flexiona rodillas"],
+      "variantIds": ["ex-007"],
+      "muscles": ["cuádriceps", "glúteo"],
+      "restrictions": ["dolor rodilla"],
+      "tags": ["fuerza"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-007",
@@ -179,51 +118,31 @@
       "level": "principiante",
       "pattern": "squat",
       "description": "Prensa de piernas en máquina",
-      "instructions": [
-        "Pies en plataforma",
-        "Empuja"
-      ],
-      "variantIds": [
-        "ex-006"
-      ],
-      "muscles": [
-        "cuádriceps"
-      ],
+      "instructions": ["Pies en plataforma", "Empuja"],
+      "variantIds": ["ex-006"],
+      "muscles": ["cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "maquina"
-      ]
+      "tags": ["maquina"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-008",
       "name": "Peso muerto",
       "alias": "Deadlift",
       "groupMain": "femorales",
-      "groupsSecondary": [
-        "gluteos",
-        "espalda"
-      ],
+      "groupsSecondary": ["gluteos", "espalda"],
       "equipment": "barra",
       "level": "avanzado",
       "pattern": "hinge",
       "description": "Bisagra de cadera con barra desde el suelo",
-      "instructions": [
-        "Barra al suelo",
-        "Extiende cadera"
-      ],
-      "variantIds": [
-        "ex-009"
-      ],
-      "muscles": [
-        "isquios",
-        "glúteo"
-      ],
-      "restrictions": [
-        "lumbalgia"
-      ],
-      "tags": [
-        "fuerza"
-      ]
+      "instructions": ["Barra al suelo", "Extiende cadera"],
+      "variantIds": ["ex-009"],
+      "muscles": ["isquios", "glúteo"],
+      "restrictions": ["lumbalgia"],
+      "tags": ["fuerza"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-009",
@@ -235,73 +154,49 @@
       "level": "intermedio",
       "pattern": "hinge",
       "description": "RDL con mancuernas",
-      "instructions": [
-        "Mancuernas al frente",
-        "Bisagra de cadera"
-      ],
-      "variantIds": [
-        "ex-008"
-      ],
-      "muscles": [
-        "isquios"
-      ],
+      "instructions": ["Mancuernas al frente", "Bisagra de cadera"],
+      "variantIds": ["ex-008"],
+      "muscles": ["isquios"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia"
-      ]
+      "tags": ["hipertrofia"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-010",
       "name": "Press militar",
       "alias": "Overhead press",
       "groupMain": "hombros",
-      "groupsSecondary": [
-        "triceps"
-      ],
+      "groupsSecondary": ["triceps"],
       "equipment": "barra",
       "level": "intermedio",
       "pattern": "push",
       "description": "Press de barra sobre la cabeza",
-      "instructions": [
-        "Barra al pecho",
-        "Empuja arriba"
-      ],
+      "instructions": ["Barra al pecho", "Empuja arriba"],
       "variantIds": [],
-      "muscles": [
-        "deltoide"
-      ],
+      "muscles": ["deltoide"],
       "restrictions": [],
-      "tags": [
-        "fuerza"
-      ]
+      "tags": ["fuerza"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-011",
       "name": "Press militar con mancuernas",
       "alias": "Dumbbell overhead press",
       "groupMain": "hombros",
-      "groupsSecondary": [
-        "triceps"
-      ],
+      "groupsSecondary": ["triceps"],
       "equipment": "mancuernas",
       "level": "principiante",
       "pattern": "push",
       "description": "Press de mancuernas sobre la cabeza",
-      "instructions": [
-        "Mancuernas a los hombros",
-        "Empuja hacia arriba"
-      ],
-      "variantIds": [
-        "ex-010"
-      ],
-      "muscles": [
-        "deltoide",
-        "tríceps"
-      ],
+      "instructions": ["Mancuernas a los hombros", "Empuja hacia arriba"],
+      "variantIds": ["ex-010"],
+      "muscles": ["deltoide", "tríceps"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia"
-      ]
+      "tags": ["hipertrofia"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-012",
@@ -313,77 +208,49 @@
       "level": "principiante",
       "pattern": "push",
       "description": "Elevación lateral de mancuernas",
-      "instructions": [
-        "Mancuernas a los costados",
-        "Elevá hasta los hombros"
-      ],
+      "instructions": ["Mancuernas a los costados", "Elevá hasta los hombros"],
       "variantIds": [],
-      "muscles": [
-        "deltoide lateral"
-      ],
+      "muscles": ["deltoide lateral"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "hombros"
-      ]
+      "tags": ["hipertrofia", "hombros"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-013",
       "name": "Remo con barra",
       "alias": "Barbell row",
       "groupMain": "espalda",
-      "groupsSecondary": [
-        "biceps"
-      ],
+      "groupsSecondary": ["biceps"],
       "equipment": "barra",
       "level": "intermedio",
       "pattern": "pull",
       "description": "Remo inclinado con barra",
-      "instructions": [
-        "Barra en manos",
-        "Inclina el torso",
-        "Jala la barra al abdomen"
-      ],
+      "instructions": ["Barra en manos", "Inclina el torso", "Jala la barra al abdomen"],
       "variantIds": [],
-      "muscles": [
-        "dorsal",
-        "bíceps",
-        "trapecios"
-      ],
-      "restrictions": [
-        "dolor lumbar"
-      ],
-      "tags": [
-        "fuerza",
-        "espalda"
-      ]
+      "muscles": ["dorsal", "bíceps", "trapecios"],
+      "restrictions": ["dolor lumbar"],
+      "tags": ["fuerza", "espalda"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-014",
       "name": "Remo con mancuerna",
       "alias": "One-arm dumbbell row",
       "groupMain": "espalda",
-      "groupsSecondary": [
-        "biceps"
-      ],
+      "groupsSecondary": ["biceps"],
       "equipment": "mancuernas",
       "level": "principiante",
       "pattern": "pull",
       "description": "Remo unilateral con mancuerna apoyando rodilla en banca",
-      "instructions": [
-        "Apoya rodilla en banca",
-        "Jala mancuerna al torso"
-      ],
+      "instructions": ["Apoya rodilla en banca", "Jala mancuerna al torso"],
       "variantIds": [],
-      "muscles": [
-        "dorsal",
-        "bíceps"
-      ],
+      "muscles": ["dorsal", "bíceps"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "espalda"
-      ]
+      "tags": ["hipertrofia", "espalda"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-015",
@@ -395,21 +262,13 @@
       "level": "principiante",
       "pattern": "pull",
       "description": "Curl de bíceps con barra",
-      "instructions": [
-        "Barra en manos",
-        "Flexiona codos"
-      ],
-      "variantIds": [
-        "ex-016"
-      ],
-      "muscles": [
-        "bíceps"
-      ],
+      "instructions": ["Barra en manos", "Flexiona codos"],
+      "variantIds": ["ex-016"],
+      "muscles": ["bíceps"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "brazos"
-      ]
+      "tags": ["hipertrofia", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-016",
@@ -421,21 +280,13 @@
       "level": "principiante",
       "pattern": "pull",
       "description": "Curl alternado de bíceps con mancuernas",
-      "instructions": [
-        "Mancuernas en manos",
-        "Flexiona un codo a la vez"
-      ],
-      "variantIds": [
-        "ex-015"
-      ],
-      "muscles": [
-        "bíceps"
-      ],
+      "instructions": ["Mancuernas en manos", "Flexiona un codo a la vez"],
+      "variantIds": ["ex-015"],
+      "muscles": ["bíceps"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "brazos"
-      ]
+      "tags": ["hipertrofia", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-017",
@@ -447,19 +298,13 @@
       "level": "principiante",
       "pattern": "push",
       "description": "Extensión de tríceps con polea alta",
-      "instructions": [
-        "Agarra la barra de la polea",
-        "Extiende codos hacia abajo"
-      ],
+      "instructions": ["Agarra la barra de la polea", "Extiende codos hacia abajo"],
       "variantIds": [],
-      "muscles": [
-        "tríceps"
-      ],
+      "muscles": ["tríceps"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "brazos"
-      ]
+      "tags": ["hipertrofia", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-018",
@@ -471,84 +316,49 @@
       "level": "intermedio",
       "pattern": "push",
       "description": "Extensión de tríceps tumbado con barra EZ",
-      "instructions": [
-        "Tumbado, barra sobre frente",
-        "Flexiona y extiende codos"
-      ],
+      "instructions": ["Tumbado, barra sobre frente", "Flexiona y extiende codos"],
       "variantIds": [],
-      "muscles": [
-        "tríceps"
-      ],
-      "restrictions": [
-        "molestia codo"
-      ],
-      "tags": [
-        "hipertrofia",
-        "brazos"
-      ]
+      "muscles": ["tríceps"],
+      "restrictions": ["molestia codo"],
+      "tags": ["hipertrofia", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-019",
       "name": "Zancada",
       "alias": "Lunge",
       "groupMain": "cuadriceps",
-      "groupsSecondary": [
-        "gluteos"
-      ],
+      "groupsSecondary": ["gluteos"],
       "equipment": "peso_corporal",
       "level": "intermedio",
       "pattern": "squat",
       "description": "Zancada adelante con peso corporal",
-      "instructions": [
-        "Da un paso adelante",
-        "Baja la rodilla trasera"
-      ],
-      "variantIds": [
-        "ex-020"
-      ],
-      "muscles": [
-        "cuádriceps",
-        "glúteo"
-      ],
-      "restrictions": [
-        "dolor rodilla"
-      ],
-      "tags": [
-        "peso_corporal",
-        "piernas"
-      ]
+      "instructions": ["Da un paso adelante", "Baja la rodilla trasera"],
+      "variantIds": ["ex-020"],
+      "muscles": ["cuádriceps", "glúteo"],
+      "restrictions": ["dolor rodilla"],
+      "tags": ["peso_corporal", "piernas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-020",
       "name": "Zancada con mancuernas",
       "alias": "Dumbbell lunge",
       "groupMain": "cuadriceps",
-      "groupsSecondary": [
-        "gluteos"
-      ],
+      "groupsSecondary": ["gluteos"],
       "equipment": "mancuernas",
       "level": "intermedio",
       "pattern": "squat",
       "description": "Zancada sosteniendo mancuernas",
-      "instructions": [
-        "Mancuernas en manos",
-        "Da un paso adelante",
-        "Baja la rodilla trasera"
-      ],
-      "variantIds": [
-        "ex-019"
-      ],
-      "muscles": [
-        "cuádriceps",
-        "glúteo"
-      ],
-      "restrictions": [
-        "dolor rodilla"
-      ],
-      "tags": [
-        "hipertrofia",
-        "piernas"
-      ]
+      "instructions": ["Mancuernas en manos", "Da un paso adelante", "Baja la rodilla trasera"],
+      "variantIds": ["ex-019"],
+      "muscles": ["cuádriceps", "glúteo"],
+      "restrictions": ["dolor rodilla"],
+      "tags": ["hipertrofia", "piernas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-021",
@@ -560,20 +370,13 @@
       "level": "principiante",
       "pattern": "push",
       "description": "Elevación de talones de pie",
-      "instructions": [
-        "Párate derecho",
-        "Levántate sobre las puntas de los pies"
-      ],
+      "instructions": ["Párate derecho", "Levántate sobre las puntas de los pies"],
       "variantIds": [],
-      "muscles": [
-        "gastrocnemio",
-        "sóleo"
-      ],
+      "muscles": ["gastrocnemio", "sóleo"],
       "restrictions": [],
-      "tags": [
-        "peso_corporal",
-        "piernas"
-      ]
+      "tags": ["peso_corporal", "piernas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-022",
@@ -585,21 +388,13 @@
       "level": "principiante",
       "pattern": "hinge",
       "description": "Curl de piernas sentado en máquina",
-      "instructions": [
-        "Siéntate en máquina",
-        "Flexiona rodillas llevando talones al glúteo"
-      ],
+      "instructions": ["Siéntate en máquina", "Flexiona rodillas llevando talones al glúteo"],
       "variantIds": [],
-      "muscles": [
-        "isquios"
-      ],
-      "restrictions": [
-        "dolor rodilla"
-      ],
-      "tags": [
-        "maquina",
-        "piernas"
-      ]
+      "muscles": ["isquios"],
+      "restrictions": ["dolor rodilla"],
+      "tags": ["maquina", "piernas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-023",
@@ -611,49 +406,31 @@
       "level": "principiante",
       "pattern": "squat",
       "description": "Extensión de piernas en máquina",
-      "instructions": [
-        "Siéntate",
-        "Extiende rodillas contra la resistencia"
-      ],
+      "instructions": ["Siéntate", "Extiende rodillas contra la resistencia"],
       "variantIds": [],
-      "muscles": [
-        "cuádriceps"
-      ],
-      "restrictions": [
-        "dolor rodilla"
-      ],
-      "tags": [
-        "maquina",
-        "piernas"
-      ]
+      "muscles": ["cuádriceps"],
+      "restrictions": ["dolor rodilla"],
+      "tags": ["maquina", "piernas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-024",
       "name": "Hip thrust",
       "alias": "Hip thrust",
       "groupMain": "gluteos",
-      "groupsSecondary": [
-        "femorales"
-      ],
+      "groupsSecondary": ["femorales"],
       "equipment": "barra",
       "level": "intermedio",
       "pattern": "hinge",
       "description": "Elevación de cadera con barra sobre las caderas",
-      "instructions": [
-        "Apoya espalda en banca",
-        "Barra sobre caderas",
-        "Elevá las caderas"
-      ],
+      "instructions": ["Apoya espalda en banca", "Barra sobre caderas", "Elevá las caderas"],
       "variantIds": [],
-      "muscles": [
-        "glúteo",
-        "isquios"
-      ],
+      "muscles": ["glúteo", "isquios"],
       "restrictions": [],
-      "tags": [
-        "fuerza",
-        "gluteos"
-      ]
+      "tags": ["fuerza", "gluteos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-025",
@@ -665,20 +442,13 @@
       "level": "principiante",
       "pattern": "core",
       "description": "Plancha estática para core",
-      "instructions": [
-        "Apoya antebrazos y puntas de pies",
-        "Mantén el cuerpo recto"
-      ],
+      "instructions": ["Apoya antebrazos y puntas de pies", "Mantén el cuerpo recto"],
       "variantIds": [],
-      "muscles": [
-        "abdominales",
-        "core"
-      ],
+      "muscles": ["abdominales", "core"],
       "restrictions": [],
-      "tags": [
-        "peso_corporal",
-        "core"
-      ]
+      "tags": ["peso_corporal", "core"],
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-026",
@@ -690,55 +460,38 @@
       "level": "principiante",
       "pattern": "core",
       "description": "Contracción abdominal tumbado",
-      "instructions": [
-        "Tumbado, rodillas flexionadas",
-        "Levanta hombros del suelo"
-      ],
+      "instructions": ["Tumbado, rodillas flexionadas", "Levanta hombros del suelo"],
       "variantIds": [],
-      "muscles": [
-        "abdominales"
-      ],
+      "muscles": ["abdominales"],
       "restrictions": [],
-      "tags": [
-        "peso_corporal",
-        "core"
-      ]
+      "tags": ["peso_corporal", "core"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-027",
       "name": "Face pull",
       "alias": "Face pull",
       "groupMain": "hombros",
-      "groupsSecondary": [
-        "espalda"
-      ],
+      "groupsSecondary": ["espalda"],
       "equipment": "polea",
       "level": "principiante",
       "pattern": "pull",
       "description": "Jalón hacia la cara con polea y cuerda",
-      "instructions": [
-        "Agarra la cuerda de la polea",
-        "Jala hacia la frente, abriendo codos"
-      ],
+      "instructions": ["Agarra la cuerda de la polea", "Jala hacia la frente, abriendo codos"],
       "variantIds": [],
-      "muscles": [
-        "deltoide posterior",
-        "trapecios"
-      ],
+      "muscles": ["deltoide posterior", "trapecios"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia",
-        "hombros"
-      ]
+      "tags": ["hipertrofia", "hombros"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-028",
       "name": "Pullover con mancuerna",
       "alias": "Dumbbell pullover",
       "groupMain": "pecho",
-      "groupsSecondary": [
-        "espalda"
-      ],
+      "groupsSecondary": ["espalda"],
       "equipment": "mancuernas",
       "level": "intermedio",
       "pattern": "push",
@@ -749,78 +502,47 @@
         "Lleva los brazos atrás sobre la cabeza"
       ],
       "variantIds": [],
-      "muscles": [
-        "pectoral mayor",
-        "dorsal"
-      ],
+      "muscles": ["pectoral mayor", "dorsal"],
       "restrictions": [],
-      "tags": [
-        "hipertrofia"
-      ]
+      "tags": ["hipertrofia"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-029",
       "name": "Caminata del granjero",
       "alias": "Farmer's walk",
       "groupMain": "core",
-      "groupsSecondary": [
-        "brazos",
-        "trapezius"
-      ],
+      "groupsSecondary": ["brazos", "trapezius"],
       "equipment": "mancuernas",
       "level": "intermedio",
       "pattern": "core",
       "description": "Caminata sosteniendo pesas en cada mano",
-      "instructions": [
-        "Pesa en cada mano",
-        "Camina manteniendo postura erguida"
-      ],
+      "instructions": ["Pesa en cada mano", "Camina manteniendo postura erguida"],
       "variantIds": [],
-      "muscles": [
-        "core",
-        "antebrazos",
-        "trapecios"
-      ],
+      "muscles": ["core", "antebrazos", "trapecios"],
       "restrictions": [],
-      "tags": [
-        "fuerza",
-        "core"
-      ]
+      "tags": ["fuerza", "core"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-030",
       "name": "Burpee",
       "alias": "Burpee",
       "groupMain": "cardio",
-      "groupsSecondary": [
-        "pecho",
-        "cuadriceps"
-      ],
+      "groupsSecondary": ["pecho", "cuadriceps"],
       "equipment": "peso_corporal",
       "level": "intermedio",
       "pattern": "cardio",
       "description": "Burpee completo con flexión y salto",
-      "instructions": [
-        "De pie",
-        "Baja a plancha",
-        "Haz una flexión",
-        "Salta hacia arriba"
-      ],
+      "instructions": ["De pie", "Baja a plancha", "Haz una flexión", "Salta hacia arriba"],
       "variantIds": [],
-      "muscles": [
-        "pecho",
-        "cuádriceps",
-        "deltoide",
-        "core"
-      ],
-      "restrictions": [
-        "dolor rodilla",
-        "dolor muñeca"
-      ],
-      "tags": [
-        "cardio",
-        "peso_corporal"
-      ]
+      "muscles": ["pecho", "cuádriceps", "deltoide", "core"],
+      "restrictions": ["dolor rodilla", "dolor muñeca"],
+      "tags": ["cardio", "peso_corporal"],
+      "measurementModes": ["DURATION", "REPS"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-031",
@@ -832,19 +554,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de cuádriceps de pie",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "cuádriceps"
-      ],
+      "muscles": ["cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "cuadriceps"
-      ]
+      "tags": ["stretching", "cuadriceps"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-032",
@@ -856,19 +572,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de isquiotibiales sentado",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "isquios"
-      ],
+      "muscles": ["isquios"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "femorales"
-      ]
+      "tags": ["stretching", "femorales"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-033",
@@ -880,19 +590,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de glúteos en el suelo",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "glúteo"
-      ],
+      "muscles": ["glúteo"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "gluteos"
-      ]
+      "tags": ["stretching", "gluteos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-034",
@@ -904,19 +608,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de pecho en marco de puerta",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "pectoral mayor"
-      ],
+      "muscles": ["pectoral mayor"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "pecho"
-      ]
+      "tags": ["stretching", "pecho"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-035",
@@ -928,19 +626,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de espalda en gato-vaca",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "dorsal"
-      ],
+      "muscles": ["dorsal"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "espalda"
-      ]
+      "tags": ["stretching", "espalda"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-036",
@@ -952,19 +644,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de hombros cruzado",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "deltoide"
-      ],
+      "muscles": ["deltoide"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "hombros"
-      ]
+      "tags": ["stretching", "hombros"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-037",
@@ -976,19 +662,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de bíceps contra pared",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "bíceps"
-      ],
+      "muscles": ["bíceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "brazos"
-      ]
+      "tags": ["stretching", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-038",
@@ -1000,19 +680,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de tríceps sobre la cabeza",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "tríceps"
-      ],
+      "muscles": ["tríceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "brazos"
-      ]
+      "tags": ["stretching", "brazos"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-039",
@@ -1024,19 +698,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de abdomen en cobra",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "abdominales"
-      ],
+      "muscles": ["abdominales"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "abdomen"
-      ]
+      "tags": ["stretching", "abdomen"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-040",
@@ -1048,47 +716,31 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de pantorrilla contra pared",
-      "instructions": [
-        "Mantener 20-30 segundos",
-        "Respirar de forma controlada"
-      ],
+      "instructions": ["Mantener 20-30 segundos", "Respirar de forma controlada"],
       "variantIds": [],
-      "muscles": [
-        "gastrocnemio"
-      ],
+      "muscles": ["gastrocnemio"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "pantorrillas"
-      ]
+      "tags": ["stretching", "pantorrillas"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-041",
       "name": "Calentamiento dinámico de cadera",
       "alias": "Hip circles",
       "groupMain": "gluteos",
-      "groupsSecondary": [
-        "cuadriceps"
-      ],
+      "groupsSecondary": ["cuadriceps"],
       "equipment": "peso_corporal",
       "level": "principiante",
       "pattern": "mobilization",
       "description": "Círculos de cadera para calentar",
-      "instructions": [
-        "Pies a la anchura de hombros",
-        "Círculos lentos de cadera"
-      ],
+      "instructions": ["Pies a la anchura de hombros", "Círculos lentos de cadera"],
       "variantIds": [],
-      "muscles": [
-        "glúteo",
-        "cuádriceps"
-      ],
+      "muscles": ["glúteo", "cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "movilidad",
-        "calentamiento"
-      ]
+      "tags": ["stretching", "movilidad", "calentamiento"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-042",
@@ -1100,25 +752,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de cuádriceps con banda elástica",
-      "instructions": [
-        "Coloca la banda en el tobillo",
-        "Tira hacia glúteo suavemente"
-      ],
+      "instructions": ["Coloca la banda en el tobillo", "Tira hacia glúteo suavemente"],
       "variantIds": [],
-      "muscles": [
-        "cuádriceps"
-      ],
+      "muscles": ["cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "i",
-        "e",
-        "r",
-        "n",
-        "a",
-        "s"
-      ]
+      "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-043",
@@ -1130,25 +770,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de isquios sobre pelota",
-      "instructions": [
-        "Siéntate sobre pelota",
-        "Extiende una pierna"
-      ],
+      "instructions": ["Siéntate sobre pelota", "Extiende una pierna"],
       "variantIds": [],
-      "muscles": [
-        "isquios"
-      ],
+      "muscles": ["isquios"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "i",
-        "e",
-        "r",
-        "n",
-        "a",
-        "s"
-      ]
+      "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-044",
@@ -1160,25 +788,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de pantorrilla contra pared",
-      "instructions": [
-        "Manos en pared",
-        "Talón al suelo"
-      ],
+      "instructions": ["Manos en pared", "Talón al suelo"],
       "variantIds": [],
-      "muscles": [
-        "gastrocnemio"
-      ],
+      "muscles": ["gastrocnemio"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "i",
-        "e",
-        "r",
-        "n",
-        "a",
-        "s"
-      ]
+      "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-045",
@@ -1190,26 +806,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Movilidad de cadera con banda",
-      "instructions": [
-        "Banda en muslo",
-        "Rotaciones controladas"
-      ],
+      "instructions": ["Banda en muslo", "Rotaciones controladas"],
       "variantIds": [],
-      "muscles": [
-        "glúteo",
-        "cuádriceps"
-      ],
+      "muscles": ["glúteo", "cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "i",
-        "e",
-        "r",
-        "n",
-        "a",
-        "s"
-      ]
+      "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-046",
@@ -1221,25 +824,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de aductores sentado",
-      "instructions": [
-        "Piernas abiertas",
-        "Inclina torso"
-      ],
+      "instructions": ["Piernas abiertas", "Inclina torso"],
       "variantIds": [],
-      "muscles": [
-        "aductores"
-      ],
+      "muscles": ["aductores"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "i",
-        "e",
-        "r",
-        "n",
-        "a",
-        "s"
-      ]
+      "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-047",
@@ -1251,23 +842,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de pecho con banda",
-      "instructions": [
-        "Banda detrás de espalda",
-        "Abre brazos"
-      ],
+      "instructions": ["Banda detrás de espalda", "Abre brazos"],
       "variantIds": [],
-      "muscles": [
-        "pectoral mayor"
-      ],
+      "muscles": ["pectoral mayor"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "e",
-        "c",
-        "h",
-        "o"
-      ]
+      "tags": ["stretching", "p", "e", "c", "h", "o"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-048",
@@ -1279,23 +860,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de pecho en marco de puerta",
-      "instructions": [
-        "Brazo en marco",
-        "Rota torso"
-      ],
+      "instructions": ["Brazo en marco", "Rota torso"],
       "variantIds": [],
-      "muscles": [
-        "pectoral mayor"
-      ],
+      "muscles": ["pectoral mayor"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "e",
-        "c",
-        "h",
-        "o"
-      ]
+      "tags": ["stretching", "p", "e", "c", "h", "o"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-049",
@@ -1307,24 +878,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Movilidad torácica con rodillo",
-      "instructions": [
-        "Rodillo bajo escápulas",
-        "Extiende espalda"
-      ],
+      "instructions": ["Rodillo bajo escápulas", "Extiende espalda"],
       "variantIds": [],
-      "muscles": [
-        "dorsal",
-        "trapecios"
-      ],
+      "muscles": ["dorsal", "trapecios"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "p",
-        "e",
-        "c",
-        "h",
-        "o"
-      ]
+      "tags": ["stretching", "p", "e", "c", "h", "o"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-050",
@@ -1336,25 +896,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de dorsal con banda",
-      "instructions": [
-        "Banda en barra",
-        "Inclina torso"
-      ],
+      "instructions": ["Banda en barra", "Inclina torso"],
       "variantIds": [],
-      "muscles": [
-        "dorsal"
-      ],
+      "muscles": ["dorsal"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "e",
-        "s",
-        "p",
-        "a",
-        "l",
-        "d",
-        "a"
-      ]
+      "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-051",
@@ -1366,26 +914,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Movilidad de columna gato-vaca",
-      "instructions": [
-        "A cuatro patas",
-        "Arquea y redondea"
-      ],
+      "instructions": ["A cuatro patas", "Arquea y redondea"],
       "variantIds": [],
-      "muscles": [
-        "dorsal",
-        "core"
-      ],
+      "muscles": ["dorsal", "core"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "e",
-        "s",
-        "p",
-        "a",
-        "l",
-        "d",
-        "a"
-      ]
+      "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-052",
@@ -1397,25 +932,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de trapecios",
-      "instructions": [
-        "Inclina cabeza lateral",
-        "Mano opuesta"
-      ],
+      "instructions": ["Inclina cabeza lateral", "Mano opuesta"],
       "variantIds": [],
-      "muscles": [
-        "trapecios"
-      ],
+      "muscles": ["trapecios"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "e",
-        "s",
-        "p",
-        "a",
-        "l",
-        "d",
-        "a"
-      ]
+      "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-053",
@@ -1427,25 +950,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de hombros con banda",
-      "instructions": [
-        "Banda detrás",
-        "Brazo extendido"
-      ],
+      "instructions": ["Banda detrás", "Brazo extendido"],
       "variantIds": [],
-      "muscles": [
-        "deltoide"
-      ],
+      "muscles": ["deltoide"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "h",
-        "o",
-        "m",
-        "b",
-        "r",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-054",
@@ -1457,26 +968,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Movilidad de hombros con pelota",
-      "instructions": [
-        "Pelota en pared",
-        "Rotaciones"
-      ],
+      "instructions": ["Pelota en pared", "Rotaciones"],
       "variantIds": [],
-      "muscles": [
-        "deltoide",
-        "manguito rotador"
-      ],
+      "muscles": ["deltoide", "manguito rotador"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "h",
-        "o",
-        "m",
-        "b",
-        "r",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-055",
@@ -1488,25 +986,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento cruzado de hombros",
-      "instructions": [
-        "Brazo cruzado",
-        "Tira con mano opuesta"
-      ],
+      "instructions": ["Brazo cruzado", "Tira con mano opuesta"],
       "variantIds": [],
-      "muscles": [
-        "deltoide posterior"
-      ],
+      "muscles": ["deltoide posterior"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "h",
-        "o",
-        "m",
-        "b",
-        "r",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-056",
@@ -1518,24 +1004,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de bíceps contra pared",
-      "instructions": [
-        "Mano en pared",
-        "Rota torso"
-      ],
+      "instructions": ["Mano en pared", "Rota torso"],
       "variantIds": [],
-      "muscles": [
-        "bíceps"
-      ],
+      "muscles": ["bíceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "b",
-        "r",
-        "a",
-        "z",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-057",
@@ -1547,24 +1022,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de tríceps sobre la cabeza",
-      "instructions": [
-        "Brazo flexionado",
-        "Tira codo"
-      ],
+      "instructions": ["Brazo flexionado", "Tira codo"],
       "variantIds": [],
-      "muscles": [
-        "tríceps"
-      ],
+      "muscles": ["tríceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "b",
-        "r",
-        "a",
-        "z",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-058",
@@ -1576,24 +1040,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de antebrazos",
-      "instructions": [
-        "Muñeca flexionada",
-        "Tira dedos"
-      ],
+      "instructions": ["Muñeca flexionada", "Tira dedos"],
       "variantIds": [],
-      "muscles": [
-        "antebrazos"
-      ],
+      "muscles": ["antebrazos"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "b",
-        "r",
-        "a",
-        "z",
-        "o",
-        "s"
-      ]
+      "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-059",
@@ -1605,22 +1058,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento abdominal en cobra",
-      "instructions": [
-        "Boca abajo",
-        "Extiende brazos"
-      ],
+      "instructions": ["Boca abajo", "Extiende brazos"],
       "variantIds": [],
-      "muscles": [
-        "abdominales"
-      ],
+      "muscles": ["abdominales"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "c",
-        "o",
-        "r",
-        "e"
-      ]
+      "tags": ["stretching", "c", "o", "r", "e"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-060",
@@ -1632,22 +1076,13 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Estiramiento de oblicuos de pie",
-      "instructions": [
-        "Brazo sobre cabeza",
-        "Inclina lateral"
-      ],
+      "instructions": ["Brazo sobre cabeza", "Inclina lateral"],
       "variantIds": [],
-      "muscles": [
-        "oblicuos"
-      ],
+      "muscles": ["oblicuos"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "c",
-        "o",
-        "r",
-        "e"
-      ]
+      "tags": ["stretching", "c", "o", "r", "e"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
     },
     {
       "id": "ex-061",
@@ -1659,23 +1094,35 @@
       "level": "principiante",
       "pattern": "stretch",
       "description": "Movilidad de columna con rodillo",
+      "instructions": ["Rodillo en espalda", "Rotaciones suaves"],
+      "variantIds": [],
+      "muscles": ["core", "dorsal"],
+      "restrictions": [],
+      "tags": ["stretching", "c", "o", "r", "e"],
+      "measurementModes": ["WEIGHT_REPS"],
+      "defaultMeasurementMode": "WEIGHT_REPS"
+    },
+    {
+      "id": "ex-jumping-jacks",
+      "name": "Jumping Jacks",
+      "alias": "Saltos tijera",
+      "groupMain": "cardio",
+      "groupsSecondary": [],
+      "equipment": "peso_corporal",
+      "level": "principiante",
+      "pattern": "cardio",
+      "description": "Saltos tijera: abrir y cerrar piernas y brazos alternando.",
       "instructions": [
-        "Rodillo en espalda",
-        "Rotaciones suaves"
+        "De pie",
+        "Saltar separando piernas y brazos",
+        "Saltar volviendo a la posición inicial"
       ],
       "variantIds": [],
-      "muscles": [
-        "core",
-        "dorsal"
-      ],
+      "muscles": ["core", "cuádriceps"],
       "restrictions": [],
-      "tags": [
-        "stretching",
-        "c",
-        "o",
-        "r",
-        "e"
-      ]
+      "tags": ["cardio", "peso_corporal"],
+      "measurementModes": ["DURATION", "REPS"],
+      "defaultMeasurementMode": "REPS"
     }
   ]
 }

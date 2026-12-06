@@ -173,7 +173,17 @@ export interface PlannedExerciseInput {
   rir?: number;
   rpe?: number;
   notes?: string;
-  plannedSets?: Array<{ order: number; reps: number; weight: number | null; setType?: SetType }>;
+  plannedSets?: Array<{
+    order: number;
+    reps: number;
+    weight: number | null;
+    setType?: SetType;
+    targetDurationSec?: number;
+  }>;
+  /** P1: modalidad seleccionada. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
   /** Superserie (aditivo): id del bloque y orden dentro de él. */
   supersetId?: string | null;
   supersetOrder?: number | null;
@@ -239,12 +249,14 @@ export async function createSession(input: {
             reps: s.reps,
             weight: s.weight ?? null,
             setType: s.setType ?? resolveSetType(p.seriesType),
+            targetDurationSec: (s as { targetDurationSec?: number }).targetDurationSec,
           }))
         : Array.from({ length: p.sets }, (_, k) => ({
             order: k + 1,
             reps: p.reps,
             weight: p.weight ?? null,
             setType: resolveSetType(p.seriesType) as SetType,
+            targetDurationSec: (p as { targetDurationSec?: number }).targetDurationSec,
           }));
     const se: SessionExercise = {
       sessionExerciseId: uuid(),
@@ -269,6 +281,7 @@ export async function createSession(input: {
       notes: p.notes,
       supersetId: p.supersetId ?? null,
       supersetOrder: p.supersetOrder ?? null,
+      measurementMode: p.measurementMode,
       createdAt: now,
       updatedAt: now,
     };
@@ -904,7 +917,15 @@ export interface ActiveSession {
     rpe?: number;
     notes?: string;
     /** Plan por serie (reps/weight propios de cada serie) si la rutina lo define. */
-    plannedSets?: Array<{ order: number; reps: number; weight: number | null; setType?: SetType }>;
+    plannedSets?: Array<{
+      order: number;
+      reps: number;
+      weight: number | null;
+      setType?: SetType;
+      targetDurationSec?: number;
+    }>;
+    /** P1: modalidad seleccionada. */
+    measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
     /** Superserie (aditivo): bloque y orden dentro del bloque. */
     supersetId?: string | null;
     supersetOrder?: number | null;
