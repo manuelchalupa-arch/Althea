@@ -7,7 +7,6 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signInWithRedirect,
   updateProfile,
   type User,
 } from 'firebase/auth';
@@ -16,58 +15,35 @@ let googleRedirectResult: Promise<User | null> | null = null;
 
 export function completeGoogleRedirect(): Promise<User | null> {
   if (!googleRedirectResult) {
-    googleRedirectResult = getRedirectResult(firebaseAuth())
-      .then(cred => {
+    googleRedirectResult = (async () => {
+      await authPersistenceReady();
+      try {
+        const cred = await getRedirectResult(firebaseAuth());
         if (!cred?.user) {
           return null;
         }
         setOfflineMode(false);
         return cred.user;
-      })
-      .catch((e: any) => {
-        throw new Error(toMessage(e?.code || '', 'No se pudo iniciar sesión con Google.'));
-      });
+      } catch {
+        // `auth/missing-initial-state` no implica una sesión; no bloquea el login.
+        googleRedirectResult = null;
+        return null;
+      }
+    })();
   }
   return googleRedirectResult;
-}
-
-function shouldUseRedirectForGoogle(): boolean {
-  if (typeof navigator === 'undefined') {
-    return false;
-  }
-  const ua = navigator.userAgent || '';
-  const mobile =
-    /iP(hone|ad|od)|Android/i.test(ua) ||
-    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  const standalone =
-    window.matchMedia?.('(display-mode: standalone)')?.matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  return mobile || standalone;
 }
 
 export async function signInWithGoogle(): Promise<User | null> {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   await authPersistenceReady();
-  if (shouldUseRedirectForGoogle()) {
-    await signInWithRedirect(firebaseAuth(), provider);
-    return null;
-  }
   try {
     const cred = await signInWithPopup(firebaseAuth(), provider);
     setOfflineMode(false);
     return cred.user;
   } catch (e: any) {
-    const code = e?.code || '';
-    if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment' ||
-      code === 'auth/cancelled-popup-request'
-    ) {
-      await signInWithRedirect(firebaseAuth(), provider);
-      return null;
-    }
-    throw new Error(toMessage(code, 'No se pudo iniciar sesi?n con Google.'));
+    throw new Error(toMessage(e?.code || '', 'No se pudo iniciar sesión con Google.'));
   }
 }
 
