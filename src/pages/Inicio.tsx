@@ -949,7 +949,7 @@ export default function Inicio() {
               <button
                 onClick={() => setShowCalendarPopover(!showCalendarPopover)}
                 aria-label="Ver la semana"
-                className="flex-1 lg:flex-none flex items-center justify-center gap-1.5 px-2 py-1.5 min-h-[44px] min-w-0 rounded-xl bg-surface-container border border-outline-variant/40 text-body-sm text-on-surface hover:border-primary/40 transition-colors cursor-pointer"
+                className="flex-1 lg:flex-none flex items-center justify-center gap-1.5 px-2 py-1.5 min-h-[44px] min-w-[44px] rounded-xl bg-surface-container border border-outline-variant/40 text-body-sm text-on-surface hover:border-primary/40 transition-colors cursor-pointer"
               >
                 <SemanticIcon
                   name="date_range"

@@ -28,7 +28,10 @@ import('@/services/training/migrate')
   .catch(() => {});
 // Registro manual del SW (injectRegister: false): un SW nuevo espera y solo
 // se activa al presionar el botón ⟳ del encabezado. Sin recargas automáticas.
-if ('serviceWorker' in navigator) {
+// `/sw.js` solo existe en el build (vite-plugin-pwa); en `vite dev` no hay SW
+// y `/sw.js` cae al fallback SPA (`index.html` `text/html` → error MIME).
+// Registrar solo en producción; no afecta sesión/datos (registro ya `.catch`).
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {});
   });
