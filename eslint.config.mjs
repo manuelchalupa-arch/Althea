@@ -1,5 +1,5 @@
 export default [
-  { ignores: ['dist/', 'node_modules/', '*.config.*', '*.d.ts', '*.wasm', 'public/', 'worker/', 'ALTHEA_VISUAL_SYSTEM_FINAL/'] },
+  { ignores: ['dist/', 'node_modules/', '*.config.*', '*.d.ts', '*.wasm', 'public/', 'worker/', 'functions/', 'functions/node_modules/', 'ALTHEA_VISUAL_SYSTEM_FINAL/'] },
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: {
