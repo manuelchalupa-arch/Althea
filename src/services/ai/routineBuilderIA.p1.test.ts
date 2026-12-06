@@ -283,6 +283,41 @@ describe('P1 IA — integrales: las tres modalidades en todo el flujo', () => {
     expect(prompt.toLowerCase()).toContain('modalidad');
   });
 
+  it('entrenamiento P1: system + prompt exigen protocolo de medición por ejercicio y prohíben emitir textos de error', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        okResponse(aiPayload([{ exId: 'pectorals/ex0', sets: 3, reps: 10, weight: 0 }]))
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    await generateRoutineWithAI(wants());
+    const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string);
+    const system = body.messages[0].content as string;
+    const prompt = body.messages[1].content as string;
+    // protocolo por ejercicio en el system
+    for (const s of [
+      'WEIGHT_REPS',
+      'REPS',
+      'DURATION',
+      'modeContext',
+      'measurementMode',
+      'targetDurationSec',
+      'targetWeightKg',
+      'targetReps',
+    ]) {
+      expect(system).toContain(s);
+    }
+    // no emitir errores/Firebase ni romper JSON; canónico del catálogo manda; no inventar
+    expect(system).toMatch(/no emitas/i);
+    expect(system).toMatch(/auth\/missing-initial-state/);
+    expect(system).toMatch(/JSON/i);
+    expect(system.toLowerCase()).toContain('canónico');
+    // regla 3 contradictoria ('poné 0' siempre) reemplazada por protocolo por modo
+    expect(prompt).not.toContain('Calculá cargas según historial. Si no hay historial, poné 0.');
+    expect(prompt).toContain('WEIGHT_REPS');
+    expect(prompt.toLowerCase()).toContain('sin peso');
+  });
+
   it('ejercicios agregados por fillDay / ensureIncludes / applyRequestedSequence / applySessionPreparation conservan modalidad (req 5)', async () => {
     // cardio para la secuencia + applySessionPreparation
     CATALOG['cardio'] = Array.from({ length: 4 }, (_, i) =>

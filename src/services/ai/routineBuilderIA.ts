@@ -1947,7 +1947,7 @@ ${exLines}
 INSTRUCCIONES:
 1. Elegí ejercicios SOLO de la lista anterior. Usá el ID exacto. Nunca inventes IDs.
 2. Respetá equipo, lesiones, exclusiones e inclusiones del pedido.
-3. Calculá cargas según historial. Si no hay historial, poné 0.
+3. Cargas SOLO en WEIGHT_REPS: calculá targetWeightKg/weight según historial; si no hay historial poné 0. REPS: sin peso. DURATION: targetDurationSec, sin peso ni reps. Respetá el protocolo de medición (modeContext) de cada ejercicio; no inventes valores.
 4. Generá exactamente ${days} días de entrenamiento. Si el pedido pide un split, respetalo.
 5. No repitas el mismo ejercicio dentro del día. Entre días, evitá repetir el mismo ID si hay alternativa del mismo grupo muscular.
 6. Distribuí el volumen según las prioridades y el tiempo disponible.
@@ -2074,7 +2074,14 @@ async function callAi(prompt: string): Promise<string> {
         {
           role: 'system',
           content:
-            'Eres un entrenador personal. Respondes SOLO con JSON valido, nada de texto explicativo.',
+            'Eres un entrenador personal. Respondes SOLO con JSON valido, nada de texto explicativo. ' +
+            'Nunca emitas mensajes de error, codigos Firebase/auth (p. ej. "auth/missing-initial-state") ni texto fuera del JSON; si no podés cumplir, respondé JSON valido. ' +
+            'PROTOCOLO DE MEDICION POR EJERCICIO (Medicion P1): respetá el modeContext del ejercicio del catálogo; ' +
+            'measurementMode canónico del catálogo manda y no podés alterarlo; elegí measurementMode solo dentro de measurementModes; ' +
+            'no inventes valores ausentes ni mezcles campos de modos distintos; no emitas series incompatibles con la modalidad; ' +
+            'WEIGHT_REPS → emití targetWeightKg (número finito >=0; 0 si no hay historial) + targetReps (entero >0) [alias reps + weight]; sin durationMin ni targetDurationSec; ' +
+            'REPS → emití targetReps (entero >0) [alias reps]; sin targetWeightKg/weight ni duración; ' +
+            'DURATION → emití targetDurationSec (número finito >0 en segundos); sin targetWeightKg/weight ni reps/targetReps; no inventes durationMin.',
         },
         { role: 'user', content: prompt },
       ],
