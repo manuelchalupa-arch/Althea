@@ -21,6 +21,7 @@ import {
   IconUtensils,
   IconWater,
 } from '@/components/brand/FitnessIcons';
+import InstallAppButton from '@/components/install/InstallAppButton';
 import { DataOwnership } from '@/components/profile/DataOwnership';
 import { LogoutSyncBlockedModal } from '@/components/sync/LogoutSyncBlockedModal';
 import { SyncStatusCard } from '@/components/sync/SyncStatusCard';
@@ -1640,6 +1641,60 @@ export default function Perfil() {
         </div>
       </Section>
 
+      {/* ═══ 3 ACCIONES (al fondo, debajo de Preferencias; mismos tamaños, alineados) ═══ */}
+      <div role="group" aria-label="Acciones" className="grid grid-cols-3 gap-2 pt-2">
+        {(() => {
+          const ctaClass =
+            'min-h-[48px] w-full rounded-lg border border-outline-variant bg-surface-container px-2 font-label-caps text-[10px] font-bold uppercase tracking-widest text-on-surface truncate transition-colors hover:border-primary disabled:opacity-50';
+          return (
+            <>
+              <button
+                type="button"
+                aria-label="Restaurar de fábrica: borrar todos los datos salvo los del onboarding"
+                className={ctaClass}
+                onClick={async () => {
+                  const confirmed = window.confirm(
+                    'RESTAURACIÓN DE FÁBRICA\n\nSe borrarán TODOS los datos de la app (rutinas, historial, progreso, preferencias, etc.), salvo lo generado en el onboarding. No se puede deshacer.\n\n¿Continuar?'
+                  );
+                  if (!confirmed) {
+                    return;
+                  }
+                  try {
+                    const { factoryResetKeepOnboarding } =
+                      await import('@/services/storage/factoryReset');
+                    await factoryResetKeepOnboarding();
+                    window.location.assign('/rutina?first=1');
+                  } catch (e) {
+                    window.alert(
+                      e instanceof Error ? e.message : 'No se pudo restaurar de fábrica.'
+                    );
+                  }
+                }}
+              >
+                Borrar datos
+              </button>
+              <button
+                type="button"
+                aria-label="Activar notificaciones"
+                className={ctaClass}
+                disabled={notifPerm === 'granted'}
+                onClick={async () => {
+                  const permission = await requestPermission();
+                  setNotifPerm(permission);
+                }}
+              >
+                Notificaciones
+              </button>
+              <InstallAppButton
+                className={`${ctaClass} inline-flex items-center justify-center gap-1`}
+                label="Instalar app"
+                ariaLabel="Instalar aplicación"
+                hideWhenInstalled={false}
+              />
+            </>
+          );
+        })()}
+      </div>
       {/* ═══ SINCRONIZACIÓN ═══ */}
       <SyncStatusCard />
 

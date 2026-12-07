@@ -89,7 +89,23 @@ function InstallHelp({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function InstallAppButton() {
+export interface InstallAppButtonProps {
+  /** Estilo propio (p. ej. botonera); sin valor usa el estilo original. */
+  className?: string;
+  /** Texto del botón; sin valor "Instalar app". */
+  label?: string;
+  /** aria-label; sin valor "Instalar aplicación". */
+  ariaLabel?: string;
+  /** Si ya está instalada: `true` (default) oculta; `false` renderiza desactivado. */
+  hideWhenInstalled?: boolean;
+}
+
+function InstallAppButton({
+  className,
+  label = 'Instalar app',
+  ariaLabel = 'Instalar aplicación',
+  hideWhenInstalled = true,
+}: InstallAppButtonProps = {}) {
   const [installed, setInstalled] = useState(() => isAppInstalled() || isStandaloneMode());
   const [showHelp, setShowHelp] = useState(false);
 
@@ -99,8 +115,26 @@ export default function InstallAppButton() {
     return () => window.removeEventListener('appinstalled', onInstalled);
   }, []);
 
+  const buttonClassName =
+    className ??
+    'ml-auto shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-gradient-to-r from-primary to-secondary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shadow-md active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60';
+
   if (installed) {
-    return null;
+    if (hideWhenInstalled) {
+      return null;
+    }
+    return (
+      <button
+        type="button"
+        disabled
+        aria-label={ariaLabel}
+        title="Aplicación instalada"
+        className={`${buttonClassName} disabled:opacity-50`.trim()}
+      >
+        <Download size={15} aria-hidden />
+        {label}
+      </button>
+    );
   }
 
   const handleInstall = async () => {
@@ -128,13 +162,15 @@ export default function InstallAppButton() {
         onClick={() => {
           void handleInstall();
         }}
-        aria-label="Instalar aplicación"
-        className="ml-auto shrink-0 inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-full bg-gradient-to-r from-primary to-secondary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shadow-md active:scale-95 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+        aria-label={ariaLabel}
+        className={buttonClassName}
       >
         <Download size={15} aria-hidden />
-        Instalar app
+        {label}
       </button>
       {showHelp && <InstallHelp onClose={() => setShowHelp(false)} />}
     </>
   );
 }
+
+export default InstallAppButton;
