@@ -1261,7 +1261,7 @@ export default function Entrenar() {
     setIdx: number,
     w: number | null,
     r: number,
-    neg?: { reps: number; weight: number },
+    _neg?: { reps: number; weight: number }, // serie negativa retirada por el momento
     obs?: string,
     loadText?: string,
     modeR?: boolean,
@@ -1270,18 +1270,18 @@ export default function Entrenar() {
     if (!cur || !session) {
       return false;
     }
+    // Descanso corriendo: no se confirma ninguna serie (ni OK ni omitir); sólo
+    // se pueden editar reps/peso/duración de la próxima serie pendiente.
+    if (restLocked) {
+      return false;
+    }
     const seId = seIdByIndex[current] || cur.seId;
     if (!seId) {
       setFinishError('Sin SessionExercise para este ejercicio: recargá la pestaña.');
       return false;
     }
-    const {
-      confirmSetRecord,
-      saveNegatives,
-      saveExerciseObservation,
-      updateSession,
-      getSetRecords,
-    } = await import('@/services/training/sessionStore');
+    const { confirmSetRecord, saveExerciseObservation, updateSession, getSetRecords } =
+      await import('@/services/training/sessionStore');
     const { resolveSetType } = await import('@/services/training/setPlanner');
     // Primera confirmación de la sesión: READY → IN_PROGRESS (la máquina de
     // estados exige pasar por IN_PROGRESS antes de cualquier avance).
@@ -1331,24 +1331,8 @@ export default function Entrenar() {
             actualWeight: mode === 'REPS' ? null : weightOrNull,
           }),
     });
-    // negativas: solo existen si el usuario las registra; una por ejercicio (§27)
-    if (neg && (Number(neg.reps) > 0 || Number(neg.weight) > 0)) {
-      const existing = await db.negativeSets
-        .where('sessionExerciseId')
-        .equals(seId)
-        .toArray()
-        .catch(() => []);
-      if (existing.length === 0) {
-        await saveNegatives({
-          sessionId: session.sessionId,
-          sessionExerciseId: seId,
-          exerciseId: cur.exId,
-          quantity: Number(neg.reps) || 0,
-          weight: Number(neg.weight) || 0,
-          observation: obs || undefined,
-        });
-      }
-    }
+    // Serie negativa retirada por el momento (no se registra; el campo `_neg`
+    // se conserva en la firma por compatibilidad). Nada histórico se borra.
     if (obs) {
       await saveExerciseObservation({
         sessionId: session.sessionId,
@@ -1827,12 +1811,20 @@ export default function Entrenar() {
     ]
   );
 
+  const restLocked = restSec > 0;
   const handleSkipWithReason = () => {
+    if (restLocked) {
+      return;
+    }
     setShowSkipReason(true);
   };
 
   const confirmSkip = async () => {
     if (!cur || !session) {
+      return;
+    }
+    // Descanso corriendo: no se omite nada; sólo se edita la próxima serie.
+    if (restLocked) {
       return;
     }
     const seId = seIdByIndex[current];
@@ -2624,6 +2616,10 @@ export default function Entrenar() {
     if (!session) {
       return;
     }
+    // Descanso corriendo: no se omite ninguna serie; sólo se edita la próxima.
+    if (restLocked) {
+      return;
+    }
     const seId = seIdByIndex[current];
     if (!seId) {
       return;
@@ -2674,6 +2670,10 @@ export default function Entrenar() {
   // Agregar serie extra a la sesión (la rutina no cambia, §24).
   const addSetRow = async () => {
     if (!session || !cur) {
+      return;
+    }
+    // Descanso corriendo: no se agregan series ni se modifica nada extra.
+    if (restLocked) {
       return;
     }
     const seId = seIdByIndex[current];
@@ -3810,6 +3810,7 @@ export default function Entrenar() {
                 plannedSets={cur.plannedSetValues}
                 measurementMode={cur.measurementMode}
                 targetDurationSec={cur.targetDurationSec}
+                restLocked={restLocked}
                 planMeta={{
                   restSec: cur.restSec,
                   tempo: cur.tempo,
@@ -3913,7 +3914,8 @@ export default function Entrenar() {
               {!done[current] && (
                 <button
                   onClick={handleSkipWithReason}
-                  className="w-full min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+                  disabled={restLocked}
+                  className="w-full min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant disabled:opacity-50"
                 >
                   Saltar
                 </button>
@@ -4543,6 +4545,7 @@ export default function Entrenar() {
                     plannedSets={cur.plannedSetValues}
                     measurementMode={cur.measurementMode}
                     targetDurationSec={cur.targetDurationSec}
+                    restLocked={restLocked}
                     planMeta={{
                       restSec: cur.restSec,
                       tempo: cur.tempo,
@@ -4567,7 +4570,8 @@ export default function Entrenar() {
                   <div className="px-6 pb-4 flex gap-2">
                     <button
                       onClick={handleSkipWithReason}
-                      className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
+                      disabled={restLocked}
+                      className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40 disabled:opacity-50"
                     >
                       Saltar
                     </button>

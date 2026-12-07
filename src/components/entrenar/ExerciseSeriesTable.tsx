@@ -36,6 +36,7 @@ export default function ExerciseSeriesTable({
   initialSkipped,
   measurementMode = 'WEIGHT_REPS',
   targetDurationSec,
+  restLocked = false,
 }: {
   exerciseId: string;
   today: string;
@@ -69,6 +70,12 @@ export default function ExerciseSeriesTable({
   measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
   /** P1 DURATION: duración objetivo por serie (segundos). */
   targetDurationSec?: number;
+  /**
+   * Descanso corriendo: la serie en curso no se puede confirmar ni omitir;
+   * sólo se editan reps/peso/duración de la PRÓXIMA serie pendiente; nada
+   * más se modifica. Si `restLocked`, no se permite confirmar ninguna serie.
+   */
+  restLocked?: boolean;
 }) {
   const [refs, setRefs] = useState<Record<number, any>>({});
   const [weights, setWeights] = useState<Record<number, number | null>>({});
@@ -79,9 +86,6 @@ export default function ExerciseSeriesTable({
   const [okSets, setOkSets] = useState<Record<number, boolean>>({});
   // Modo R por serie: se marca al confirmar y queda en el registro de la serie.
   const [rModes, setRModes] = useState<Record<number, boolean>>({});
-  const [negEnabled, setNegEnabled] = useState(false);
-  const [negReps, setNegReps] = useState('');
-  const [negWeight, setNegWeight] = useState('');
   // Observación POR SERIE: cada serie tiene la suya; al confirmarla se limpia
   // el borrador para que el texto no se pegue en las series siguientes.
   const [obsBySet, setObsBySet] = useState<Record<number, string>>({});
@@ -402,23 +406,6 @@ export default function ExerciseSeriesTable({
     dirtyRef.current = { w: new Set(), r: new Set() };
   }, [exerciseId]);
 
-  type WeightValue = number | null;
-
-  const parseKg = (value: string): WeightValue => {
-    const normalized = value.trim().replace(',', '.');
-    if (!normalized) {
-      return null;
-    }
-
-    const parsed = Number(normalized);
-
-    if (!Number.isFinite(parsed) || parsed === 0) {
-      return null;
-    }
-
-    return parsed;
-  };
-
   // Cambia la unidad visible. Solo afecta la presentación: el estado en kg no se
   // toca, por eso se limpia el texto tipeado y se vuelve a derivar de kg.
   const toggleLoadUnit = (u: 'KG' | 'LB') => {
@@ -557,6 +544,10 @@ export default function ExerciseSeriesTable({
               const isDone = !!checks[si];
               const isActive = !isDone && si === nextUncompletedIdx;
               const isSkipped = (initialSkipped || []).includes(si);
+              // Descanso corriendo: sólo se editan reps/peso/duración de la
+              // PRÓXIMA serie pendiente; no se confirma ni se omite ni se
+              // modifica otra serie ni otro parámetro.
+              const canEditFields = !isSkipped && (!restLocked || si === nextUncompletedIdx);
               const roman = romanNumerals[si] || `${si + 1}`;
               const planFor = getPlannedForIndex(si);
               // Texto visible: lo tipeado (mientras se edita) o el kg almacenado
@@ -666,9 +657,10 @@ export default function ExerciseSeriesTable({
                                 return n;
                               });
                             }}
-                            className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                            className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                             inputMode="decimal"
                             aria-label={`kilogramos serie ${si + 1}`}
+                            disabled={!canEditFields}
                           />
                           {loadHint[si] && (
                             <span
@@ -705,9 +697,10 @@ export default function ExerciseSeriesTable({
                                 const v = e.target.value;
                                 setDurations({ ...durations, [si]: v === '' ? 0 : Number(v) });
                               }}
-                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                               inputMode="numeric"
                               aria-label={`segundos serie ${si + 1}`}
+                              disabled={!canEditFields}
                             />
                             <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
                               plan {targetSecFor(si)}s
@@ -723,9 +716,10 @@ export default function ExerciseSeriesTable({
                                 dirtyRef.current.r.add(si);
                                 setReps({ ...reps, [si]: v === '' ? null : Number(v) });
                               }}
-                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                               inputMode="numeric"
                               aria-label={`repeticiones serie ${si + 1}`}
+                              disabled={!canEditFields}
                             />
                             {r !== planFor.reps && (
                               <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
@@ -740,6 +734,7 @@ export default function ExerciseSeriesTable({
                       <button
                         type="button"
                         onClick={() => setRModes({ ...rModes, [si]: !rModes[si] })}
+                        disabled={restLocked}
                         aria-label={`modo R serie ${si + 1}`}
                         aria-pressed={!!rModes[si]}
                         title="Modo R: marcar esta serie"
@@ -759,6 +754,10 @@ export default function ExerciseSeriesTable({
                         ) : null}
                         <button
                           onClick={async e => {
+                            // Descanso corriendo: no se confirma ninguna serie.
+                            if (restLocked) {
+                              return;
+                            }
                             setChecks({ ...checks, [si]: true });
                             try {
                               e.currentTarget.classList.remove('flash-confirm');
@@ -782,9 +781,8 @@ export default function ExerciseSeriesTable({
                                 si,
                                 isDuration || isRepsOnly ? null : w,
                                 isDuration ? 0 : r,
-                                negEnabled
-                                  ? { reps: Number(negReps) || 0, weight: parseKg(negWeight) }
-                                  : undefined,
+                                // Serie negativa retirada por el momento.
+                                undefined,
                                 obsDeEstaSerie || undefined,
                                 loadOriginal[si],
                                 !!rModes[si],
@@ -801,7 +799,8 @@ export default function ExerciseSeriesTable({
                           }}
                           aria-label={`Confirmar serie ${si + 1}`}
                           title="Registrar serie"
-                          className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
+                          disabled={restLocked}
+                          className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
                         >
                           OK
                         </button>
@@ -817,7 +816,8 @@ export default function ExerciseSeriesTable({
       {onAddSet ? (
         <button
           onClick={onAddSet}
-          className="w-full min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant/60 font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
+          disabled={restLocked}
+          className="w-full min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant/60 font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40 disabled:opacity-50"
         >
           + Agregar serie
         </button>
@@ -851,45 +851,7 @@ export default function ExerciseSeriesTable({
           </div>
         </div>
       )}
-      <div className="rounded-xl bg-surface-container/60 border border-outline-variant/30 p-3">
-        <label className="flex items-center gap-3 font-body-md text-[15px] text-on-surface font-medium">
-          <input
-            type="checkbox"
-            checked={negEnabled}
-            onChange={e => setNegEnabled(e.target.checked)}
-            className="w-6 h-6 accent-primary"
-          />
-          Negativas
-        </label>
-        <div
-          className={`grid grid-cols-2 gap-3 mt-3 ${!negEnabled ? 'opacity-40 pointer-events-none' : ''}`}
-        >
-          <label className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
-            repeticiones
-            <input
-              type="number"
-              value={negReps}
-              onChange={e => setNegReps(e.target.value)}
-              disabled={!negEnabled}
-              className="w-full mt-2 bg-surface-container border border-outline-variant rounded p-3 font-body-md text-[15px] text-on-surface text-center text-lg disabled:opacity-50"
-              inputMode="numeric"
-            />
-          </label>
-          <label className="font-label-caps text-[10px] uppercase text-outline tracking-wider">
-            kilogramos
-            <input
-              type="number"
-              step="0.1"
-              placeholder="kilogramos"
-              value={negWeight}
-              onChange={e => setNegWeight(e.target.value)}
-              disabled={!negEnabled}
-              className="w-full mt-2 bg-surface-container border border-outline-variant rounded p-3 font-body-md text-[15px] text-on-surface text-center text-lg disabled:opacity-50"
-              inputMode="decimal"
-            />
-          </label>
-        </div>
-      </div>
+      {/* Series negativas: retirado por el momento. */}
       {planMeta &&
       (planMeta.restSec ||
         planMeta.tempo ||
@@ -929,6 +891,7 @@ export default function ExerciseSeriesTable({
               placeholder="RPE, molestias, técnica..."
               value={obs}
               onChange={e => setObsBySet(prev => ({ ...prev, [activeObsIdx]: e.target.value }))}
+              disabled={restLocked}
               rows={3}
               className="w-full mt-2 bg-surface-container border border-outline-variant rounded p-3 font-body-md text-[15px] text-on-surface leading-relaxed"
             />
