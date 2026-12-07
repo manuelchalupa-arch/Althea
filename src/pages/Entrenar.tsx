@@ -86,6 +86,45 @@ type SessionEx = {
   supersetOrder?: number | null;
 };
 
+/**
+ * Sesión sin ejercicios (atascada): no es un callejón sin salida.
+ * Elige un día VÁLIDO de la rutina ACTUAL (no de la sesión vieja); prefiere el
+ * día pedido si existe; si no, el día de hoy / primer día con ejercicios.
+ */
+export async function validTrainingDayN(
+  staleDay: number | null,
+  cycleAny?: { weekMap?: (number | null)[] } | null
+): Promise<number | null> {
+  let routines: Array<{ id: string; dayExercises?: Record<number, unknown[]> }> = [];
+  let activeId: string | null = null;
+  try {
+    const { getAllRoutines, getActiveRoutineId } = await import('@/services/storage/routineStore');
+    routines = (await getAllRoutines()) as typeof routines;
+    activeId = await getActiveRoutineId().catch(() => null);
+  } catch {
+    return staleDay;
+  }
+  const activeR = routines.find(r => r.id === activeId) || routines[0];
+  if (!activeR) {
+    return staleDay;
+  }
+  const validDays = Object.entries(activeR.dayExercises || {})
+    .filter(([, v]) => Array.isArray(v) && v.length > 0)
+    .map(([k]) => Number(k))
+    .filter(n => Number.isFinite(n));
+  if (validDays.length === 0) {
+    return staleDay;
+  }
+  if (staleDay !== null && validDays.includes(staleDay)) {
+    return staleDay;
+  }
+  const dow = new Date().getDay();
+  const weekPickRaw = cycleAny?.weekMap?.[dow];
+  const weekPick =
+    typeof weekPickRaw === 'number' && validDays.includes(weekPickRaw) ? weekPickRaw : null;
+  return weekPick ?? validDays[0] ?? staleDay;
+}
+
 export default function Entrenar() {
   const today = todayKey();
   // Presentación mobile (Gym Mode). En jsdom no hay matchMedia → false → desktop.
@@ -133,11 +172,10 @@ export default function Entrenar() {
               weekMap: [null, null, null, null, null, null, null],
               trainingDays: [],
             }) as any;
-            let dayN: number | null = session.actualDay ?? session.plannedDay ?? null;
-            if (dayN === null) {
-              const dow = new Date().getDay();
-              dayN = cycle.weekMap?.[dow] ?? null;
-            }
+            let dayN: number | null = await validTrainingDayN(
+              session.actualDay ?? session.plannedDay ?? null,
+              cycle
+            );
             if (dayN !== null) {
               const dayExs = await getDayExercises(dayN, cycle);
               if (dayExs.length > 0) {
@@ -513,31 +551,7 @@ export default function Entrenar() {
   const loadedRef = useRef<string>('');
   const [, setSessionExercises] = useState<SessionExercise[]>([]);
   const [seIdByIndex, setSeIdByIndex] = useState<Record<number, string>>({});
-  const [readyPlan, setReadyPlan] = useState<null | {
-    sessionId: string | null;
-    routineName: string;
-    plannedDayN: number | null;
-    plannedName: string;
-    actualDayN: number | null;
-    actualName: string;
-    reason?: string;
-    comment?: string;
-    isResume: boolean;
-    pending?: {
-      routineId: string;
-      exercises: Array<{
-        exId: string;
-        name: string;
-        sets: number;
-        reps: number;
-        weight: number | null;
-        muscle?: string;
-        gifUrl?: string;
-        plannedSets?: Array<{ order: number; reps: number; weight: number | null }>;
-      }>;
-      weekNumber: number;
-    };
-  }>(null);
+
   // (D) /entrenar NO crea sesiones: sin sesión activa se redirige a Inicio
   // (único punto de creación, §fuente de verdad TrainingSession).
   const [redirectHome, setRedirectHome] = useState(false);
@@ -603,11 +617,10 @@ export default function Entrenar() {
               weekMap: [null, null, null, null, null, null, null],
               trainingDays: [],
             }) as any;
-            let dayN: number | null = active.actualDay ?? active.plannedDay ?? null;
-            if (dayN === null) {
-              const dow = new Date().getDay();
-              dayN = cycle.weekMap?.[dow] ?? null;
-            }
+            let dayN: number | null = await validTrainingDayN(
+              active.actualDay ?? active.plannedDay ?? null,
+              cycle
+            );
             if (dayN !== null) {
               const dayExs = await getDayExercises(dayN, cycle);
               if (dayExs.length > 0) {
@@ -686,20 +699,28 @@ export default function Entrenar() {
           }
         }
         if (seCount > 0) {
+          // Rutina cambiada antes de acumular datos reales en una sesión READY:
+          // reiniciar sobre la rutina vigente (nunca bloquear; nada acumulado se pierde).
+          if (active.sessionStatus === 'READY') {
+            const accumulated = await sessionHasAccumulatedData(active.sessionId);
+            if (!accumulated) {
+              let currentRoutineId: string | null = null;
+              try {
+                const { getActiveRoutineId } = await import('@/services/storage/routineStore');
+                currentRoutineId = await getActiveRoutineId().catch(() => null);
+              } catch {
+                /* noop */
+              }
+              if (currentRoutineId && active.routineId && currentRoutineId !== active.routineId) {
+                await rescueRestart('CANCELLED', 'Rutina cambiada');
+                return;
+              }
+            }
+          }
           // La sesión activa de HOY es la fuente de verdad. Se adopta SIEMPRE,
           // aunque la planificación haya cambiado fuera (bug: limpiar + rebotar
           // a Inicio dejaba la pestaña inaccesible con la sesión en curso).
-          if (active.sessionStatus === 'READY') {
-            setReadyPlan({
-              sessionId: active.sessionId,
-              routineName: active.routineName || 'Rutina',
-              plannedDayN: active.plannedDay,
-              plannedName: active.plannedDayName || '',
-              actualDayN: active.actualDay,
-              actualName: active.actualDayName || '',
-              isResume: false,
-            });
-          }
+
           setSession(active);
           setSessionStatus(active.sessionStatus);
           setRutinaName(active.routineName || 'Rutina');
@@ -2536,33 +2557,14 @@ export default function Entrenar() {
       return;
     }
     try {
-      const store = await import('@/services/training/sessionStore');
-      const targetId = resumeBanner?.sessionId || session?.sessionId;
-      if (!targetId) {
-        return;
-      }
-      await store.transitionSession(targetId, 'ABANDONED', {
-        reason: abandonReason.trim(),
-        comment: abandonComment.trim() || undefined,
-      });
-      try {
-        const { clearActiveSession } = await import('@/services/training/sessionStore');
-        clearActiveSession();
-      } catch {
-        /* noop */
-      }
+      // Cierra la sesión atascada + reabre con la rutina vigente; el motivo y
+      // el comentario se guardan (abandonReason / abandonComment); nada acumulado se pierde.
+      await rescueRestart('ABANDONED', abandonReason.trim(), abandonComment.trim() || undefined);
       setResumeBanner(null);
       setShowAbandon(false);
       setAbandonReason('');
       setAbandonComment('');
-      setSession(null);
-      setSessionId('');
-      setSessionStatus('ABANDONED');
-      setExs([]);
-      setDone({});
-      setSkipped({});
-      setLogs({});
-      setRedirectHome(true);
+      setFinishError('');
     } catch (e: unknown) {
       setFinishError(e instanceof Error ? e.message : 'No se pudo abandonar la sesión.');
     }
@@ -2580,38 +2582,14 @@ export default function Entrenar() {
       return;
     }
     try {
-      const store = await import('@/services/training/sessionStore');
-      const targetId = session?.sessionId || readyPlan?.sessionId || null;
-      if (targetId) {
-        const cur = await store.getSession(targetId);
-        if (
-          cur &&
-          (cur.sessionStatus === 'READY' ||
-            cur.sessionStatus === 'IN_PROGRESS' ||
-            cur.sessionStatus === 'PAUSED')
-        ) {
-          await store.transitionSession(targetId, 'CANCELLED', {
-            reason: cancelReason.trim(),
-            comment: cancelComment.trim() || undefined,
-          });
-        }
-      }
-      try {
-        const { clearActiveSession } = await import('@/services/training/sessionStore');
-        clearActiveSession();
-      } catch {
-        /* noop */
-      }
+      // Cierra la sesión atascada + reabre con la rutina vigente; el motivo y
+      // el comentario se guardan (cancelReason / cancelComment); nada acumulado se pierde.
+      await rescueRestart('CANCELLED', cancelReason.trim(), cancelComment.trim() || undefined);
       setShowCancel(false);
-      setSession(null);
-      setSessionId('');
-      setSessionStatus('CANCELLED');
-      setReadyPlan(null);
-      setExs([]);
-      setDone({});
-      setSkipped({});
-      setLogs({});
-      setRedirectHome(true);
+      setCancelReason('');
+      setCancelComment('');
+      setResumeBanner(null);
+      setFinishError('');
     } catch (e: unknown) {
       setFinishError(e instanceof Error ? e.message : 'No se pudo cancelar la sesión.');
     }
@@ -2712,112 +2690,183 @@ export default function Entrenar() {
     });
   };
 
-  const recoverFromRoutine = async () => {
+  /** ¿La sesión acumuló datos reales (alguna serie COMPLETED)? */
+  async function sessionHasAccumulatedData(sessionId: string): Promise<boolean> {
     try {
-      const { getActiveSession, getSessionExercises } =
+      const { getSessionExercises, getSetRecords } =
         await import('@/services/training/sessionStore');
-      const active = await getActiveSession().catch(() => null);
-      if (!active) {
-        loadRef.current();
-        return;
+      const seList = await getSessionExercises(sessionId).catch(() => []);
+      for (const se of seList) {
+        const recs = await getSetRecords(se.sessionExerciseId).catch(() => []);
+        if (recs.some(r => r.status === 'COMPLETED')) {
+          return true;
+        }
       }
-      let seList = await getSessionExercises(active.sessionId).catch(() => []);
-      if (seList.length === 0) {
-        const { getDayExercises } = await import('@/utils/routine');
-        const { getActiveVersion, PROFILE_SCOPE } =
-          await import('@/services/planning/cycleVersions');
-        const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null);
-        const cycle = (pv?.cycle ?? {
+    } catch {
+      /* noop */
+    }
+    return false;
+  }
+
+  /**
+   * Cierra (si existe) la sesión atascada SIN borrar nada ya guardado, persiste
+   * el motivo, y abre una sesión NUEVA con la rutina que hoy tenga asignada.
+   * kind CANCELLED/ABANDONED/PARTIAL (finalizar anticipada). reason/comment =
+   * motivos que el usuario escribe; no se inventan datos de series.
+   */
+  async function rescueRestart(
+    kind: 'CANCELLED' | 'ABANDONED' | 'PARTIAL',
+    reason: string,
+    comment?: string
+  ): Promise<void> {
+    const store = await import('@/services/training/sessionStore');
+    let staleId: string | null = session?.sessionId || sessionId || null;
+    if (!staleId) {
+      const active = await store.getActiveSession().catch(() => null);
+      staleId = active?.sessionId || null;
+    }
+    if (staleId) {
+      const cur = await store.getSession(staleId).catch(() => null);
+      if (cur && !(store.FINAL_STATES as string[]).includes(cur.sessionStatus)) {
+        try {
+          if (kind === 'CANCELLED') {
+            await store.transitionSession(staleId, 'CANCELLED', { reason, comment });
+          } else if (kind === 'ABANDONED') {
+            await store.transitionSession(staleId, 'ABANDONED', { reason, comment });
+          } else {
+            // Finalizar anticipada sin exigir datos acumulados: PARTIAL + motivo.
+            try {
+              await store.updateSession(staleId, {
+                generalObservation: comment ? `${reason}: ${comment}` : reason,
+              });
+            } catch {
+              /* noop */
+            }
+            if (cur.sessionStatus === 'READY') {
+              await store.transitionSession(staleId, 'IN_PROGRESS');
+            }
+            await store.transitionSession(staleId, 'PARTIAL', { reason, comment });
+          }
+        } catch {
+          /* el rescate no puede bloquearse por una transición rara; se reinicia */
+        }
+      }
+    }
+    await store.clearActiveSession();
+    // reset en memoria
+    setSession(null);
+    setSessionId('');
+    setSessionStatus('PLANNED');
+    setResumeBanner(null);
+    setExs([]);
+    setDone({});
+    setSkipped({});
+    setLogs({});
+    setPendingReasons({});
+    setSkipReasons({});
+    setSeIdByIndex({});
+    initSessionRef.current = null;
+    exsRef.current = [];
+
+    // ---- Reabrir con la rutina vigente para hoy ----
+    try {
+      const { getDayExercises } = await import('@/utils/routine');
+      const { getAllRoutines, getActiveRoutineId } =
+        await import('@/services/storage/routineStore');
+      const { getActiveVersion, PROFILE_SCOPE } = await import('@/services/planning/cycleVersions');
+      const routines = await getAllRoutines().catch(() => []);
+      const activeId = await getActiveRoutineId().catch(() => null);
+      const activeR =
+        (routines as Array<{ id: string; name?: string; cycle?: unknown }>).find(
+          r => r.id === activeId
+        ) || (routines as Array<{ id: string; name?: string; cycle?: unknown }>)[0];
+      if (!activeR) {
+        return; // no hay rutina; el usuario puede volver a Inicio; NUNCA error de ejercicios
+      }
+      const pv = await getActiveVersion(PROFILE_SCOPE).catch(() => null);
+      const cycle = (pv?.cycle ??
+        (activeR as { cycle?: unknown }).cycle ?? {
           weekMap: [null, null, null, null, null, null, null],
           trainingDays: [],
-        }) as any;
-        let dayN: number | null = active.actualDay ?? active.plannedDay ?? null;
-        if (dayN === null) {
-          const dow = new Date().getDay();
-          dayN = cycle.weekMap?.[dow] ?? null;
-        }
-        if (dayN !== null) {
-          const dayExs = await getDayExercises(dayN, cycle);
-          if (dayExs.length > 0) {
-            const { v4: uuid } = await import('uuid');
-            const { setRecordIdFor } = await import('@/services/training/domain');
-            const { resolveSetType } = await import('@/services/training/setPlanner');
-            const now = new Date().toISOString();
-            for (let i = 0; i < dayExs.length; i++) {
-              const p: any = dayExs[i];
-              const plan =
-                p.series && p.series.length > 0
-                  ? p.series.map((s: any, k: number) => ({
-                      order: k + 1,
-                      reps: s.reps,
-                      weight: s.weight ?? null,
-                      setType: resolveSetType(p.seriesType),
-                    }))
-                  : Array.from({ length: p.sets }, (_: unknown, k: number) => ({
-                      order: k + 1,
-                      reps: p.reps,
-                      weight: p.weight ?? null,
-                      setType: resolveSetType(p.seriesType),
-                    }));
-              const se: any = {
-                sessionExerciseId: uuid(),
-                sessionId: active.sessionId,
-                exerciseId: p.exId || p.id,
-                exerciseName: p.name,
-                routineExerciseId: p.routineExerciseId,
-                order: i,
-                planned: true,
-                completed: false,
-                status: 'PENDING',
-                plannedSetCount: plan.length,
-                actualSetCount: 0,
-                plannedSets: plan,
-                restSec: p.restSec,
-                restBetweenExercisesSec: p.restBetweenExercisesSec,
-                transitionRestSec: p.transitionRestSec,
-                seriesType: resolveSetType(p.seriesType),
-                tempo: p.tempo,
-                targetRir: p.rir,
-                targetRpe: p.rpe,
-                notes: p.notes,
-                supersetId: p.supersetId ?? null,
-                supersetOrder: p.supersetOrder ?? null,
-                createdAt: now,
-                updatedAt: now,
-              };
-              await db.sessionExercises.put(se);
-              for (const ps of plan) {
-                await db.setRecords.put({
-                  setRecordId: setRecordIdFor(se.sessionExerciseId, ps.order),
-                  sessionId: active.sessionId,
-                  sessionExerciseId: se.sessionExerciseId,
-                  exerciseId: p.exId || p.id,
-                  order: ps.order,
-                  setType: ps.setType ?? 'NORMAL',
-                  plannedReps: ps.reps,
-                  plannedWeight: ps.weight ?? null,
-                  actualReps: ps.reps,
-                  actualWeight: null,
-                  status: 'PENDING',
-                  createdAt: now,
-                  updatedAt: now,
-                });
-              }
-            }
-          }
-        }
-        seList = await getSessionExercises(active.sessionId).catch(() => []);
+        }) as {
+        weekMap?: (number | null)[];
+        trainingDays?: Array<{ n: number; name?: string }>;
+      };
+      const priorDay = actualDayN ?? plannedDayN ?? null;
+      const n = await validTrainingDayN(priorDay, cycle);
+      let list: Awaited<ReturnType<typeof getDayExercises>> = [];
+      if (n !== null) {
+        list = await getDayExercises(n, cycle as never).catch(() => []);
       }
-      if (seList.length > 0) {
-        initSessionRef.current = null;
-        await handleSessionLoaded(active as any);
-        return;
+      if (list.length === 0) {
+        return; // sin ejercicios hoy en la rutina actual; no error; se puede crear rutina
       }
-      loadRef.current();
+      const dayName =
+        (n !== null ? cycle.trainingDays?.find(d => d.n === n)?.name : null) ||
+        (n !== null ? `Día N°${n}` : null);
+      const created = await store.createReadySession({
+        calendarDate: today,
+        routineId: (activeR as { id: string }).id || 'r1',
+        routineName: (activeR as { name?: string }).name || 'Rutina',
+        plannedDay: n,
+        plannedDayName: dayName,
+        actualDay: n,
+        actualDayName: dayName,
+        exercises: list.map(x => ({
+          exId: x.exId || x.id,
+          name: x.name,
+          sets: x.sets,
+          reps: x.reps,
+          weight: x.weight,
+          muscle: x.muscle,
+          gifUrl: x.gifUrl,
+          imageDataUrl: x.imageDataUrl,
+          routineExerciseId: x.routineExerciseId,
+          restSec: x.restSec,
+          restBetweenExercisesSec: x.restBetweenExercisesSec,
+          transitionRestSec: x.transitionRestSec,
+          seriesType: x.seriesType,
+          tempo: x.tempo,
+          rir: x.rir,
+          rpe: x.rpe,
+          notes: x.notes,
+          supersetId: x.supersetId ?? null,
+          supersetOrder: x.supersetOrder ?? null,
+          plannedSets: x.series?.length
+            ? x.series.map((s: { reps: number; weight: number | null }, k: number) => ({
+                order: k + 1,
+                reps: s.reps,
+                weight: s.weight ?? null,
+              }))
+            : undefined,
+          // P1: modalidad + duración objetivo.
+          measurementMode: x.measurementMode,
+          targetDurationSec: x.targetDurationSec,
+        })),
+        plannedMuscleGroups: [...new Set(list.map(x => x.muscle).filter((m): m is string => !!m))],
+        dayChangeReason: reason ?? undefined,
+        weekNumber,
+      });
+      const createdTs = await store.getSession(created.sessionId).catch(() => null);
+      if (createdTs) {
+        setSession(createdTs);
+      }
+      setSessionId(created.sessionId);
+      setSessionStatus(createdTs?.sessionStatus ?? created.sessionStatus);
+      setRutinaName(created.routineName || 'Rutina');
+      setRoutineId(created.routineId);
+      setDayName(created.actualDayName || dayName || '');
+      setPlannedName(created.plannedDayName || dayName || '');
+      setActualDayN(created.actualDay ?? n);
+      setPlannedDayN(created.plannedDay ?? n);
+      setSessionStartTime(created.createdAt || new Date().toISOString());
+      await handleSessionLoaded(
+        created as { sessionId: string; currentExerciseIndex?: number | null }
+      );
     } catch {
-      loadRef.current();
+      /* si no se puede reabrir, NUNCA error de ejercicios; se puede reintentar */
     }
-  };
+  }
 
   // Agregar ejercicio EXTRA (no planificado, §22): picker del mismo grupo + motivo.
   // Siempre abre el modal (aunque falle la red o no haya `cur`): las opciones
@@ -3063,40 +3112,120 @@ export default function Entrenar() {
                 </button>
               )}
             </div>
+            {/* Salida rescate sin bloqueo (se cierra sin exigir datos acumulados + motivo
+                guardado + reinicio con la rutina vigente): Cancelar / Abandonar / Finalizar anticipada. */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <button
+                type="button"
+                aria-label="Cancelar sesión"
+                onClick={openCancelModal}
+                className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
+              >
+                Cancelar sesión
+              </button>
+              <button
+                type="button"
+                aria-label="Finalizar sesión anticipadamente"
+                onClick={() => {
+                  setEarlyFinishComment('');
+                  setShowEarlyFinish(true);
+                }}
+                className="px-4 py-2 rounded bg-surface-container border border-secondary/40 text-secondary min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
+              >
+                Finalizar sesión anticipada
+              </button>
+            </div>
           </div>
+          <CancelModal
+            show={showCancel}
+            onClose={() => setShowCancel(false)}
+            reason={cancelReason}
+            setReason={setCancelReason}
+            comment={cancelComment}
+            setComment={setCancelComment}
+            onConfirm={async () => {
+              await confirmCancel();
+            }}
+          />
+          <AbandonModal
+            show={showAbandon}
+            onClose={() => setShowAbandon(false)}
+            reason={abandonReason}
+            setReason={setAbandonReason}
+            comment={abandonComment}
+            setComment={setAbandonComment}
+            onConfirm={confirmAbandon}
+          />
+          <EarlyFinishModal
+            show={showEarlyFinish}
+            onClose={() => setShowEarlyFinish(false)}
+            comment={earlyFinishComment}
+            setComment={setEarlyFinishComment}
+            onConfirm={async () => {
+              await rescueRestart(
+                'PARTIAL',
+                'Finalización anticipada',
+                earlyFinishComment.trim() || undefined
+              );
+              setShowEarlyFinish(false);
+              setEarlyFinishComment('');
+            }}
+            isSaving={isSaving}
+          />
         </div>
       </div>
     );
   }
 
   if (exs.length === 0) {
+    // Sesión atascada sin ejercicios (p. ej. no finalizada + rutina cambiada):
+    // NUNCA callejón sin salida. Salida rescate con motivo + reinicio con la
+    // rutina vigente; sin mostrar "No se pudieron cargar los ejercicios".
     return (
       <div className="min-h-screen bg-transparent p-4 md:p-6 lg:p-8 pb-24 w-full mx-auto sm:px-5 xl:px-6 2xl:px-8 space-y-4">
         <p className="font-body-md text-[15px] text-on-surface">
-          No se pudieron cargar los ejercicios de la sesión.
+          Tenés una sesión anterior sin ejercicios. Elegí una opción con su motivo; se reabre con la
+          rutina que tengas asignada hoy.
         </p>
-        <p className="font-body-sm text-[13px] text-on-surface-variant">
-          Si tenés una rutina armada para hoy, podés reintentar la carga.
-        </p>
-        <div className="flex flex-wrap gap-2">
+        {finishError ? (
+          <p role="alert" className="font-body-sm text-[12px] text-error">
+            {finishError}
+          </p>
+        ) : null}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <button
-            onClick={() => {
-              void recoverFromRoutine();
-            }}
-            className="px-4 py-2 rounded bg-primary text-on-primary min-h-[48px]"
+            type="button"
+            aria-label="Cancelar sesión"
+            onClick={openCancelModal}
+            className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
           >
-            Reintentar cargar rutina
+            Cancelar sesión
           </button>
-          {session ? (
-            <button
-              onClick={() => {
-                void openAddExtra();
-              }}
-              className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px]"
-            >
-              Agregar o crear ejercicio
-            </button>
-          ) : null}
+          <button
+            type="button"
+            aria-label="Abandonar sesión"
+            onClick={() => {
+              setAbandonReason('');
+              setAbandonComment('');
+              setShowAbandon(true);
+            }}
+            className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
+          >
+            Abandonar
+          </button>
+          <button
+            type="button"
+            aria-label="Finalizar sesión anticipadamente"
+            onClick={() => {
+              setEarlyFinishComment('');
+              setShowEarlyFinish(true);
+            }}
+            className="px-4 py-2 rounded bg-surface-container border border-secondary/40 text-secondary min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
+          >
+            Finalizar sesión anticipada
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setRedirectHome(true)}
             className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px]"
@@ -3104,6 +3233,41 @@ export default function Entrenar() {
             Volver a Inicio
           </button>
         </div>
+        <CancelModal
+          show={showCancel}
+          onClose={() => setShowCancel(false)}
+          reason={cancelReason}
+          setReason={setCancelReason}
+          comment={cancelComment}
+          setComment={setCancelComment}
+          onConfirm={confirmCancel}
+        />
+        <AbandonModal
+          show={showAbandon}
+          onClose={() => setShowAbandon(false)}
+          reason={abandonReason}
+          setReason={setAbandonReason}
+          comment={abandonComment}
+          setComment={setAbandonComment}
+          onConfirm={confirmAbandon}
+        />
+        <EarlyFinishModal
+          show={showEarlyFinish}
+          onClose={() => setShowEarlyFinish(false)}
+          comment={earlyFinishComment}
+          setComment={setEarlyFinishComment}
+          onConfirm={async () => {
+            await rescueRestart(
+              'PARTIAL',
+              'Finalización anticipada',
+              earlyFinishComment.trim() || undefined
+            );
+            setShowEarlyFinish(false);
+            setEarlyFinishComment('');
+            setFinishError('');
+          }}
+          isSaving={isSaving}
+        />
         <AddExtraModal
           show={showAddEx}
           onClose={() => setShowAddEx(false)}
