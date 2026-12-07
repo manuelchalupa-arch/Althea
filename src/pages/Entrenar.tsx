@@ -994,14 +994,12 @@ export default function Entrenar() {
     if (nextIdx < 0 || nextIdx >= exs.length) {
       return;
     }
-    const forward = nextIdx > current;
-    // Si hay descanso activo (entre series O entre ejercicios), bloquear navegación hacia adelante
     // Con una consulta de dolor pendiente hay que responder antes de seguir.
     if (!force && painQueue.length > 0) {
       return;
     }
-    if (!force && forward && (restSec > 0 || restBetweenExSec > 0)) {
-      return;
+    if (!force && restLocked) {
+      return; // mientras el rest corre no se mueve entre ejercicios; force sólo interno
     }
     setCurrent(nextIdx);
     nextCoach(nextIdx);
@@ -3981,7 +3979,7 @@ export default function Entrenar() {
                       goToExercise(current - 1);
                     }
                   }}
-                  disabled={current === 0}
+                  disabled={current === 0 || restLocked}
                   aria-label="Ejercicio anterior"
                   className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold disabled:opacity-50"
                 >
@@ -4680,7 +4678,7 @@ export default function Entrenar() {
                           goToExercise(current - 1);
                         }
                       }}
-                      disabled={current === 0}
+                      disabled={current === 0 || restLocked}
                       aria-label="Ejercicio anterior"
                       className="flex-1 py-3 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] disabled:opacity-50"
                     >
