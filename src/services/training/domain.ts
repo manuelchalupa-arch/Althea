@@ -196,7 +196,8 @@ export interface SetRecord {
   plannedReps: number;
   // null = sin peso informado. Nunca se persiste "" ni 0 por conversión.
   plannedWeight: number | null;
-  actualReps: number;
+  /** Opcional: las series DURATION no tienen repeticiones. */
+  actualReps?: number;
   actualWeight: number | null;
   /** P1 DURATION: duraci?n real (seg). */
   actualDurationSec?: number;

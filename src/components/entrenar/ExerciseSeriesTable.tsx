@@ -34,13 +34,21 @@ export default function ExerciseSeriesTable({
   logs,
   initialCompleted,
   initialSkipped,
+  measurementMode = 'WEIGHT_REPS',
+  targetDurationSec,
 }: {
   exerciseId: string;
   today: string;
   sets: number;
   plannedReps: number;
   plannedWeight: number | null;
-  plannedSets?: Array<{ order: number; reps: number; weight: number | null; setType?: string }>;
+  plannedSets?: Array<{
+    order: number;
+    reps: number;
+    weight: number | null;
+    setType?: string;
+    targetDurationSec?: number;
+  }>;
   planMeta?: { restSec?: number; tempo?: string; rir?: number; rpe?: number; notes?: string };
   onComplete: (
     idx: number,
@@ -49,13 +57,18 @@ export default function ExerciseSeriesTable({
     neg?: any,
     obs?: string,
     loadText?: string,
-    modeR?: boolean
+    modeR?: boolean,
+    durSec?: number
   ) => void | boolean | Promise<void | boolean>;
   onSkipSet?: (idx: number) => void;
   onAddSet?: () => void;
   logs: any[];
-  initialCompleted?: Record<number, { weight: number | null; reps: number }>;
+  initialCompleted?: Record<number, { weight: number | null; reps: number; durationSec?: number }>;
   initialSkipped?: number[];
+  /** P1: modalidad canónica del ejercicio. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
 }) {
   const [refs, setRefs] = useState<Record<number, any>>({});
   const [weights, setWeights] = useState<Record<number, number | null>>({});
@@ -83,6 +96,8 @@ export default function ExerciseSeriesTable({
   });
   // Texto tipeado por fila (visible mientras se escribe; al salir se re-normaliza).
   const [weightText, setWeightText] = useState<Record<number, string>>({});
+  // DURATION: segundos reales por serie (prefill con el objetivo; editable).
+  const [durations, setDurations] = useState<Record<number, number>>({});
   // Aviso por fila: carga sin equivalencia kg (no se inventa, no se guarda).
   const [loadHint, setLoadHint] = useState<Record<number, string>>({});
   // Valor + unidad originales tipeados con unidad distinta de kg (se preservan).
@@ -144,6 +159,20 @@ export default function ExerciseSeriesTable({
       };
     },
     [plannedSets, plannedReps, plannedWeight]
+  );
+
+  // P1: modalidad canónica. DURATION → sin peso ni reps; REPS → sin kilogramos.
+  const isDuration = measurementMode === 'DURATION';
+  const isRepsOnly = measurementMode === 'REPS';
+  const targetSecFor = useCallback(
+    (si: number): number => {
+      const plan =
+        plannedSets?.find(p => Number(p.order) === si + 1) ??
+        plannedSets?.find(p => Number(p.order) === si) ??
+        plannedSets?.[si];
+      return plan?.targetDurationSec ?? targetDurationSec ?? 45;
+    },
+    [plannedSets, targetDurationSec]
   );
 
   useEffect(() => {
@@ -284,6 +313,16 @@ export default function ExerciseSeriesTable({
           return next;
         });
         setChecks(baseC);
+        // DURATION: prefill segundos con el objetivo; restaura lo confirmado (recarga/reanudación).
+        setDurations(prev => {
+          const next = { ...prev };
+          for (let i = 0; i < sets; i++) {
+            if (next[i] === undefined) {
+              next[i] = initialCompleted?.[i]?.durationSec ?? targetSecFor(i);
+            }
+          }
+          return next;
+        });
       } catch {
         /* noop */
       }
@@ -305,6 +344,9 @@ export default function ExerciseSeriesTable({
     migrateDraftOnce,
     initialCompleted,
     initialSkipped,
+    measurementMode,
+    targetDurationSec,
+    targetSecFor,
   ]);
 
   // Al cambiar de ejercicio no se heredan observaciones ni cargas de otro.
@@ -492,8 +534,14 @@ export default function ExerciseSeriesTable({
           <thead>
             <tr className="border-b border-outline-variant/40 text-outline font-label-caps text-[9px] uppercase tracking-wider">
               <th className="pb-2 px-1 font-semibold w-10">N.º</th>
-              <th className="pb-2 px-2 font-semibold text-center">{loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}</th>
-              <th className="pb-2 px-2 font-semibold text-center">Repeticiones</th>
+              {!isDuration && !isRepsOnly && (
+                <th className="pb-2 px-2 font-semibold text-center">
+                  {loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}
+                </th>
+              )}
+              <th className="pb-2 px-2 font-semibold text-center">
+                {isDuration ? 'Duración (s)' : 'Repeticiones'}
+              </th>
               <th className="pb-2 px-1 text-center font-semibold w-12">R</th>
               <th className="pb-2 px-1 text-center font-semibold w-14">OK</th>
             </tr>
@@ -515,8 +563,12 @@ export default function ExerciseSeriesTable({
               // convertido a la unidad de carga activa.
               const displayW = weightText[si] !== undefined ? weightText[si] : displayWeight(w);
               const histSource = prevSet ?? (ref && !ref.isSeed ? ref : null);
-              const histWeight = histSource ? (loadUnit === 'LB' && Number.isFinite(histSource.weight) ? roundLoad((Number(histSource.weight) || 0) * 2.20462) : Number(histSource.weight) || 0) : 0;
-              const histReps = histSource ? (Number(histSource.reps) || 0) : 0;
+              const histWeight = histSource
+                ? loadUnit === 'LB' && Number.isFinite(histSource.weight)
+                  ? roundLoad((Number(histSource.weight) || 0) * 2.20462)
+                  : Number(histSource.weight) || 0
+                : 0;
+              const histReps = histSource ? Number(histSource.reps) || 0 : 0;
               const rowTone = isDone
                 ? 'bg-primary-container/5'
                 : isActive
@@ -541,113 +593,146 @@ export default function ExerciseSeriesTable({
                         </span>
                       )}
                     </td>
+                    {!isDuration && !isRepsOnly && (
+                      <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
+                        {isRepsOnly || isDuration ? '—' : histWeight}
+                      </td>
+                    )}
                     <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
-                      {histWeight}
-                    </td>
-                    <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
-                      {histReps}
+                      {isDuration
+                        ? ((histSource as { durationSec?: number } | null)?.durationSec ?? '—')
+                        : histReps}
                     </td>
                     <td className="pt-2 pb-1 px-1" />
                     <td className="pt-2 pb-1 px-1" />
                   </tr>
                   <tr className={`${rowTone} border-b border-outline-variant/20`}>
-                    <td className="pt-1 pb-2.5 px-2">
-                      <div className="flex flex-col items-center">
-                        <input
-                          type="text"
-                          value={displayW}
-                          onChange={e => {
-                            const val = e.target.value;
-                            dirtyRef.current.w.add(si);
-                            setWeightText(prev => ({ ...prev, [si]: val }));
-                            if (val.trim() === '') {
-                              setWeights(prev => ({ ...prev, [si]: null }));
+                    {!isDuration && !isRepsOnly && (
+                      <td className="pt-1 pb-2.5 px-2">
+                        <div className="flex flex-col items-center">
+                          <input
+                            type="text"
+                            value={displayW}
+                            onChange={e => {
+                              const val = e.target.value;
+                              dirtyRef.current.w.add(si);
+                              setWeightText(prev => ({ ...prev, [si]: val }));
+                              if (val.trim() === '') {
+                                setWeights(prev => ({ ...prev, [si]: null }));
+                                setLoadHint(prev => ({ ...prev, [si]: '' }));
+                                setLoadOriginal(prev => {
+                                  const n = { ...prev };
+                                  delete n[si];
+                                  return n;
+                                });
+                                return;
+                              }
+                              const typedUnit = /[a-zA-Z]/.test(val);
+                              let load = parseLoad(val);
+                              if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
+                                load = { value: load.value, unit: 'LB' };
+                              }
+                              const kgValue = toKg(load);
+                              if (kgValue === null) {
+                                setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
+                                return;
+                              }
                               setLoadHint(prev => ({ ...prev, [si]: '' }));
                               setLoadOriginal(prev => {
                                 const n = { ...prev };
-                                delete n[si];
+                                if (typedUnit && load.unit !== 'KG') {
+                                  n[si] = val.trim();
+                                } else {
+                                  delete n[si];
+                                }
                                 return n;
                               });
-                              return;
-                            }
-                            const typedUnit = /[a-zA-Z]/.test(val);
-                            let load = parseLoad(val);
-                            if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
-                              load = { value: load.value, unit: 'LB' };
-                            }
-                            const kgValue = toKg(load);
-                            if (kgValue === null) {
-                              setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
-                              return;
-                            }
-                            setLoadHint(prev => ({ ...prev, [si]: '' }));
-                            setLoadOriginal(prev => {
-                              const n = { ...prev };
-                              if (typedUnit && load.unit !== 'KG') {
-                                n[si] = val.trim();
-                              } else {
-                                delete n[si];
+                              const rounded = roundLoad(kgValue);
+                              if (rounded === 0) {
+                                setWeights(prev => ({ ...prev, [si]: null }));
+                                setWeightText(prev => {
+                                  const n = { ...prev };
+                                  delete n[si];
+                                  return n;
+                                });
+                                return;
                               }
-                              return n;
-                            });
-                            const rounded = roundLoad(kgValue);
-                            if (rounded === 0) {
-                              setWeights(prev => ({ ...prev, [si]: null }));
+                              setWeights(prev => ({ ...prev, [si]: rounded }));
+                            }}
+                            onBlur={() => {
                               setWeightText(prev => {
                                 const n = { ...prev };
                                 delete n[si];
                                 return n;
                               });
-                              return;
-                            }
-                            setWeights(prev => ({ ...prev, [si]: rounded }));
-                          }}
-                          onBlur={() => {
-                            setWeightText(prev => {
-                              const n = { ...prev };
-                              delete n[si];
-                              return n;
-                            });
-                          }}
-                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
-                          inputMode="decimal"
-                          aria-label={`kilogramos serie ${si + 1}`}
-                        />
-                        {loadHint[si] && (
-                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap" title="Sin equivalencia en kg: no se guarda como peso">
-                            {loadHint[si]}
-                          </span>
-                        )}
-                        {!loadHint[si] && loadOriginal[si] && w !== null && (
-                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                            {loadOriginal[si]} → {w} kg
-                          </span>
-                        )}
-                        {w !== null && w !== planFor.weight && (
-                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                            {planFor.weight === null ? 'plan sin peso' : `plan ${planFor.weight}kg`}
-                          </span>
-                        )}
-                      </div>
-                    </td>
+                            }}
+                            className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                            inputMode="decimal"
+                            aria-label={`kilogramos serie ${si + 1}`}
+                          />
+                          {loadHint[si] && (
+                            <span
+                              className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap"
+                              title="Sin equivalencia en kg: no se guarda como peso"
+                            >
+                              {loadHint[si]}
+                            </span>
+                          )}
+                          {!loadHint[si] && loadOriginal[si] && w !== null && (
+                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                              {loadOriginal[si]} → {w} kg
+                            </span>
+                          )}
+                          {w !== null && w !== planFor.weight && (
+                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                              {planFor.weight === null
+                                ? 'plan sin peso'
+                                : `plan ${planFor.weight}kg`}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                    )}
                     <td className="pt-1 pb-2.5 px-2">
                       <div className="flex flex-col items-center">
-                        <input
-                          type="number"
-                          value={repsRaw ?? ''}
-                          onChange={e => {
-                            const v = e.target.value;
-                            dirtyRef.current.r.add(si);
-                            setReps({ ...reps, [si]: v === '' ? null : Number(v) });
-                          }}
-                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
-                          inputMode="numeric"
-                          aria-label={`repeticiones serie ${si + 1}`}
-                        />
-                        {r !== planFor.reps && (
-                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                            plan {planFor.reps}
-                          </span>
+                        {isDuration ? (
+                          <>
+                            <input
+                              type="number"
+                              min={0}
+                              value={durations[si] ?? targetSecFor(si)}
+                              onChange={e => {
+                                const v = e.target.value;
+                                setDurations({ ...durations, [si]: v === '' ? 0 : Number(v) });
+                              }}
+                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                              inputMode="numeric"
+                              aria-label={`segundos serie ${si + 1}`}
+                            />
+                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                              plan {targetSecFor(si)}s
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <input
+                              type="number"
+                              value={repsRaw ?? ''}
+                              onChange={e => {
+                                const v = e.target.value;
+                                dirtyRef.current.r.add(si);
+                                setReps({ ...reps, [si]: v === '' ? null : Number(v) });
+                              }}
+                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center"
+                              inputMode="numeric"
+                              aria-label={`repeticiones serie ${si + 1}`}
+                            />
+                            {r !== planFor.reps && (
+                              <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                                plan {planFor.reps}
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>
@@ -689,16 +774,22 @@ export default function ExerciseSeriesTable({
                               setObsBySet(prev => ({ ...prev, [si]: '' }));
                             }
                             try {
+                              // P1: DURATION → segundos reales; REPS/DURATION sin peso.
+                              const durSec = isDuration
+                                ? Math.max(0, Math.round(durations[si] ?? targetSecFor(si)))
+                                : undefined;
                               const res = await onComplete(
                                 si,
-                                w,
-                                r,
+                                isDuration || isRepsOnly ? null : w,
+                                isDuration ? 0 : r,
                                 negEnabled
                                   ? { reps: Number(negReps) || 0, weight: parseKg(negWeight) }
                                   : undefined,
                                 obsDeEstaSerie || undefined,
                                 loadOriginal[si],
-                                !!rModes[si]
+                                !!rModes[si],
+                                // 8º arg solo en DURATION (no cambia la forma histórica).
+                                ...(isDuration ? [durSec ?? 0] : [])
                               );
                               // Color de éxito SOLO si el guardado confirmó (false = no guardó).
                               if (res !== false) {

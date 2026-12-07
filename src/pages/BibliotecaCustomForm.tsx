@@ -13,6 +13,8 @@ import {
   findExerciseDuplicates,
   type DuplicateMatch,
 } from '@/services/training/exerciseDuplicates';
+import { measurementModeFor } from '@/services/training/measurementCatalog';
+import type { MeasurementMode } from '@/types';
 import { displayBodyPart, displayCategory, displayEquipment } from '@/utils/exerciseLabels';
 import { displayMuscle } from '@/utils/muscleMap';
 import { useEffect, useState } from 'react';
@@ -50,6 +52,16 @@ export default function BibliotecaCustomForm({
   );
   const [category, setCategory] = useState(initial?.category || 'strength');
   const [equip, setEquip] = useState(initial?.equipment || '');
+  // P1: modalidad de medición; por defecto se clasifica (nombre + equipo).
+  const [measurementMode, setMeasurementMode] = useState<MeasurementMode>(
+    initial?.measurementModes?.[0] ??
+      measurementModeFor({
+        name: initial?.name,
+        equipment: initial?.equipment,
+        category: initial?.category,
+      }) ??
+      'WEIGHT_REPS'
+  );
   const [machine, setMachine] = useState(initial?.machine || '');
   const [image, setImage] = useState<string | undefined>(initial?.imageDataUrl);
   const [gifUrl, setGifUrl] = useState(initial?.gifUrl || '');
@@ -115,6 +127,7 @@ export default function BibliotecaCustomForm({
     machine,
     imageDataUrl: image,
     gifUrl: gifUrl.trim() || undefined,
+    measurementMode,
   });
 
   const onPreview = async () => {
@@ -300,6 +313,18 @@ export default function BibliotecaCustomForm({
                     </select>
                   </label>
                 </div>
+                <label className="block font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant mt-1">
+                  Modalidad de medición
+                  <select
+                    value={measurementMode}
+                    onChange={e => setMeasurementMode(e.target.value as MeasurementMode)}
+                    className="w-full mt-1 bg-surface border border-outline-variant rounded p-2 font-body-md text-sm text-on-surface"
+                  >
+                    <option value="WEIGHT_REPS">Peso + repeticiones</option>
+                    <option value="REPS">Solo repeticiones</option>
+                    <option value="DURATION">Tiempo (segundos)</option>
+                  </select>
+                </label>
                 <label className="block font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
                   Máquina específica (opcional)
                   <input

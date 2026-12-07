@@ -243,6 +243,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'abs',
     gymId: 'abs/weighted-front-plank',
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/ab-wheel',
@@ -394,7 +395,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'banda',
     muscle: 'quads',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-hamstring-ball',
@@ -404,7 +405,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'pelota',
     muscle: 'hamstrings',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-calf-wall',
@@ -414,7 +415,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'calves',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-hip-mobility-band',
@@ -424,7 +425,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'banda',
     muscle: 'glutes',
     purpose: 'mobility',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-adductor-floor',
@@ -434,7 +435,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'quads',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-chest-band',
@@ -444,7 +445,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'banda',
     muscle: 'pectorals',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-chest-doorway',
@@ -454,7 +455,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'pectorals',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-thoracic-roller',
@@ -464,7 +465,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'foam roller',
     muscle: 'upper-back',
     purpose: 'mobility',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-lat-band',
@@ -474,7 +475,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'banda',
     muscle: 'lats',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-cat-cow',
@@ -484,7 +485,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'spine',
     purpose: 'mobility',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-trap',
@@ -494,7 +495,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'traps',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-shoulder-band',
@@ -504,7 +505,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'banda',
     muscle: 'delts',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-shoulder-ball',
@@ -514,7 +515,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'pelota',
     muscle: 'delts',
     purpose: 'mobility',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-shoulder-cross',
@@ -524,7 +525,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'delts',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-bicep-wall',
@@ -534,7 +535,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'biceps',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-tricep-overhead',
@@ -544,7 +545,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'triceps',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-forearm',
@@ -554,7 +555,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'biceps',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-cobra',
@@ -564,7 +565,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'abs',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-oblique',
@@ -574,7 +575,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'peso corporal',
     muscle: 'abs',
     purpose: 'stretch',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
   {
     id: 'trad/stretch-spine-roller',
@@ -584,7 +585,7 @@ export const TRADITIONAL_SEEDS: TraditionalSeed[] = [
     equipment: 'foam roller',
     muscle: 'abs',
     purpose: 'mobility',
-    measurementModes: ['REPS'],
+    measurementModes: ['DURATION'],
   },
 ];
 
@@ -628,8 +629,19 @@ export function buildTraditionalList(catalog: Exercise[]): TraditionalEntry[] {
     const found = seed.gymId ? byId.get(seed.gymId) : undefined;
     return {
       ...seed,
-      // La finalidad curada viaja con el ejercicio aunque venga del catálogo.
-      exercise: { ...(found ?? synthesizeExercise(seed)), purpose: seed.purpose ?? 'conventional' },
+      // La finalidad curada y los campos de medición de la semilla viajan con
+      // el ejercicio que realmente consume la aplicación (Biblioteca, formularios).
+      exercise: {
+        ...(found ?? synthesizeExercise(seed)),
+        purpose: seed.purpose ?? 'conventional',
+        ...(seed.measurementModes ? { measurementModes: seed.measurementModes } : {}),
+        ...(seed.defaultMeasurementMode
+          ? { defaultMeasurementMode: seed.defaultMeasurementMode }
+          : {}),
+        ...(seed.targetDurationSec !== undefined
+          ? { targetDurationSec: seed.targetDurationSec }
+          : {}),
+      },
       matched: Boolean(found),
     };
   });

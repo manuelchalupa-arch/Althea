@@ -44,7 +44,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 type PlanDay = {
   n: number;
   name: string;
-  exercises: { name: string; sets: number; reps: number }[];
+  exercises: { name: string; sets: number; reps?: number }[];
 };
 
 /** Fila del gasto calórico: valor real o estado honesto, nunca números inventados. */
@@ -125,7 +125,7 @@ export default function Inicio() {
       id: string;
       name: string;
       sets: number;
-      reps: number;
+      reps?: number;
       weight: number | null;
       restSec?: number;
       rpe?: number;
@@ -194,7 +194,7 @@ export default function Inicio() {
       id: string;
       name: string;
       sets: number;
-      reps: number;
+      reps?: number;
       weight: number | null;
       restSec?: number;
       seriesType?: string;
@@ -771,6 +771,9 @@ export default function Inicio() {
                 weight: s.weight ?? null,
               }))
             : undefined,
+          // P1: modalidad canónica + duración objetivo (DURATION).
+          measurementMode: x.measurementMode,
+          targetDurationSec: x.targetDurationSec,
         })),
         plannedMuscleGroups: [
           ...new Set(

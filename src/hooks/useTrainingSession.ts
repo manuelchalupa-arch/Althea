@@ -206,6 +206,9 @@ export function useTrainingSession({
           notes: x.notes,
           supersetId: x.supersetId ?? null,
           supersetOrder: x.supersetOrder ?? null,
+          // P1: modalidad canónica + duración objetivo (DURATION).
+          measurementMode: x.measurementMode,
+          targetDurationSec: x.targetDurationSec,
         })),
         dayChangeReason:
           changed?.changeReason || (plannedDayN !== actualDayN ? 'Cambio de día' : undefined),

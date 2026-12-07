@@ -27,6 +27,8 @@ vi.mock('@/services/exerciseGym', () => ({
         gifUrl: '',
         measurementModes: catalogModes,
         defaultMeasurementMode: catalogModes[0],
+        // DURATION con duración inválida (0): el fallback debe rechazarse.
+        targetDurationSec: catalogModes[0] === 'DURATION' ? 0 : undefined,
       },
     ],
   }),
@@ -105,6 +107,7 @@ describe('Etapa 4 - validación final de modalidades', () => {
   });
 
   it('rechaza fallback incompatible', async () => {
+    // Catálogo DURATION con duración objetivo inválida (0) → no se genera.
     catalogModes = ['DURATION'];
     await expect(generateRoutineWithAI(wants)).rejects.toThrow();
   });

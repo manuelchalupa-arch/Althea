@@ -5,6 +5,11 @@ import { getMethod } from '@/services/ai/trainingMethodsDB';
 import { fetchByMuscle, type Exercise } from '@/services/exerciseGym';
 import { EXERCISE_GYM_BASE as GYM_BASE } from '@/services/exerciseGymBase';
 import { db } from '@/services/storage/db';
+import {
+  DEFAULT_TARGET_DURATION_SEC,
+  MEASUREMENT_EXCEPTION_IDS,
+  measurementModesFor,
+} from '@/services/training/measurementCatalog';
 import type { MeasurementMode } from '@/types';
 import { todayKey } from '@/utils/dates';
 import { GROUP_MAP, PIERNA_FAMILY, displayMuscle, parseDayMuscles } from '@/utils/muscleMap';
@@ -666,6 +671,8 @@ async function loadMusclePools(
     const limit = instructions.priorities.includes(muscle) ? 16 : 12;
     const candidates = r.value.exercises
       .filter((e: Exercise) => !excluded.has(e.id) && !seen.has(e.id))
+      // Excepciones documentadas (carga + distancia/tiempo) fuera del generador.
+      .filter((e: Exercise) => !MEASUREMENT_EXCEPTION_IDS.includes(e.id))
       .filter((e: Exercise) => !matchesAny(e.name, instructions.excludes))
       .filter(
         (e: Exercise) =>
@@ -775,14 +782,35 @@ async function loadMusclePools(
 type ModeContext = ReturnType<typeof modeContext>;
 type ModeSource = ExerciseModes & { measurementMode?: MeasurementMode };
 
-/** Propaga la modalidad del catálogo sin inventarla; lo ausente queda ausente. */
-function modeFieldsOf(source: ModeSource & Partial<PoolEx>): Partial<PoolEx> {
-  const out: Partial<PoolEx> = {};
-  if (source.measurementModes) {
-    out.measurementModes = source.measurementModes;
+type ClassifiableSource = ModeSource & Partial<PoolEx> & { equipment?: string; category?: string };
+
+/**
+ * Modalidad del ejercicio: usa la declarada por la fuente y, si falta, cae en
+ * el clasificador central (la fuente externa no trae `measurementModes`).
+ */
+function resolvedModes(source: ClassifiableSource): ExerciseModes {
+  if (source.measurementModes?.length) {
+    return source;
   }
-  if (source.defaultMeasurementMode) {
-    out.defaultMeasurementMode = source.defaultMeasurementMode;
+  return (
+    measurementModesFor({
+      id: source.id,
+      name: source.name,
+      equipment: source.equipment ?? source.eq,
+      category: source.category,
+    }) ?? {}
+  );
+}
+
+/** Propaga la modalidad del catálogo sin inventarla; lo ausente queda ausente. */
+function modeFieldsOf(source: ClassifiableSource): Partial<PoolEx> {
+  const modes = resolvedModes(source);
+  const out: Partial<PoolEx> = {};
+  if (modes.measurementModes) {
+    out.measurementModes = modes.measurementModes;
+  }
+  if (modes.defaultMeasurementMode) {
+    out.defaultMeasurementMode = modes.defaultMeasurementMode;
   }
   if (source.measurementMode) {
     out.measurementMode = source.measurementMode;
@@ -802,13 +830,16 @@ function modeFieldsOf(source: ModeSource & Partial<PoolEx>): Partial<PoolEx> {
   return out;
 }
 
-function modeContextFor(exercise: ModeSource): ModeContext & { measurementMode: MeasurementMode } {
-  const base = modeContext(exercise);
+function modeContextFor(
+  exercise: ClassifiableSource
+): ModeContext & { measurementMode: MeasurementMode } {
+  const modes = resolvedModes(exercise);
+  const base = modeContext(modes);
   const chosen = exercise.measurementMode ?? base.defaultMeasurementMode;
   if (!chosen) {
     throw new Error('El ejercicio no tiene modalidad canónica.');
   }
-  return { ...modeContext(exercise, chosen), measurementMode: chosen };
+  return { ...modeContext(modes, chosen), measurementMode: chosen };
 }
 
 function measuredSetFor(exercise: RoutineExercise, mode: MeasurementMode): MeasuredSet {
@@ -882,6 +913,9 @@ export function assertRoutineModesValid(routine: GeneratedRoutine): void {
   }
 }
 
+// (Duración por defecto 45 s importada de measurementCatalog; las
+// preparaciones la ajustan en makePrep.)
+
 function newExercise(c: PoolEx, sets: number, reps: number): RoutineExercise {
   const base: RoutineExercise = {
     id: uid(),
@@ -897,8 +931,8 @@ function newExercise(c: PoolEx, sets: number, reps: number): RoutineExercise {
     // DURATION no exige ni inventa repeticiones ni peso.
     ...(context.measurementMode === 'DURATION' ? {} : { reps }),
     ...(context.measurementMode === 'WEIGHT_REPS' ? { weight: c.targetWeightKg ?? 0 } : {}),
-    ...(context.measurementMode === 'DURATION' && c.targetDurationSec !== undefined
-      ? { targetDurationSec: c.targetDurationSec }
+    ...(context.measurementMode === 'DURATION'
+      ? { targetDurationSec: c.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC }
       : {}),
   };
   return validatedExercise(exercise, c);
@@ -1397,6 +1431,8 @@ function applySessionPreparation(
     };
     if (mode === 'DURATION') {
       delete prep.reps;
+      // La preparación se prescribe en minutos (3/5), no en el default 45 s.
+      delete prep.targetDurationSec;
       prep.durationMin = role === 'cooldown' ? 5 : 3;
     }
     return validatedExercise(prep, item);
@@ -1745,7 +1781,10 @@ async function collectContext(
           .filter(
             set =>
               set.status === 'COMPLETED' &&
-              (set.actualReps > 0 || (set.actualWeight !== null && set.actualWeight !== undefined))
+              // DURATION no es peso×reps: se excluye de "cargas/reps reales".
+              set.measurementMode !== 'DURATION' &&
+              ((set.actualReps ?? 0) > 0 ||
+                (set.actualWeight !== null && set.actualWeight !== undefined))
           )
           .slice(0, 8)
           .map(set => `${set.exerciseId} ${set.actualWeight ?? 'sin peso'}kg×${set.actualReps}`);

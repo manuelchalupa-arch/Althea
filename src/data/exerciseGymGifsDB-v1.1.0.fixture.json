@@ -1,0 +1,3579 @@
+{
+  "source": "ExerciseGymGifsDB",
+  "version": "v1.1.0",
+  "url": "https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGymGifsDB@v1.1.0/api/es/exercises.json",
+  "count": 1323,
+  "exercises": [
+    { "id": "abductors/lever-seated-hip-abduction", "equipment": "lever", "category": "strength" },
+    {
+      "id": "abductors/resistance-band-seated-hip-abduction",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "abductors/side-bridge-hip-abduction",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abductors/side-hip-abduction", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abductors/straight-leg-outer-hip-abductor",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/3-4-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/45-side-bend", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/air-bike", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/alternate-heel-touchers", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/arm-slingers-hanging-bent-knee-legs",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/arm-slingers-hanging-straight-legs",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/arms-overhead-full-sit-up-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/assisted-hanging-knee-raise-with-throw-down",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/assisted-hanging-knee-raise", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/assisted-lying-leg-raise-with-lateral-throw-down",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/assisted-lying-leg-raise-with-throw-down",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/assisted-motion-russian-twist",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/assisted-prone-rectus-femoris-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "abs/assisted-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/band-alternating-v-up", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-assisted-wheel-rollerout", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-bicycle-crunch", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-horizontal-pallof-press", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-jack-knife-sit-up", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-kneeling-twisting-crunch", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-lying-straight-leg-raise", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-push-sit-up", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-seated-twist", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-standing-crunch", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-standing-twisting-crunch", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-v-up", "equipment": "band", "category": "strength" },
+    { "id": "abs/band-vertical-pallof-press", "equipment": "band", "category": "strength" },
+    { "id": "abs/barbell-press-sit-up", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/barbell-rollerout-from-bench", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/barbell-rollerout", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/barbell-seated-twist", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/barbell-side-bent-v-2", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "abs/barbell-sitted-alternate-leg-raise-female",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "abs/barbell-sitted-alternate-leg-raise",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "abs/barbell-standing-ab-rollerout", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/barbell-standing-twist", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "abs/bodyweight-incline-side-plank",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/bottoms-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/bridge-mountain-climber-cross-body",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/butt-ups", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/cable-judo-flip", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-kneeling-crunch", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-reverse-crunch", "equipment": "cable", "category": "strength" },
+    {
+      "id": "abs/cable-russian-twists-on-stability-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "abs/cable-seated-crunch", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-seated-twist", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-side-bend-crunch-bosu-ball", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-side-bend", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-side-crunch", "equipment": "cable", "category": "strength" },
+    {
+      "id": "abs/cable-standing-crunch-with-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "abs/cable-standing-crunch", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-standing-lift", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-tuck-reverse-crunch", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-twist-up-down", "equipment": "cable", "category": "strength" },
+    { "id": "abs/cable-twist", "equipment": "cable", "category": "strength" },
+    {
+      "id": "abs/captains-chair-straight-leg-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/cocoons", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/crab-twist-toe-touch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/cross-body-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/crunch-floor", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/crunch-hands-overhead", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/crunch-on-stability-ball-arms-straight",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/crunch-on-stability-ball", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/curl-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/dead-bug", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/decline-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/decline-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/dumbbell-side-bend", "equipment": "dumbbell", "category": "strength" },
+    { "id": "abs/elbow-to-knee", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/flag", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/flexion-leg-sit-up-bent-knee", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/flexion-leg-sit-up-straight-arm",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/frog-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/frog-planche", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/front-lever", "equipment": "lever", "category": "strength" },
+    { "id": "abs/front-plank-with-twist", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/full-maltese", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/full-planche", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/gorilla-chin", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/groin-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/half-sit-up-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/hanging-leg-hip-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/hanging-leg-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/hanging-oblique-knee-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/hanging-pike", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/hanging-straight-leg-hip-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/hanging-straight-leg-raise", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/hanging-straight-twisting-leg-hip-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/hip-raise-bent-knee", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/inchworm-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/inchworm", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/incline-leg-hip-raise-leg-straight",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/incline-twisting-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/jackknife-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/janda-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/kettlebell-advanced-windmill", "equipment": "kettlebell", "category": "strength" },
+    { "id": "abs/kettlebell-bent-press", "equipment": "kettlebell", "category": "strength" },
+    { "id": "abs/kettlebell-double-windmill", "equipment": "kettlebell", "category": "strength" },
+    { "id": "abs/kettlebell-figure-8", "equipment": "kettlebell", "category": "strength" },
+    { "id": "abs/kettlebell-windmill", "equipment": "kettlebell", "category": "strength" },
+    { "id": "abs/knee-touch-crunch", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/kneeling-plank-tap-shoulder-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/l-sit-on-floor", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/landmine-180", "equipment": "barbell", "category": "strength" },
+    { "id": "abs/lean-planche", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/leg-pull-in-flat-bench", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/lever-kneeling-twist", "equipment": "lever", "category": "strength" },
+    { "id": "abs/lever-seated-crunch-chest-pad", "equipment": "lever", "category": "strength" },
+    { "id": "abs/lever-seated-crunch-v-2", "equipment": "lever", "category": "strength" },
+    { "id": "abs/lever-seated-crunch", "equipment": "lever", "category": "strength" },
+    { "id": "abs/lever-seated-leg-raise-crunch", "equipment": "lever", "category": "strength" },
+    { "id": "abs/lunge-with-twist", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/lying-elbow-to-knee", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/lying-leg-hip-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/lying-leg-raise-flat-bench", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/negative-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/oblique-crunch-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/oblique-crunches-floor", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/one-arm-slam-with-medicine-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/otis-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/pelvic-tilt", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/posterior-step-to-overhead-reach",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/potty-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/power-point-plank", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/prisoner-half-sit-up-male", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/prone-twist-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/pull-in-on-stability-ball", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/push-up-to-side-plank", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/quarter-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/reverse-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/reverse-plank-with-leg-lift", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/roller-body-saw", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/roller-reverse-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/russian-twist", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/seated-leg-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/seated-side-crunch-wall", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/shoulder-tap", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/side-bridge-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/side-hip-on-parallel-bars", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/side-to-side-toe-touch-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/sit-up-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/sit-up-with-arms-on-chest", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/sledge-hammer", "equipment": "sled", "category": "strength" },
+    { "id": "abs/smith-hip-raise", "equipment": "smith", "category": "strength" },
+    { "id": "abs/spell-caster", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/spine-twist", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/stability-ball-crunch-full-range-hands-behind-head",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/standing-wheel-rollerout", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/straddle-maltese", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/straddle-planche", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/suspended-abdominal-fallout", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/suspended-reverse-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/tuck-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/twisted-leg-raise-female", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/twisted-leg-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/v-sit-on-floor", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/vertical-leg-raise-on-parallel-bars",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/weighted-crunch", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/weighted-decline-sit-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/weighted-front-plank", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/weighted-hanging-leg-hip-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/weighted-overhead-crunch-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/weighted-russian-twist-legs-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/weighted-russian-twist-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/weighted-russian-twist", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "abs/weighted-seated-twist-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "abs/weighted-side-bend-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "abs/wheel-rollerout", "equipment": "bodyweight", "category": "strength" },
+    { "id": "abs/wind-sprints", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "adductors/assisted-side-lying-adductor-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "adductors/butterfly-yoga-pose", "equipment": "bodyweight", "category": "strength" },
+    { "id": "adductors/cable-hip-adduction", "equipment": "cable", "category": "strength" },
+    { "id": "adductors/lever-seated-hip-adduction", "equipment": "lever", "category": "strength" },
+    {
+      "id": "adductors/side-lying-hip-adduction-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "adductors/side-plank-hip-adduction",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "biceps/band-alternating-biceps-curl", "equipment": "band", "category": "strength" },
+    { "id": "biceps/band-concentration-curl", "equipment": "band", "category": "strength" },
+    {
+      "id": "biceps/band-one-arm-overhead-biceps-curl",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-alternate-biceps-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-biceps-curl-with-arm-blaster",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "biceps/barbell-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "biceps/barbell-drag-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "biceps/barbell-lying-preacher-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "biceps/barbell-preacher-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "biceps/barbell-prone-incline-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "biceps/barbell-reverse-curl", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "biceps/barbell-reverse-preacher-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-seated-close-grip-concentration-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-standing-close-grip-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-standing-concentration-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-standing-reverse-grip-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-standing-wide-grip-biceps-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/barbell-standing-wide-grip-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/biceps-leg-concentration-curl",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "biceps/biceps-narrow-pull-ups", "equipment": "bodyweight", "category": "strength" },
+    { "id": "biceps/biceps-pull-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "biceps/bodyweight-side-lying-biceps-curl",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "biceps/cable-close-grip-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-concentration-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-drag-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-hammer-curl-with-rope", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-lying-bicep-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-lying-close-grip-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-one-arm-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-one-arm-preacher-curl", "equipment": "cable", "category": "strength" },
+    {
+      "id": "biceps/cable-one-arm-reverse-preacher-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/cable-overhead-curl-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "biceps/cable-overhead-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-preacher-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-pulldown-bicep-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-reverse-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-reverse-one-arm-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-reverse-preacher-curl", "equipment": "cable", "category": "strength" },
+    {
+      "id": "biceps/cable-rope-hammer-preacher-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/cable-rope-one-arm-hammer-preacher-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "biceps/cable-seated-curl", "equipment": "cable", "category": "strength" },
+    {
+      "id": "biceps/cable-seated-one-arm-concentration-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "biceps/cable-seated-overhead-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-squatting-curl", "equipment": "cable", "category": "strength" },
+    { "id": "biceps/cable-standing-inner-curl", "equipment": "cable", "category": "strength" },
+    {
+      "id": "biceps/cable-standing-pulldown-with-rope",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/cable-two-arm-curl-on-incline-bench",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternate-biceps-curl-with-arm-blaster",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternate-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternate-hammer-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternate-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternate-seated-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternating-bicep-curl-with-leg-raised-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-alternating-seated-bicep-curl-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-bicep-curl-lunge-with-bowling-motion",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-bicep-curl-on-exercise-ball-with-leg-raised",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-bicep-curl-with-stork-stance",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-biceps-curl-reverse",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-biceps-curl-squat", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-biceps-curl-v-sit-on-bosu-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-biceps-curl-with-arm-blaster",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-biceps-curl", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-concentration-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-cross-body-hammer-curl-v-2",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-cross-body-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-hammer-curl-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-hammer-curl-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-hammer-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-hammer-curls-with-arm-blaster",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-high-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-incline-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-incline-curl-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-incline-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-incline-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-incline-inner-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-kneeling-bicep-curl-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-lunge-with-bicep-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-lying-supine-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-lying-supine-curl", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-lying-wide-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-one-arm-concentration-curl-on-stability-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-hammer-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-one-arm-prone-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-one-arm-prone-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-reverse-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-reverse-spider-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-seated-bicep-curl-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-seated-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-standing-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-standing-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-one-arm-zottman-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-over-bench-neutral-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-over-bench-one-arm-neutral-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-peacher-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-preacher-curl-over-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-preacher-curl", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-prone-incline-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-prone-incline-hammer-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-revers-grip-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-reverse-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-reverse-spider-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-alternate-hammer-curl-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-seated-bicep-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-seated-biceps-curl-on-stability-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-biceps-curl-to-shoulder-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-seated-curl", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-seated-hammer-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-seated-inner-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-neutral-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-one-arm-bicep-curl-on-exercise-ball-with-leg-raised",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-seated-revers-grip-concentration-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-alternate-hammer-curl-and-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-biceps-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-concentration-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-inner-biceps-curl-v-2",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-one-arm-concentration-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-one-arm-curl-over-incline-bench-1680",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-one-arm-curl-over-incline-bench",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-one-arm-reverse-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-reverse-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-standing-zottman-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/dumbbell-step-up-single-leg-balance-with-bicep-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "biceps/dumbbell-waiter-biceps-curl", "equipment": "dumbbell", "category": "strength" },
+    { "id": "biceps/dumbbell-zottman-curl", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "biceps/dumbbell-zottman-preacher-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/ez-bar-biceps-curl-with-arm-blaster",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/ez-bar-seated-close-grip-concentration-curl",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "biceps/ez-barbell-close-grip-curl", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "biceps/ez-barbell-close-grip-preacher-curl",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "biceps/ez-barbell-curl", "equipment": "ez-bar", "category": "strength" },
+    { "id": "biceps/ez-barbell-reverse-grip-curl", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "biceps/ez-barbell-reverse-grip-preacher-curl",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "biceps/ez-barbell-seated-curls", "equipment": "ez-bar", "category": "strength" },
+    { "id": "biceps/ez-barbell-spider-curl-1628", "equipment": "ez-bar", "category": "strength" },
+    { "id": "biceps/ez-barbell-spider-curl", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "biceps/ez-barbell-standing-wide-grip-biceps-curl",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/kettlebell-bottoms-up-clean-from-the-hang-position",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "biceps/kettlebell-double-alternating-hang-clean",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "biceps/lever-bicep-curl", "equipment": "lever", "category": "strength" },
+    {
+      "id": "biceps/lever-hammer-grip-preacher-curl",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "biceps/lever-preacher-curl-v-2", "equipment": "lever", "category": "strength" },
+    { "id": "biceps/lever-preacher-curl", "equipment": "lever", "category": "strength" },
+    {
+      "id": "biceps/lever-reverse-grip-preacher-curl",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "biceps/olympic-barbell-hammer-curl", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "biceps/resistance-band-seated-biceps-curl",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "biceps/smith-machine-bicep-curl", "equipment": "smith", "category": "strength" },
+    {
+      "id": "biceps/weighted-seated-bicep-curl-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "biceps/weighted-standing-curl", "equipment": "bodyweight", "category": "strength" },
+    { "id": "calves/ankle-circles", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "calves/assisted-lying-calves-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "calves/band-single-leg-calf-raise", "equipment": "band", "category": "strength" },
+    {
+      "id": "calves/band-single-leg-reverse-calf-raise",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "calves/band-two-legs-calf-raise-band-under-both-legs-v-2",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "calves/barbell-floor-calf-raise", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "calves/barbell-seated-calf-raise-1371",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "calves/barbell-seated-calf-raise", "equipment": "barbell", "category": "strength" },
+    { "id": "calves/barbell-standing-calf-raise", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "calves/barbell-standing-leg-calf-raise",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/barbell-standing-rocking-leg-calf-raise",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/bodyweight-standing-calf-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "calves/box-jump-down-with-one-leg-stabilization",
+      "equipment": "bodyweight",
+      "category": "plyometrics"
+    },
+    { "id": "calves/cable-standing-calf-raise", "equipment": "cable", "category": "strength" },
+    {
+      "id": "calves/cable-standing-one-leg-calf-raise",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "calves/calf-push-stretch-with-hands-against-wall",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "calves/calf-stretch-with-hands-against-wall",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "calves/calf-stretch-with-rope", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "calves/circles-knee-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "calves/donkey-calf-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "calves/dumbbell-seated-calf-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "calves/dumbbell-seated-one-leg-calf-raise-hammer-grip",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/dumbbell-seated-one-leg-calf-raise-palm-up",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/dumbbell-seated-one-leg-calf-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/dumbbell-single-leg-calf-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/dumbbell-standing-calf-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "calves/exercise-ball-on-the-wall-calf-raise-tennis-ball-between-ankles",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "calves/exercise-ball-on-the-wall-calf-raise-tennis-ball-between-knees",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "calves/exercise-ball-on-the-wall-calf-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "calves/hack-calf-raise", "equipment": "lever", "category": "strength" },
+    { "id": "calves/hack-one-leg-calf-raise", "equipment": "lever", "category": "strength" },
+    { "id": "calves/lever-calf-press", "equipment": "lever", "category": "strength" },
+    { "id": "calves/lever-donkey-calf-raise", "equipment": "lever", "category": "strength" },
+    { "id": "calves/lever-rotary-calf", "equipment": "lever", "category": "strength" },
+    { "id": "calves/lever-seated-calf-press", "equipment": "lever", "category": "strength" },
+    { "id": "calves/lever-seated-calf-raise", "equipment": "lever", "category": "strength" },
+    {
+      "id": "calves/lever-seated-squat-calf-raise-on-leg-press-machine",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "calves/lever-standing-calf-raise", "equipment": "lever", "category": "strength" },
+    { "id": "calves/one-leg-donkey-calf-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "calves/one-leg-floor-calf-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "calves/peroneals-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "calves/posterior-tibialis-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "calves/seated-calf-stretch-male",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "calves/single-leg-calf-raise-on-a-dumbbell",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "calves/sled-45-calf-press", "equipment": "sled", "category": "strength" },
+    { "id": "calves/sled-calf-press-on-leg-press", "equipment": "sled", "category": "strength" },
+    { "id": "calves/sled-forward-angled-calf-raise", "equipment": "sled", "category": "strength" },
+    { "id": "calves/sled-lying-calf-press", "equipment": "sled", "category": "strength" },
+    {
+      "id": "calves/sled-one-leg-calf-press-on-leg-press",
+      "equipment": "sled",
+      "category": "strength"
+    },
+    { "id": "calves/smith-one-leg-floor-calf-raise", "equipment": "smith", "category": "strength" },
+    { "id": "calves/smith-reverse-calf-raises-1394", "equipment": "smith", "category": "strength" },
+    { "id": "calves/smith-reverse-calf-raises", "equipment": "smith", "category": "strength" },
+    {
+      "id": "calves/smith-seated-one-leg-calf-raise",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "calves/smith-standing-leg-calf-raise", "equipment": "smith", "category": "strength" },
+    { "id": "calves/smith-toe-raise", "equipment": "smith", "category": "strength" },
+    {
+      "id": "calves/standing-calf-raise-on-a-staircase",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "calves/standing-calves-calf-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "calves/standing-calves", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "calves/weighted-donkey-calf-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "cardio/astride-jumps-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/back-and-forth-step", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/bear-crawl", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/burpee", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/cycle-cross-trainer", "equipment": "machine", "category": "cardio" },
+    { "id": "cardio/dumbbell-burpee", "equipment": "dumbbell", "category": "cardio" },
+    { "id": "cardio/half-knee-bends-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/high-knee-against-wall", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/jack-burpee", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/jack-jump-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/jump-rope", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/mountain-climber", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/push-to-run", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/run-equipment", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/run", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/scissor-jumps-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/semi-squat-jump-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/short-stride-run", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/skater-hops", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/ski-step", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/star-jump-male", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/stationary-bike-run-v-3", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/stationary-bike-walk", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/swing-360", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/walk-elliptical-cross-trainer", "equipment": "machine", "category": "cardio" },
+    { "id": "cardio/walking-high-knees-lunge", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "cardio/walking-on-incline-treadmill", "equipment": "machine", "category": "cardio" },
+    { "id": "cardio/walking-on-stepmill", "equipment": "machine", "category": "cardio" },
+    { "id": "cardio/wheel-run", "equipment": "bodyweight", "category": "cardio" },
+    { "id": "delts/band-front-lateral-raise", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-front-raise", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-reverse-fly", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-shoulder-press", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-standing-rear-delt-row", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-twisting-overhead-press", "equipment": "band", "category": "strength" },
+    { "id": "delts/band-y-raise", "equipment": "band", "category": "strength" },
+    { "id": "delts/barbell-front-raise", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-one-arm-snatch", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-rear-delt-raise", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-rear-delt-row", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "delts/barbell-seated-behind-head-military-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/barbell-seated-bradford-rocky-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "delts/barbell-seated-overhead-press", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-skier", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "delts/barbell-standing-bradford-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/barbell-standing-close-grip-military-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/barbell-standing-front-raise-over-head",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/barbell-standing-wide-military-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "delts/barbell-thruster", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-upright-row-v-2", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-upright-row-v-3", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-upright-row", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/barbell-wide-grip-upright-row", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/battling-ropes", "equipment": "band", "category": "strength" },
+    { "id": "delts/cable-alternate-shoulder-press", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-cross-over-revers-fly", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-forward-raise", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-front-raise", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-front-shoulder-raise", "equipment": "cable", "category": "strength" },
+    {
+      "id": "delts/cable-kneeling-rear-delt-row-with-rope-male",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "delts/cable-lateral-raise", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-one-arm-lateral-raise", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-rear-delt-row-stirrups", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-rear-delt-row-with-rope", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-seated-rear-lateral-raise", "equipment": "cable", "category": "strength" },
+    {
+      "id": "delts/cable-seated-shoulder-internal-rotation",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "delts/cable-shoulder-press", "equipment": "cable", "category": "strength" },
+    {
+      "id": "delts/cable-standing-cross-over-high-reverse-fly",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "delts/cable-standing-rear-delt-row-with-rope",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "delts/cable-standing-shoulder-external-rotation",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "delts/cable-supine-reverse-fly", "equipment": "cable", "category": "strength" },
+    { "id": "delts/cable-upright-row", "equipment": "cable", "category": "strength" },
+    {
+      "id": "delts/dumbbell-alternate-side-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-arnold-press-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-arnold-press", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-bench-seated-press", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-cuban-press-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-cuban-press", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-front-raise-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-front-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-full-can-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-incline-one-arm-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-incline-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-incline-rear-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-incline-t-raise", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-iron-cross", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-lateral-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-lateral-to-front-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-lying-external-shoulder-rotation",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-lying-on-floor-rear-delt-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-lying-one-arm-deltoid-rear",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-lying-one-arm-rear-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-lying-rear-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-one-arm-lateral-raise-with-support",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-one-arm-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-one-arm-reverse-fly-with-support",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-one-arm-shoulder-press-v-2",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-one-arm-shoulder-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-one-arm-upright-row", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-push-press", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-raise", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-rear-delt-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-rear-delt-row-shoulder",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-rear-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-rear-lateral-raise-support-head",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-rear-lateral-raise", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/dumbbell-reverse-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-rotation-reverse-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-scott-press", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-seated-alternate-front-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-alternate-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-alternate-shoulder",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-bent-arm-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-seated-front-raise", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-seated-lateral-raise-v-2",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-lateral-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-shoulder-press-parallel-grip",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-seated-shoulder-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-side-lying-one-hand-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-single-arm-overhead-carry",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-alternate-overhead-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-alternate-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-around-world",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-front-raise-above-head",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-one-arm-palm-in-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-overhead-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-standing-palms-in-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/dumbbell-upright-row-back-pov",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-upright-row", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "delts/dumbbell-upright-shoulder-external-rotation",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "delts/dumbbell-w-press", "equipment": "dumbbell", "category": "strength" },
+    { "id": "delts/ez-barbell-anti-gravity-press", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "delts/kettlebell-alternating-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-arnold-press", "equipment": "kettlebell", "category": "strength" },
+    { "id": "delts/kettlebell-double-jerk", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-double-push-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-double-snatch", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-one-arm-clean-and-jerk",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-one-arm-jerk", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-one-arm-military-press-to-the-side",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "delts/kettlebell-one-arm-push-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-one-arm-snatch", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-pirate-supper-legs",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-seated-press", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-seated-two-arm-military-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/kettlebell-seesaw-press", "equipment": "kettlebell", "category": "strength" },
+    { "id": "delts/kettlebell-thruster", "equipment": "kettlebell", "category": "strength" },
+    { "id": "delts/kettlebell-two-arm-clean", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "delts/kettlebell-two-arm-military-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "delts/landmine-lateral-raise", "equipment": "barbell", "category": "strength" },
+    { "id": "delts/left-hook-boxing", "equipment": "bodyweight", "category": "strength" },
+    { "id": "delts/lever-lateral-raise", "equipment": "lever", "category": "strength" },
+    { "id": "delts/lever-military-press", "equipment": "lever", "category": "strength" },
+    { "id": "delts/lever-one-arm-shoulder-press", "equipment": "lever", "category": "strength" },
+    {
+      "id": "delts/lever-seated-reverse-fly-parallel-grip",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "delts/lever-seated-reverse-fly", "equipment": "lever", "category": "strength" },
+    { "id": "delts/lever-shoulder-press-v-2", "equipment": "lever", "category": "strength" },
+    { "id": "delts/lever-shoulder-press-v-3", "equipment": "lever", "category": "strength" },
+    { "id": "delts/lever-shoulder-press", "equipment": "lever", "category": "strength" },
+    { "id": "delts/rear-deltoid-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "delts/resistance-band-seated-shoulder-press",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "delts/smith-behind-neck-press", "equipment": "smith", "category": "strength" },
+    { "id": "delts/smith-rear-delt-row", "equipment": "smith", "category": "strength" },
+    { "id": "delts/smith-seated-shoulder-press", "equipment": "smith", "category": "strength" },
+    { "id": "delts/smith-shoulder-press", "equipment": "smith", "category": "strength" },
+    {
+      "id": "delts/smith-standing-behind-head-military-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "delts/smith-standing-military-press", "equipment": "smith", "category": "strength" },
+    { "id": "delts/smith-upright-row", "equipment": "smith", "category": "strength" },
+    { "id": "delts/standing-behind-neck-press", "equipment": "bodyweight", "category": "strength" },
+    { "id": "delts/weighted-front-raise", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "delts/weighted-kneeling-step-with-swing",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "delts/weighted-round-arm", "equipment": "bodyweight", "category": "strength" },
+    { "id": "forearms/band-reverse-wrist-curl", "equipment": "band", "category": "strength" },
+    { "id": "forearms/band-wrist-curl", "equipment": "band", "category": "strength" },
+    {
+      "id": "forearms/barbell-palms-down-wrist-curl-over-a-bench",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/barbell-palms-up-wrist-curl-over-a-bench",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/barbell-revers-wrist-curl-v-2",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "forearms/barbell-reverse-wrist-curl", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "forearms/barbell-standing-back-wrist-curl",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "forearms/barbell-wrist-curl-v-2", "equipment": "barbell", "category": "strength" },
+    { "id": "forearms/barbell-wrist-curl", "equipment": "barbell", "category": "strength" },
+    { "id": "forearms/cable-reverse-wrist-curl", "equipment": "cable", "category": "strength" },
+    {
+      "id": "forearms/cable-standing-back-wrist-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "forearms/cable-wrist-curl", "equipment": "cable", "category": "strength" },
+    { "id": "forearms/dumbbell-finger-curls", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "forearms/dumbbell-lying-pronation-on-floor",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "forearms/dumbbell-lying-pronation", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "forearms/dumbbell-lying-supination-on-floor",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "forearms/dumbbell-lying-supination", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "forearms/dumbbell-one-arm-reverse-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-one-arm-seated-neutral-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-one-arm-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-over-bench-one-arm-reverse-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-over-bench-one-arm-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-over-bench-revers-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-over-bench-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-reverse-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-seated-one-arm-rotate",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/dumbbell-seated-palms-up-wrist-curl",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "forearms/finger-curls", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "forearms/kettlebell-alternating-hang-clean",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "forearms/lever-gripper-hands", "equipment": "lever", "category": "strength" },
+    {
+      "id": "forearms/modified-push-up-to-lower-arms",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/side-wrist-pull-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "forearms/smith-seated-wrist-curl", "equipment": "smith", "category": "strength" },
+    {
+      "id": "forearms/smith-standing-back-wrist-curl",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    {
+      "id": "forearms/weighted-standing-hand-squeeze",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "forearms/wrist-circles", "equipment": "bodyweight", "category": "strength" },
+    { "id": "forearms/wrist-rollerer", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "glutes/arms-apart-circular-toe-touch-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/assisted-lying-glutes-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "glutes/assisted-lying-gluteus-and-piriformis-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "glutes/band-bent-over-hip-extension", "equipment": "band", "category": "strength" },
+    { "id": "glutes/band-hip-lift", "equipment": "band", "category": "strength" },
+    {
+      "id": "glutes/band-lying-hip-internal-rotation",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "glutes/band-pull-through", "equipment": "band", "category": "strength" },
+    {
+      "id": "glutes/band-seated-hip-internal-rotation",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "glutes/band-squat-row", "equipment": "band", "category": "strength" },
+    { "id": "glutes/band-squat", "equipment": "band", "category": "strength" },
+    { "id": "glutes/band-step-up", "equipment": "band", "category": "strength" },
+    { "id": "glutes/band-stiff-leg-deadlift", "equipment": "band", "category": "strength" },
+    {
+      "id": "glutes/band-straight-back-stiff-leg-deadlift",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/barbell-clean-grip-front-squat",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "glutes/barbell-deadlift", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-front-chest-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-front-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-full-squat-back-pov", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-full-squat-side-pov", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-full-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-full-zercher-squat", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "glutes/barbell-glute-bridge-two-legs-on-bench-male",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "glutes/barbell-glute-bridge", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-hack-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-high-bar-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-jefferson-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-jump-squat", "equipment": "barbell", "category": "plyometrics" },
+    { "id": "glutes/barbell-lateral-lunge", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-low-bar-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-lunge", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-lying-lifting-on-hip", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-narrow-stance-squat", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "glutes/barbell-one-arm-side-deadlift",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "glutes/barbell-rack-pull", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-rear-lunge-v-2", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-rear-lunge", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-romanian-deadlift", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-seated-good-morning", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-single-leg-deadlift", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-speed-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-step-up", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "glutes/barbell-stiff-leg-good-morning",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "glutes/barbell-sumo-deadlift", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/barbell-zercher-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/basic-toe-touch-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/bench-hip-extension", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "glutes/bent-knee-lying-twist-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/bodyweight-drop-jump-squat",
+      "equipment": "bodyweight",
+      "category": "plyometrics"
+    },
+    { "id": "glutes/cable-deadlift", "equipment": "cable", "category": "strength" },
+    { "id": "glutes/cable-pull-through-with-rope", "equipment": "cable", "category": "strength" },
+    { "id": "glutes/cable-standing-hip-extension", "equipment": "cable", "category": "strength" },
+    { "id": "glutes/curtsey-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/dumbbell-bench-squat", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-clean", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "glutes/dumbbell-contralateral-forward-lunge",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "glutes/dumbbell-deadlift", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-lunge", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-one-arm-snatch", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-plyo-squat", "equipment": "dumbbell", "category": "plyometrics" },
+    { "id": "glutes/dumbbell-rear-lunge", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-romanian-deadlift", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "glutes/dumbbell-single-leg-deadlift-with-stepbox-support",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/dumbbell-single-leg-deadlift",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "glutes/dumbbell-single-leg-squat", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-squat", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-step-up", "equipment": "dumbbell", "category": "strength" },
+    { "id": "glutes/dumbbell-stiff-leg-deadlift", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "glutes/dumbbell-straight-leg-deadlift",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "glutes/dumbbell-sumo-pull-through", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "glutes/exercise-ball-hip-flexor-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "glutes/exercise-ball-one-leg-prone-lower-body-rotation",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/exercise-ball-one-legged-diagonal-kick-hamstring-curl",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "glutes/flutter-kicks", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/forward-lunge-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/frankenstein-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/glute-bridge-march", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "glutes/glute-bridge-two-legs-on-bench-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/hands-clasped-circular-toe-touch-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/hands-reversed-clasped-circular-toe-touch-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "glutes/hug-keens-to-chest", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/iron-cross-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "glutes/jump-squat-v-2", "equipment": "bodyweight", "category": "plyometrics" },
+    { "id": "glutes/jump-squat", "equipment": "bodyweight", "category": "plyometrics" },
+    { "id": "glutes/kettlebell-front-squat", "equipment": "kettlebell", "category": "strength" },
+    { "id": "glutes/kettlebell-goblet-squat", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "glutes/kettlebell-lunge-pass-through",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "glutes/kettlebell-pistol-squat", "equipment": "kettlebell", "category": "strength" },
+    { "id": "glutes/kettlebell-swing", "equipment": "kettlebell", "category": "strength" },
+    {
+      "id": "glutes/kettlebell-turkish-get-up-squat-style",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    { "id": "glutes/kneeling-jump-squat", "equipment": "bodyweight", "category": "plyometrics" },
+    { "id": "glutes/lever-deadlift", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/lever-hip-extension-v-2", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/lever-horizontal-one-leg-press", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/lever-reverse-hyperextension", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/lever-seated-good-morning", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/low-glute-bridge-on-floor", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/lunge-with-jump", "equipment": "bodyweight", "category": "plyometrics" },
+    { "id": "glutes/march-sit-wall", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/monster-walk", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/one-leg-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/outside-leg-kick-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/pelvic-tilt-into-bridge", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/pike-to-cobra-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/potty-squat-with-support", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/push-up-inside-leg-kick", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/rear-decline-bridge", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "glutes/resistance-band-hip-thrusts-on-knees-female",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/reverse-hyper-extension-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/reverse-hyper-on-flat-bench",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "glutes/rocking-frog-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "glutes/roller-hip-lat-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "glutes/roller-hip-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "glutes/seated-glute-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "glutes/seated-piriformis-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "glutes/single-leg-bridge-with-outstretched-leg",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "glutes/single-leg-squat-pistol-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "glutes/sled-45-degrees-one-leg-press", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/sled-45-leg-press-back-pov", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/sled-45-leg-press-side-pov", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/sled-45-leg-press", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/sled-45-leg-wide-press", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/sled-closer-hack-squat", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/sled-hack-squat", "equipment": "lever", "category": "strength" },
+    { "id": "glutes/sled-lying-squat", "equipment": "sled", "category": "strength" },
+    { "id": "glutes/smith-bent-knee-good-morning", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-deadlift", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-front-squat-clean-grip", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-full-squat", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-hack-squat", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-leg-press", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-low-bar-squat", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-sprint-lunge", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-squat", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/smith-sumo-squat", "equipment": "smith", "category": "strength" },
+    { "id": "glutes/spider-crawl-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/swimmer-kicks-v-2-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/tire-flip", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/trap-bar-deadlift", "equipment": "barbell", "category": "strength" },
+    { "id": "glutes/twist-hip-lift", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/walking-lunge", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "glutes/weighted-cossack-squats-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "glutes/weighted-lunge-with-swing", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/weighted-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "glutes/weighted-stretch-lunge", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "hamstrings/assisted-prone-hamstring",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "hamstrings/barbell-good-morning", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "hamstrings/barbell-straight-leg-deadlift",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/cable-assisted-inverse-leg-curl",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "hamstrings/dumbbell-lying-femoral", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "hamstrings/exercise-ball-seated-hamstring-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "hamstrings/glute-ham-raise", "equipment": "bodyweight", "category": "strength" },
+    { "id": "hamstrings/hamstring-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "hamstrings/inverse-leg-curl-bench-support",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/inverse-leg-curl-on-pull-up-cable-machine",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "hamstrings/kettlebell-hang-clean", "equipment": "kettlebell", "category": "strength" },
+    { "id": "hamstrings/kick-out-sit", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "hamstrings/leg-up-hamstring-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "hamstrings/lever-kneeling-leg-curl", "equipment": "lever", "category": "strength" },
+    { "id": "hamstrings/lever-lying-leg-curl", "equipment": "lever", "category": "strength" },
+    {
+      "id": "hamstrings/lever-lying-two-one-leg-curl",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "hamstrings/lever-seated-leg-curl", "equipment": "lever", "category": "strength" },
+    { "id": "hamstrings/power-clean", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "hamstrings/reclining-big-toe-pose-with-rope",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "hamstrings/runners-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "hamstrings/seated-wide-angle-pose-sequence",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/self-assisted-inverse-leg-curl-1766",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/self-assisted-inverse-leg-curl-on-floor",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/self-assisted-inverse-leg-curl",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/single-leg-platform-slide",
+      "equipment": "machine",
+      "category": "strength"
+    },
+    {
+      "id": "hamstrings/standing-hamstring-and-calf-stretch-with-strap",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "hamstrings/standing-single-leg-curl", "equipment": "other", "category": "strength" },
+    {
+      "id": "hamstrings/world-greatest-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "lats/alternate-lateral-pulldown", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/archer-pull-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "lats/assisted-parallel-close-grip-pull-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "lats/assisted-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/assisted-standing-chin-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/assisted-standing-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/back-pec-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "lats/band-assisted-pull-up", "equipment": "band", "category": "strength" },
+    { "id": "lats/band-close-grip-pulldown", "equipment": "band", "category": "strength" },
+    {
+      "id": "lats/band-fixed-back-close-grip-pulldown",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "lats/band-fixed-back-underhand-pulldown",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "lats/band-kneeling-one-arm-pulldown", "equipment": "band", "category": "strength" },
+    { "id": "lats/band-underhand-pulldown", "equipment": "band", "category": "strength" },
+    { "id": "lats/barbell-bent-arm-pullover", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "lats/barbell-decline-bent-arm-pullover",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "lats/barbell-decline-wide-grip-pullover",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "lats/barbell-pullover-to-press", "equipment": "barbell", "category": "strength" },
+    { "id": "lats/barbell-pullover", "equipment": "barbell", "category": "strength" },
+    { "id": "lats/bench-pull-ups", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/cable-bar-lateral-pulldown", "equipment": "cable", "category": "strength" },
+    {
+      "id": "lats/cable-cross-over-lateral-pulldown",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "lats/cable-incline-pushdown", "equipment": "cable", "category": "strength" },
+    {
+      "id": "lats/cable-lat-pulldown-full-range-of-motion",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "lats/cable-lateral-pulldown-with-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "lats/cable-lateral-pulldown-with-v-bar",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "lats/cable-lying-extension-pullover-with-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "lats/cable-one-arm-pulldown", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-pulldown-pro-lat-bar", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-pulldown", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-pushdown-straight-arm-v-2", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-rear-pulldown", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-seated-high-row-v-bar", "equipment": "cable", "category": "strength" },
+    {
+      "id": "lats/cable-squat-row-with-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "lats/cable-straight-arm-pulldown-with-rope",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "lats/cable-straight-arm-pulldown", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-thibaudeau-kayak-row", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-twisting-pull", "equipment": "cable", "category": "strength" },
+    { "id": "lats/cable-underhand-pulldown", "equipment": "cable", "category": "strength" },
+    {
+      "id": "lats/cable-wide-grip-rear-pulldown-behind-neck",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "lats/chin-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/close-grip-chin-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "lats/exercise-ball-alternating-arm-ups",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "lats/exercise-ball-lat-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "lats/exercise-ball-lower-back-stretch-pyramid",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "lats/exercise-ball-lying-side-lat-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "lats/ez-bar-lying-bent-arms-pullover", "equipment": "ez-bar", "category": "strength" },
+    { "id": "lats/gironda-sternum-chin", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/kipping-muscle-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/kneeling-lat-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "lats/l-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/lever-assisted-chin-up", "equipment": "lever", "category": "strength" },
+    { "id": "lats/lever-front-pulldown", "equipment": "lever", "category": "strength" },
+    {
+      "id": "lats/lever-one-arm-lateral-wide-pulldown",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "lats/lever-pullover", "equipment": "lever", "category": "strength" },
+    {
+      "id": "lats/lever-reverse-grip-lateral-pulldown",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    {
+      "id": "lats/medicine-ball-catch-and-overhead-throw",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "lats/mixed-grip-chin-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/muscle-up-on-vertical-bar", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/muscle-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/one-arm-against-wall", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/one-arm-chin-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/pull-up-neutral-grip", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/rear-pull-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "lats/reverse-grip-machine-lat-pulldown",
+      "equipment": "machine",
+      "category": "strength"
+    },
+    { "id": "lats/reverse-grip-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/rocky-pull-up-pulldown", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/roller-side-lat-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "lats/seated-lower-back-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "lats/shoulder-grip-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/side-lying-floor-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "lats/side-to-side-chin", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/standing-lateral-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "lats/twin-handle-parallel-grip-lat-pulldown",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "lats/weighted-close-grip-chin-up-on-dip-cage",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "lats/weighted-muscle-up-on-bar", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/weighted-muscle-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/weighted-one-hand-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/weighted-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/wide-grip-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "lats/wide-grip-rear-pull-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "levator-scapulae/neck-side-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "levator-scapulae/side-push-neck-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "pectorals/archer-push-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/assisted-chest-dip-kneeling",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/assisted-seated-pectoralis-major-stretch-with-stability-ball",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "pectorals/assisted-wide-grip-chest-dip-kneeling",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/band-bench-press", "equipment": "band", "category": "strength" },
+    {
+      "id": "pectorals/band-one-arm-twisting-chest-press",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "pectorals/barbell-bench-press", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "pectorals/barbell-decline-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/barbell-decline-pullover", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "pectorals/barbell-decline-wide-grip-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/barbell-front-raise-and-pullover",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/barbell-guillotine-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/barbell-incline-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/barbell-reverse-grip-decline-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/barbell-reverse-grip-incline-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/barbell-wide-bench-press", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "pectorals/barbell-wide-reverse-grip-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/behind-head-chest-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "pectorals/cable-bench-press", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-cross-over-variation", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-decline-fly", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-decline-one-arm-press", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-decline-press", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-incline-bench-press", "equipment": "cable", "category": "strength" },
+    {
+      "id": "pectorals/cable-incline-fly-on-stability-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "pectorals/cable-incline-fly", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-low-fly", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-lying-fly", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-middle-fly", "equipment": "cable", "category": "strength" },
+    {
+      "id": "pectorals/cable-one-arm-decline-chest-fly",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-one-arm-fly-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-one-arm-incline-fly-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-one-arm-incline-press-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "pectorals/cable-one-arm-incline-press", "equipment": "cable", "category": "strength" },
+    {
+      "id": "pectorals/cable-one-arm-lateral-bent-over",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-one-arm-press-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-press-on-exercise-ball",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "pectorals/cable-seated-chest-press", "equipment": "cable", "category": "strength" },
+    { "id": "pectorals/cable-standing-fly", "equipment": "cable", "category": "strength" },
+    {
+      "id": "pectorals/cable-standing-up-straight-crossovers",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/cable-upper-chest-crossovers",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/chest-and-front-of-shoulder-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "pectorals/chest-dip-on-dip-pull-up-cage",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/chest-dip-on-straight-bar",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/chest-dip", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/chest-stretch-with-exercise-ball",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "pectorals/chest-tap-push-up-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/clap-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/clock-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/decline-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/deep-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/drop-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/dumbbell-around-pullover", "equipment": "dumbbell", "category": "strength" },
+    { "id": "pectorals/dumbbell-bench-press", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/dumbbell-decline-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/dumbbell-decline-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/dumbbell-decline-hammer-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-decline-one-arm-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-decline-twist-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/dumbbell-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/dumbbell-incline-alternate-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-breeding",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/dumbbell-incline-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/dumbbell-incline-hammer-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-one-arm-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-one-arm-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-one-arm-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-one-arm-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-palm-in-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-incline-twisted-flyes",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-lying-hammer-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-lying-one-arm-press-v-2",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-lying-one-arm-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-lying-pullover-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-bench-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-chest-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-decline-chest-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-incline-chest-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-pullover-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-arm-reverse-grip-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-one-leg-fly-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-pullover-hip-extension-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-pullover-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "pectorals/dumbbell-pullover", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/dumbbell-reverse-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dumbbell-straight-arm-pullover",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/dynamic-chest-stretch-male",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "pectorals/exercise-ball-pike-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/floor-fly-with-barbell", "equipment": "barbell", "category": "strength" },
+    { "id": "pectorals/full-planche-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/hands-bike", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/hyght-dumbbell-fly", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "pectorals/incline-push-up-depth-jump",
+      "equipment": "bodyweight",
+      "category": "plyometrics"
+    },
+    { "id": "pectorals/incline-push-up-on-box", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/incline-push-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/incline-reverse-grip-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/isometric-chest-squeeze",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/isometric-wipers", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/kettlebell-alternating-press-on-floor",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/kettlebell-extended-range-one-arm-press-on-floor",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/kettlebell-one-arm-floor-press",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/kettlebell-plyo-push-up",
+      "equipment": "kettlebell",
+      "category": "plyometrics"
+    },
+    { "id": "pectorals/kneeling-push-up-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/korean-dips", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/lever-chest-press-0577", "equipment": "lever", "category": "strength" },
+    { "id": "pectorals/lever-chest-press", "equipment": "lever", "category": "strength" },
+    { "id": "pectorals/lever-decline-chest-press", "equipment": "lever", "category": "strength" },
+    {
+      "id": "pectorals/lever-incline-chest-press-v-2",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "pectorals/lever-incline-chest-press", "equipment": "lever", "category": "strength" },
+    { "id": "pectorals/lever-seated-fly", "equipment": "lever", "category": "strength" },
+    { "id": "pectorals/lever-standing-chest-press", "equipment": "lever", "category": "strength" },
+    { "id": "pectorals/machine-inner-chest-press", "equipment": "machine", "category": "strength" },
+    {
+      "id": "pectorals/medicine-ball-chest-pass",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/medicine-ball-chest-push-from-3-point-stance",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/medicine-ball-chest-push-multiple-response",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/medicine-ball-chest-push-single-response",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/medicine-ball-chest-push-with-run-release",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/modified-hindu-push-up-male",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/plyo-push-up", "equipment": "bodyweight", "category": "plyometrics" },
+    {
+      "id": "pectorals/push-and-pull-bodyweight",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/push-up-bosu-ball", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/push-up-medicine-ball", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/push-up-on-bosu-ball", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/push-up-on-stability-ball-0656",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/push-up-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/push-up-plus", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/push-up-wall-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/push-up-wall", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/push-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/raise-single-arm-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/resistance-band-seated-chest-press",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/roller-seated-shoulder-flexor-depresor-retractor",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/roller-seated-single-leg-shoulder-flexor-depresor-retractor",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/shoulder-tap-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/single-arm-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/smith-bench-press", "equipment": "smith", "category": "strength" },
+    { "id": "pectorals/smith-decline-bench-press", "equipment": "smith", "category": "strength" },
+    {
+      "id": "pectorals/smith-decline-reverse-grip-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "pectorals/smith-incline-bench-press", "equipment": "smith", "category": "strength" },
+    {
+      "id": "pectorals/smith-incline-reverse-grip-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    {
+      "id": "pectorals/smith-machine-reverse-decline-close-grip-bench-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "pectorals/smith-reverse-grip-press", "equipment": "smith", "category": "strength" },
+    { "id": "pectorals/smith-wide-grip-bench-press", "equipment": "smith", "category": "strength" },
+    {
+      "id": "pectorals/smith-wide-grip-decline-bench-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "pectorals/superman-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/suspended-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "pectorals/weighted-drop-push-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/weighted-straight-bar-dip",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/weighted-svend-press", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "pectorals/wide-grip-chest-dip-on-high-parallel-bars",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "pectorals/wide-hand-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/all-fours-squad-stretch", "equipment": "bodyweight", "category": "stretching" },
+    {
+      "id": "quads/assisted-prone-lying-quads-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "quads/backward-jump", "equipment": "bodyweight", "category": "plyometrics" },
+    { "id": "quads/balance-board", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "quads/band-one-arm-single-leg-split-squat",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "quads/band-single-leg-split-squat", "equipment": "band", "category": "strength" },
+    { "id": "quads/barbell-bench-front-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-bench-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-clean-and-press", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-one-leg-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-overhead-squat", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-side-split-squat-v-2", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-side-split-squat", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "quads/barbell-single-leg-split-squat",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "quads/barbell-split-squat-v-2", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "quads/barbell-squat-jump-step-rear-lunge",
+      "equipment": "barbell",
+      "category": "plyometrics"
+    },
+    { "id": "quads/barbell-squat-on-knees", "equipment": "barbell", "category": "strength" },
+    { "id": "quads/barbell-wide-squat", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "quads/chair-leg-extended-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "quads/dumbbell-goblet-squat", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "quads/dumbbell-single-leg-split-squat",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "quads/dumbbell-step-up-lunge", "equipment": "dumbbell", "category": "strength" },
+    { "id": "quads/dumbbell-step-up-split-squat", "equipment": "dumbbell", "category": "strength" },
+    { "id": "quads/dumbbell-supported-squat", "equipment": "dumbbell", "category": "strength" },
+    { "id": "quads/farmers-walk", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/forward-jump", "equipment": "bodyweight", "category": "plyometrics" },
+    {
+      "id": "quads/intermediate-hip-flexor-and-quad-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    { "id": "quads/lever-alternate-leg-press", "equipment": "lever", "category": "strength" },
+    { "id": "quads/lever-leg-extension", "equipment": "lever", "category": "strength" },
+    { "id": "quads/lying-side-quads-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "quads/quads", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/quick-feet-v-2", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/resistance-band-leg-extension", "equipment": "band", "category": "strength" },
+    { "id": "quads/sissy-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/smith-chair-squat", "equipment": "smith", "category": "strength" },
+    { "id": "quads/smith-single-leg-split-squat", "equipment": "smith", "category": "strength" },
+    { "id": "quads/snatch-pull", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/split-squats", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/squat-jerk", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/squat-on-bosu-ball", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "quads/squat-to-overhead-reach-with-twist",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "quads/squat-to-overhead-reach", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/suspended-split-squat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "quads/weighted-sissy-squat", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "serratus-anterior/barbell-incline-shoulder-raise",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "serratus-anterior/dumbbell-incline-shoulder-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "serratus-anterior/incline-scapula-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "serratus-anterior/scapula-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "serratus-anterior/smith-incline-shoulder-raises",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    {
+      "id": "spine/back-extension-on-exercise-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "spine/band-straight-leg-deadlift", "equipment": "band", "category": "strength" },
+    {
+      "id": "spine/exercise-ball-back-extension-with-arms-extended",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "spine/exercise-ball-back-extension-with-hands-behind-head",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "spine/exercise-ball-back-extension-with-knees-off-ground",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "spine/exercise-ball-back-extension-with-rotation",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "spine/exercise-ball-hug", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "spine/exercise-ball-prone-leg-raise",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "spine/hyperextension-on-bench", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/hyperextension", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/lever-back-extension", "equipment": "lever", "category": "strength" },
+    { "id": "spine/lower-back-curl", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/roller-back-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "spine/sphinx", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/spine-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "spine/standing-pelvic-tilt", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/two-toe-touch-male", "equipment": "bodyweight", "category": "strength" },
+    { "id": "spine/upward-facing-dog", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "spine/weighted-hyperextension-on-stability-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "traps/band-shrug", "equipment": "band", "category": "strength" },
+    { "id": "traps/barbell-shrug", "equipment": "barbell", "category": "strength" },
+    { "id": "traps/cable-shrug", "equipment": "cable", "category": "strength" },
+    { "id": "traps/dumbbell-decline-shrug-v-2", "equipment": "dumbbell", "category": "strength" },
+    { "id": "traps/dumbbell-decline-shrug", "equipment": "dumbbell", "category": "strength" },
+    { "id": "traps/dumbbell-incline-shrug", "equipment": "dumbbell", "category": "strength" },
+    { "id": "traps/dumbbell-shrug", "equipment": "dumbbell", "category": "strength" },
+    { "id": "traps/kettlebell-sumo-high-pull", "equipment": "kettlebell", "category": "strength" },
+    { "id": "traps/lever-gripless-shrug-v-2", "equipment": "lever", "category": "strength" },
+    { "id": "traps/lever-gripless-shrug", "equipment": "lever", "category": "strength" },
+    { "id": "traps/lever-shrug", "equipment": "lever", "category": "strength" },
+    { "id": "traps/scapula-dips", "equipment": "bodyweight", "category": "strength" },
+    { "id": "traps/scapular-pull-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "traps/smith-back-shrug", "equipment": "smith", "category": "strength" },
+    { "id": "traps/smith-shrug", "equipment": "smith", "category": "strength" },
+    {
+      "id": "triceps/assisted-standing-triceps-extension-with-towel",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/assisted-triceps-dip-kneeling",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "triceps/band-close-grip-push-up", "equipment": "band", "category": "strength" },
+    { "id": "triceps/band-side-triceps-extension", "equipment": "band", "category": "strength" },
+    {
+      "id": "triceps/barbell-close-grip-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-decline-close-grip-to-skull-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-incline-close-grip-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-incline-reverse-grip-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "triceps/barbell-jm-bench-press", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "triceps/barbell-lying-back-of-the-head-tricep-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-lying-close-grip-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-lying-close-grip-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "triceps/barbell-lying-extension", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "triceps/barbell-lying-triceps-extension-skull-crusher",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-lying-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "triceps/barbell-one-arm-floor-press", "equipment": "barbell", "category": "strength" },
+    { "id": "triceps/barbell-pin-presses", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "triceps/barbell-reverse-close-grip-bench-press",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-reverse-grip-skullcrusher",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-seated-close-grip-behind-neck-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-seated-overhead-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/barbell-standing-overhead-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "triceps/bench-dip-knees-bent", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/bench-dip-on-floor", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/body-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/bodyweight-kneeling-triceps-extension",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-alternate-triceps-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-concentration-extension-on-knee",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-high-pulley-overhead-tricep-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-incline-triceps-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "triceps/cable-kickback", "equipment": "cable", "category": "strength" },
+    {
+      "id": "triceps/cable-kneeling-triceps-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-lying-triceps-extension-v-2",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "triceps/cable-one-arm-tricep-pushdown", "equipment": "cable", "category": "strength" },
+    {
+      "id": "triceps/cable-overhead-triceps-extension-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-pushdown-with-rope-attachment",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "triceps/cable-pushdown", "equipment": "cable", "category": "strength" },
+    { "id": "triceps/cable-rear-drive", "equipment": "cable", "category": "strength" },
+    { "id": "triceps/cable-reverse-grip-pushdown", "equipment": "cable", "category": "strength" },
+    {
+      "id": "triceps/cable-reverse-grip-triceps-pushdown-sz-bar-with-arm-blaster",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-rope-high-pulley-overhead-tricep-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-rope-incline-tricep-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-rope-lying-on-floor-tricep-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-standing-one-arm-triceps-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-standing-reverse-grip-one-arm-overhead-tricep-extension",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/cable-triceps-pushdown-v-bar-with-arm-blaster",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "triceps/cable-triceps-pushdown-v-bar", "equipment": "cable", "category": "strength" },
+    { "id": "triceps/cable-two-arm-tricep-kickback", "equipment": "cable", "category": "strength" },
+    {
+      "id": "triceps/close-grip-push-up-on-knees",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "triceps/close-grip-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/diamond-push-up", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-close-grip-press-1731",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-close-grip-press", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-decline-one-arm-hammer-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-decline-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-forward-lunge-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-incline-hammer-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-incline-one-arm-hammer-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-incline-one-arm-hammer-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-incline-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-incline-two-arm-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-kickback", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-kickbacks-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-lying-alternate-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-lying-elbow-press", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-lying-extension-across-face",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-lying-one-arm-pronated-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-lying-one-arm-supinated-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-lying-single-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-lying-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-neutral-grip-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-one-arm-french-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-one-arm-hammer-press-on-exercise-ball",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-one-arm-kickback", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-one-arm-triceps-extension-on-bench",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-palms-in-incline-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-pronate-grip-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-seated-bench-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-seated-bent-over-alternate-kickback",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-seated-bent-over-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-seated-kickback", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-seated-one-arm-kickback",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-seated-reverse-grip-one-arm-overhead-tricep-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-seated-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-standing-alternating-tricep-kickback",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-standing-bent-over-one-arm-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-standing-bent-over-two-arm-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-standing-kickback", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-standing-one-arm-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-standing-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/dumbbell-tate-press", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "triceps/dumbbell-tricep-kickback-with-stork-stance",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbell-twisting-bench-press",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/dumbbells-seated-triceps-extension",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/elbow-dips", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/exercise-ball-dip", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/exercise-ball-seated-triceps-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "triceps/exercise-ball-supine-triceps-extension",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/ez-bar-close-grip-bench-press",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/ez-bar-french-press-on-exercise-ball",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/ez-bar-lying-close-grip-triceps-extension-behind-head",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "triceps/ez-bar-standing-french-press", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "triceps/ez-barbell-decline-close-grip-face-press",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/ez-barbell-decline-triceps-extension",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/ez-barbell-incline-triceps-extension",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "triceps/ez-barbell-jm-bench-press", "equipment": "ez-bar", "category": "strength" },
+    {
+      "id": "triceps/ez-barbell-seated-triceps-extension",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "triceps/handstand-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/handstand", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/impossible-dips", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/incline-close-grip-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "triceps/lever-overhand-triceps-dip", "equipment": "lever", "category": "strength" },
+    { "id": "triceps/lever-seated-dip", "equipment": "lever", "category": "strength" },
+    { "id": "triceps/lever-triceps-extension", "equipment": "lever", "category": "strength" },
+    {
+      "id": "triceps/medicine-ball-close-grip-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/medicine-ball-supine-chest-throw",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/narrow-push-up-on-exercise-ball",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/olympic-barbell-triceps-extension",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "triceps/one-arm-dip", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/overhead-triceps-stretch",
+      "equipment": "bodyweight",
+      "category": "stretching"
+    },
+    {
+      "id": "triceps/push-up-close-grip-off-dumbbell",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    { "id": "triceps/push-up-on-lower-arms", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/reverse-dip", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/ring-dips", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/side-push-up", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/ski-ergometer", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/smith-close-grip-bench-press", "equipment": "smith", "category": "strength" },
+    {
+      "id": "triceps/smith-machine-decline-close-grip-bench-press",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    {
+      "id": "triceps/smith-machine-incline-tricep-extension",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "triceps/stalder-press", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/three-bench-dip", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/triceps-dip-bench-leg", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/triceps-dip-between-benches",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "triceps/triceps-dip", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/triceps-dips-floor", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/triceps-press", "equipment": "bodyweight", "category": "strength" },
+    { "id": "triceps/triceps-stretch", "equipment": "bodyweight", "category": "stretching" },
+    { "id": "triceps/weighted-bench-dip", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/weighted-three-bench-dips",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "triceps/weighted-tricep-dips", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "triceps/weighted-triceps-dip-on-high-parallel-bars",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/back-lever", "equipment": "lever", "category": "strength" },
+    {
+      "id": "upper-back/band-one-arm-standing-low-row",
+      "equipment": "band",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/band-one-arm-twisting-seated-row",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "upper-back/barbell-bent-over-row", "equipment": "barbell", "category": "strength" },
+    { "id": "upper-back/barbell-incline-row", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "upper-back/barbell-one-arm-bent-over-row",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    { "id": "upper-back/barbell-pendlay-row", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "upper-back/barbell-reverse-grip-bent-over-row",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/barbell-reverse-grip-incline-bench-row",
+      "equipment": "barbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-squatting-row-with-towel",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-squatting-row",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-close-grip-one-arm-row",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-close-grip-row",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-one-arm-row-with-towel",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-one-arm-row",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-row-with-towel",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/bodyweight-standing-row",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-decline-seated-wide-grip-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-floor-seated-wide-grip-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "upper-back/cable-high-row-kneeling", "equipment": "cable", "category": "strength" },
+    { "id": "upper-back/cable-incline-bench-row", "equipment": "cable", "category": "strength" },
+    { "id": "upper-back/cable-low-seated-row", "equipment": "cable", "category": "strength" },
+    {
+      "id": "upper-back/cable-one-arm-bent-over-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-one-arm-straight-back-high-row-kneeling",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "upper-back/cable-palm-rotational-row", "equipment": "cable", "category": "strength" },
+    {
+      "id": "upper-back/cable-reverse-grip-straight-back-seated-high-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-rope-crossover-seated-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-rope-elevated-seated-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-rope-extension-incline-bench-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "upper-back/cable-rope-seated-row", "equipment": "cable", "category": "strength" },
+    {
+      "id": "upper-back/cable-seated-one-arm-alternate-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "upper-back/cable-seated-row", "equipment": "cable", "category": "strength" },
+    { "id": "upper-back/cable-seated-wide-grip-row", "equipment": "cable", "category": "strength" },
+    { "id": "upper-back/cable-standing-row-v-bar", "equipment": "cable", "category": "strength" },
+    {
+      "id": "upper-back/cable-standing-twist-row-v-bar",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/cable-straight-back-seated-row",
+      "equipment": "cable",
+      "category": "strength"
+    },
+    { "id": "upper-back/cable-upper-row", "equipment": "cable", "category": "strength" },
+    { "id": "upper-back/cambered-bar-lying-row", "equipment": "barbell", "category": "strength" },
+    {
+      "id": "upper-back/chin-ups-narrow-parallel-grip",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/dumbbell-bent-over-row", "equipment": "dumbbell", "category": "strength" },
+    { "id": "upper-back/dumbbell-incline-row", "equipment": "dumbbell", "category": "strength" },
+    {
+      "id": "upper-back/dumbbell-incline-y-raise",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-lying-rear-delt-row",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-one-arm-bent-over-row",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-palm-rotational-bent-over-row",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-reverse-grip-incline-bench-one-arm-row",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-reverse-grip-incline-bench-two-arm-row",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-reverse-grip-row-female",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/dumbbell-side-plank-with-rear-fly",
+      "equipment": "dumbbell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/elbow-lift-reverse-push-up",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/elevator", "equipment": "other", "category": "strength" },
+    {
+      "id": "upper-back/ez-bar-reverse-grip-bent-over-row",
+      "equipment": "ez-bar",
+      "category": "strength"
+    },
+    { "id": "upper-back/front-lever-reps", "equipment": "lever", "category": "strength" },
+    {
+      "id": "upper-back/inverted-row-bent-knees",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/inverted-row-on-bench", "equipment": "bodyweight", "category": "strength" },
+    { "id": "upper-back/inverted-row-v-2", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "upper-back/inverted-row-with-straps",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/inverted-row", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "upper-back/kettlebell-alternating-renegade-row",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/kettlebell-alternating-row",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/kettlebell-one-arm-row",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/kettlebell-two-arm-row",
+      "equipment": "kettlebell",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/lever-alternating-narrow-grip-seated-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/lever-bent-over-row-with-v-bar",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "upper-back/lever-bent-over-row", "equipment": "lever", "category": "strength" },
+    { "id": "upper-back/lever-high-row", "equipment": "lever", "category": "strength" },
+    {
+      "id": "upper-back/lever-narrow-grip-seated-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/lever-one-arm-bent-over-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/lever-one-arm-lateral-high-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    {
+      "id": "upper-back/lever-reverse-grip-vertical-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "upper-back/lever-reverse-t-bar-row", "equipment": "lever", "category": "strength" },
+    { "id": "upper-back/lever-seated-row", "equipment": "lever", "category": "strength" },
+    {
+      "id": "upper-back/lever-t-bar-reverse-grip-row",
+      "equipment": "lever",
+      "category": "strength"
+    },
+    { "id": "upper-back/lever-t-bar-row", "equipment": "lever", "category": "strength" },
+    { "id": "upper-back/lever-unilateral-row", "equipment": "lever", "category": "strength" },
+    {
+      "id": "upper-back/medicine-ball-overhead-slam",
+      "equipment": "bodyweight",
+      "category": "strength"
+    },
+    { "id": "upper-back/one-arm-towel-row", "equipment": "bodyweight", "category": "strength" },
+    {
+      "id": "upper-back/resistance-band-seated-straight-back-row",
+      "equipment": "band",
+      "category": "strength"
+    },
+    { "id": "upper-back/rope-climb", "equipment": "bodyweight", "category": "strength" },
+    { "id": "upper-back/skin-the-cat", "equipment": "bodyweight", "category": "strength" },
+    { "id": "upper-back/smith-bent-over-row", "equipment": "smith", "category": "strength" },
+    { "id": "upper-back/smith-narrow-row", "equipment": "smith", "category": "strength" },
+    { "id": "upper-back/smith-one-arm-row", "equipment": "smith", "category": "strength" },
+    {
+      "id": "upper-back/smith-reverse-grip-bent-over-row",
+      "equipment": "smith",
+      "category": "strength"
+    },
+    { "id": "upper-back/standing-archer", "equipment": "other", "category": "strength" },
+    { "id": "upper-back/suspended-row", "equipment": "bodyweight", "category": "strength" },
+    { "id": "upper-back/upper-back-stretch", "equipment": "bodyweight", "category": "stretching" }
+  ]
+}

@@ -1,6 +1,7 @@
 import { getLastExecutionByExercise } from '@/services/history';
 import { db } from '@/services/storage/db';
 import { getActiveRoutineId, getAllRoutines } from '@/services/storage/routineStore';
+import { measurementModeFor } from '@/services/training/measurementCatalog';
 import type { Exercise } from '@/types';
 import type { CycleConfig } from '@/utils/cycle';
 import { todayKey, weekdayOfKey } from '@/utils/dates';
@@ -9,9 +10,14 @@ export type DayEx = {
   id: string;
   name: string;
   sets: number;
-  reps: number;
+  /** Opcional: las series DURATION no tienen repeticiones (no se inventan). */
+  reps?: number;
   /** null = sin peso informado en el plan. Nunca se rellena con 0. */
   weight: number | null;
+  /** P1: modalidad canónica del ejercicio. Ausente en rutinas históricas. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
   /** Plan por serie (reps/weight propios de cada serie), si la rutina lo define. */
   series?: { reps: number; weight: number | null }[];
   muscle?: string;
@@ -55,11 +61,42 @@ export async function getDayExercises(dayN: number | null, _cycle: CycleConfig):
         const results: DayEx[] = [];
         for (let i = 0; i < arr.length; i++) {
           const it = arr[i];
-          const ex = exs[i] as Exercise | undefined;
+          let ex = exs[i] as Exercise | undefined;
+          // Customs viven en db.customExercises (no en db.exercises).
+          if (!ex && it.exId?.startsWith('custom/')) {
+            ex =
+              ((await db.customExercises.get(it.exId).catch(() => null)) as Exercise | null) ??
+              undefined;
+          }
           let weight = it.weight ?? null;
           // Sugerencia desde el historial SOLO para el valor de nivel ejercicio y
           // únicamente cuando el plan no informó peso. Nunca escribe 0.
-          if ((!weight || weight === 0) && it.exId && !it.series?.length) {
+          // Sólo aplica a la modalidad WEIGHT_REPS: en REPS/DURATION el peso
+          // no forma parte de la medición y no se arrastra desde el historial.
+          // P1: modalidad explícita del item; si no la trae (rutina histórica),
+          // se resuelve la canónica del ejercicio vía catálogo central sin
+          // reescribir nada; irresoluble → legado WEIGHT_REPS.
+          const mode: 'WEIGHT_REPS' | 'REPS' | 'DURATION' =
+            it.measurementMode ??
+            // Sólo los customs pueden declarar modalidad propia; nunca los
+            // `ex-*`/remotos con datos históricos stale en Dexie.
+            (it.exId?.startsWith('custom/')
+              ? ((ex as { measurementModes?: ('WEIGHT_REPS' | 'REPS' | 'DURATION')[] } | undefined)
+                  ?.measurementModes?.[0] ?? undefined)
+              : undefined) ??
+            measurementModeFor({
+              id: it.exId,
+              name: ex?.name || it.name || '',
+              equipment: (ex as { equipment?: string } | undefined)?.equipment,
+              category: (ex as { category?: string } | undefined)?.category,
+            }) ??
+            'WEIGHT_REPS';
+          if (
+            mode === 'WEIGHT_REPS' &&
+            (!weight || weight === 0) &&
+            it.exId &&
+            !it.series?.length
+          ) {
             const last = await getLastExecutionByExercise(it.exId).catch(() => null);
             if (last && last.sets.length > 0) {
               weight = Math.max(...last.sets.map(s => s.weight || 0)) || null;
@@ -72,6 +109,8 @@ export async function getDayExercises(dayN: number | null, _cycle: CycleConfig):
             sets: it.series?.length || it.sets,
             reps: it.reps,
             weight,
+            measurementMode: mode,
+            targetDurationSec: it.targetDurationSec,
             series: it.series?.length ? it.series : undefined,
             muscle: ex?.groupMain || it.muscle,
             gifUrl: it.gifUrl,

@@ -256,11 +256,13 @@ describe('P1 IA — integrales: las tres modalidades en todo el flujo', () => {
   });
 
   it('rechazo de modalidad ausente en el catálogo (req 8)', async () => {
-    // ejercicio sin measurementModes
+    // Sin measurementModes declarados. El clasificador central resuelve por
+    // id/nombre/equipo/categoría; sin ningún metadato clasificable la
+    // modalidad sigue ausente y la rutina debe rechazarse.
     for (const k of Object.keys(CATALOG)) {
       CATALOG[k] = CATALOG[k].map(c => {
         const { measurementModes: _m, defaultMeasurementMode: _d, ...rest } = c;
-        return rest;
+        return { ...rest, name: '', equipment: '', category: '' };
       });
     }
     await expect(

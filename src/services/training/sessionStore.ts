@@ -21,6 +21,7 @@ import {
   type SetType,
   type TrainingSession,
 } from './domain';
+import { validateSetRecord } from './measurement';
 import { resolveSetType } from './setPlanner';
 
 const ACTIVE_ID_KEY = 'althea:session:activeId';
@@ -159,7 +160,8 @@ export interface PlannedExerciseInput {
   exId: string;
   name: string;
   sets: number;
-  reps: number;
+  /** Opcional: las series DURATION no tienen repeticiones. */
+  reps?: number;
   weight: number | null;
   muscle?: string;
   gifUrl?: string;
@@ -253,7 +255,8 @@ export async function createSession(input: {
           }))
         : Array.from({ length: p.sets }, (_, k) => ({
             order: k + 1,
-            reps: p.reps,
+            // DURATION: el snapshot conserva 0; la modalidad manda en la UI.
+            reps: p.reps ?? 0,
             weight: p.weight ?? null,
             setType: resolveSetType(p.seriesType) as SetType,
             targetDurationSec: (p as { targetDurationSec?: number }).targetDurationSec,
@@ -536,13 +539,20 @@ export async function getSetRecords(sessionExerciseId: string): Promise<SetRecor
 
 // Confirma serie: upsert por setRecordId estable (idempotente ante recarga, §18).
 // `actualWeight: null` = el usuario dejó el peso vacío (se persiste null, nunca 0).
+// validateSetRecord es OBLIGATORIO: ninguna serie se guarda sin pasar la
+// validación de su modalidad canónica (sesiones históricas: inferencia legado).
 export async function confirmSetRecord(input: {
   sessionId: string;
   sessionExerciseId: string;
   exerciseId: string;
   order: number;
-  actualReps: number;
+  /** REPS/WEIGHT_REPS. Ausente en series DURATION (no se inventan reps). */
+  actualReps?: number;
   actualWeight: number | null;
+  /** DURATION: segundos reales medidos. */
+  actualDurationSec?: number;
+  /** DURATION: por qué terminó la serie. */
+  finishReason?: 'target_reached' | 'finished_early';
   setType?: SetType;
   observation?: string;
   actualLoadText?: string;
@@ -552,6 +562,29 @@ export async function confirmSetRecord(input: {
   const now = new Date().toISOString();
   const id = setRecordIdFor(input.sessionExerciseId, input.order);
   const prev = (await db.setRecords.get(id).catch(() => null)) as SetRecord | null;
+  const se = (await db.sessionExercises
+    .get(input.sessionExerciseId)
+    .catch(() => null)) as SessionExercise | null;
+  // Modalidad canónica del ejercicio en la sesión; en sesiones históricas sin
+  // modalidad se trata como WEIGHT_REPS (nunca rechaza legado ni inventa REPS).
+  const mode =
+    se?.measurementMode ?? (input.actualDurationSec !== undefined ? 'DURATION' : 'WEIGHT_REPS');
+  const valid = validateSetRecord(mode, {
+    order: input.order,
+    // En WEIGHT_REPS "sin peso informado" equivale a 0 (misma semántica que
+    // kgOrNull en la UI): se valida como 0 pero se persiste null.
+    actualWeight:
+      mode === 'WEIGHT_REPS' ? (input.actualWeight ?? 0) : (input.actualWeight ?? undefined),
+    actualReps: input.actualReps,
+    actualDurationSec: input.actualDurationSec,
+    finishReason: input.finishReason,
+    completedAt: now,
+  });
+  if (!valid) {
+    throw new Error(
+      `Serie inválida para la modalidad ${mode}: completá los valores correspondientes.`
+    );
+  }
   const rec: SetRecord = {
     setRecordId: id,
     sessionId: input.sessionId,
@@ -559,10 +592,13 @@ export async function confirmSetRecord(input: {
     exerciseId: input.exerciseId,
     order: input.order,
     setType: input.setType ?? prev?.setType ?? 'NORMAL',
-    plannedReps: prev?.plannedReps ?? input.actualReps,
+    plannedReps: prev?.plannedReps ?? input.actualReps ?? 0,
     plannedWeight: prev?.plannedWeight ?? input.actualWeight ?? null,
     actualReps: input.actualReps,
     actualWeight: input.actualWeight ?? null,
+    actualDurationSec: input.actualDurationSec,
+    finishReason: input.finishReason,
+    measurementMode: mode,
     status: 'COMPLETED',
     observation: input.observation ?? prev?.observation,
     // Preservación del original: se conserva SOLO si sigue correspondiendo al
@@ -902,7 +938,8 @@ export interface ActiveSession {
     exId: string;
     name: string;
     sets: number;
-    reps: number;
+    /** Opcional: las series DURATION no tienen repeticiones. */
+    reps?: number;
     weight: number | null;
     muscle?: string;
     gifUrl?: string;
@@ -926,6 +963,8 @@ export interface ActiveSession {
     }>;
     /** P1: modalidad seleccionada. */
     measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+    /** P1 DURATION: duración objetivo por serie (segundos). */
+    targetDurationSec?: number;
     /** Superserie (aditivo): bloque y orden dentro del bloque. */
     supersetId?: string | null;
     supersetOrder?: number | null;
@@ -988,11 +1027,15 @@ async function exercisesOf(sessionId: string): Promise<ActiveSession['exercises'
       notes: r.notes,
       supersetId: r.supersetId ?? null,
       supersetOrder: r.supersetOrder ?? null,
+      measurementMode: r.measurementMode,
+      targetDurationSec: r.plannedSets?.find(s => s.targetDurationSec !== undefined)
+        ?.targetDurationSec,
       plannedSets: (r.plannedSets ?? []).map(s => ({
         order: s.order,
         reps: s.reps,
         weight: s.weight ?? null,
         setType: s.setType,
+        targetDurationSec: s.targetDurationSec,
       })),
     }));
 }

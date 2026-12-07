@@ -1,125 +1,160 @@
-import { useState, useCallback } from 'react'
-import { db } from '@/services/storage/db'
-import type { SessionExercise, SetRecord, SetType } from '@/services/training/domain'
+import { db } from '@/services/storage/db';
+import type { SessionExercise, SetRecord, SetType } from '@/services/training/domain';
+import { useCallback, useState } from 'react';
 
 interface SessionEx {
-  exId: string
-  name: string
-  sets: number
-  reps: number
-  weight: number | null
-  muscle?: string
-  gifUrl?: string
-  imageDataUrl?: string
-  swappedFrom?: string
-  replaced?: boolean
-  extra?: boolean
-  plannedSets?: number
-  plannedSetsDetail?: { order: number; reps: number; weight: number | null }[]
-  plannedSetValues?: Array<{ order: number; reps: number; weight: number | null; setType?: SetType }>
-  seriesType?: string
-  restSec?: number
-  restBetweenExercisesSec?: number
-  transitionRestSec?: number
-  tempo?: string
-  rir?: number
-  rpe?: number
-  notes?: string
-  seId?: string
-  supersetId?: string | null
-  supersetOrder?: number | null
+  exId: string;
+  name: string;
+  sets: number;
+  reps: number;
+  weight: number | null;
+  muscle?: string;
+  gifUrl?: string;
+  imageDataUrl?: string;
+  swappedFrom?: string;
+  replaced?: boolean;
+  extra?: boolean;
+  plannedSets?: number;
+  plannedSetsDetail?: { order: number; reps: number; weight: number | null }[];
+  plannedSetValues?: Array<{
+    order: number;
+    reps: number;
+    weight: number | null;
+    setType?: SetType;
+    targetDurationSec?: number;
+  }>;
+  /** P1: modalidad canónica. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
+  seriesType?: string;
+  restSec?: number;
+  restBetweenExercisesSec?: number;
+  transitionRestSec?: number;
+  tempo?: string;
+  rir?: number;
+  rpe?: number;
+  notes?: string;
+  seId?: string;
+  supersetId?: string | null;
+  supersetOrder?: number | null;
 }
 
 interface UseExerciseStateOptions {
-  sessionId: string | null
-  sessionExercises: SessionExercise[]
-  currentIndex: number
+  sessionId: string | null;
+  sessionExercises: SessionExercise[];
+  currentIndex: number;
 }
 
 interface UseExerciseStateReturn {
-  exs: SessionEx[]
-  current: number
-  done: Record<number, boolean>
-  skipped: Record<number, boolean>
-  logs: Record<number, SetRecord[]>
-  pendingReasons: Record<number, { reason: string; comment: string }>
-  skipReasons: Record<number, string>
-  coach: any
-  showWhy: boolean
-  viewer: any
-  setExs: React.Dispatch<React.SetStateAction<SessionEx[]>>
-  setCurrent: React.Dispatch<React.SetStateAction<number>>
-  setDone: React.Dispatch<React.SetStateAction<Record<number, boolean>>>
-  setSkipped: React.Dispatch<React.SetStateAction<Record<number, boolean>>>
-  setLogs: React.Dispatch<React.SetStateAction<Record<number, SetRecord[]>>>
-  setPendingReasons: React.Dispatch<React.SetStateAction<Record<number, { reason: string; comment: string }>>>
-  setSkipReasons: React.Dispatch<React.SetStateAction<Record<number, string>>>
-  setCoach: React.Dispatch<React.SetStateAction<any>>
-  setShowWhy: React.Dispatch<React.SetStateAction<boolean>>
-  setViewer: React.Dispatch<React.SetStateAction<any>>
-  initializeExercises: (exercises: SessionEx[], liveSessionExercises?: SessionExercise[]) => Promise<void>
-  loadCoachRecommendation: (exerciseId: string, exerciseName: string) => Promise<void>
+  exs: SessionEx[];
+  current: number;
+  done: Record<number, boolean>;
+  skipped: Record<number, boolean>;
+  logs: Record<number, SetRecord[]>;
+  pendingReasons: Record<number, { reason: string; comment: string }>;
+  skipReasons: Record<number, string>;
+  coach: any;
+  showWhy: boolean;
+  viewer: any;
+  setExs: React.Dispatch<React.SetStateAction<SessionEx[]>>;
+  setCurrent: React.Dispatch<React.SetStateAction<number>>;
+  setDone: React.Dispatch<React.SetStateAction<Record<number, boolean>>>;
+  setSkipped: React.Dispatch<React.SetStateAction<Record<number, boolean>>>;
+  setLogs: React.Dispatch<React.SetStateAction<Record<number, SetRecord[]>>>;
+  setPendingReasons: React.Dispatch<
+    React.SetStateAction<Record<number, { reason: string; comment: string }>>
+  >;
+  setSkipReasons: React.Dispatch<React.SetStateAction<Record<number, string>>>;
+  setCoach: React.Dispatch<React.SetStateAction<any>>;
+  setShowWhy: React.Dispatch<React.SetStateAction<boolean>>;
+  setViewer: React.Dispatch<React.SetStateAction<any>>;
+  initializeExercises: (
+    exercises: SessionEx[],
+    liveSessionExercises?: SessionExercise[]
+  ) => Promise<void>;
+  loadCoachRecommendation: (exerciseId: string, exerciseName: string) => Promise<void>;
 }
 
 export function useExerciseState({
   sessionExercises,
-  currentIndex
+  currentIndex,
 }: UseExerciseStateOptions): UseExerciseStateReturn {
-  const [exs, setExs] = useState<SessionEx[]>([])
-  const [current, setCurrent] = useState(currentIndex)
-  const [done, setDone] = useState<Record<number, boolean>>({})
-  const [skipped, setSkipped] = useState<Record<number, boolean>>({})
-  const [logs, setLogs] = useState<Record<number, SetRecord[]>>({})
-  const [pendingReasons, setPendingReasons] = useState<Record<number, { reason: string; comment: string }>>({})
-  const [skipReasons, setSkipReasons] = useState<Record<number, string>>({})
-  const [coach, setCoach] = useState<any>(null)
-  const [showWhy, setShowWhy] = useState(false)
-  const [viewer, setViewer] = useState<any>(null)
+  const [exs, setExs] = useState<SessionEx[]>([]);
+  const [current, setCurrent] = useState(currentIndex);
+  const [done, setDone] = useState<Record<number, boolean>>({});
+  const [skipped, setSkipped] = useState<Record<number, boolean>>({});
+  const [logs, setLogs] = useState<Record<number, SetRecord[]>>({});
+  const [pendingReasons, setPendingReasons] = useState<
+    Record<number, { reason: string; comment: string }>
+  >({});
+  const [skipReasons, setSkipReasons] = useState<Record<number, string>>({});
+  const [coach, setCoach] = useState<any>(null);
+  const [showWhy, setShowWhy] = useState(false);
+  const [viewer, setViewer] = useState<any>(null);
 
   const loadCoachRecommendation = useCallback(async (exerciseId: string, exerciseName: string) => {
     try {
-      const { buildTrainingContext } = await import('@/services/ai/contextBuilder')
-      const ctx = await buildTrainingContext(exerciseId, exerciseName)
-      const { aiService } = await import('@/services/ai/aiService')
+      const { buildTrainingContext } = await import('@/services/ai/contextBuilder');
+      const ctx = await buildTrainingContext(exerciseId, exerciseName);
+      const { aiService } = await import('@/services/ai/aiService');
       const rec = await aiService.generateRecommendation(ctx).catch(() => ({
-        reason: 'Vamos con la carga estándar.', suggested_weight: 20, confidence: 0.6, factors: ['determinístico']
-      }))
-      setCoach(rec)
+        reason: 'Vamos con la carga estándar.',
+        suggested_weight: 20,
+        confidence: 0.6,
+        factors: ['determinístico'],
+      }));
+      setCoach(rec);
     } catch {
-      setCoach(null)
+      setCoach(null);
     }
-  }, [])
+  }, []);
 
-  const initializeExercises = useCallback(async (exercises: SessionEx[], liveSessionExercises?: SessionExercise[]) => {
-    // Fuente única: la lista real pasada por el llamante (nunca el array
-    // vacío inicial del hook). Sin lista válida no se inicializa nada.
-    const source = liveSessionExercises ?? sessionExercises
-    if (!source || source.length === 0) { return }
-    setExs(exercises)
-    setCurrent(currentIndex)
-    const d: Record<number, boolean> = {}
-    const sk: Record<number, boolean> = {}
-    const lg: Record<number, SetRecord[]> = {}
+  const initializeExercises = useCallback(
+    async (exercises: SessionEx[], liveSessionExercises?: SessionExercise[]) => {
+      // Fuente única: la lista real pasada por el llamante (nunca el array
+      // vacío inicial del hook). Sin lista válida no se inicializa nada.
+      const source = liveSessionExercises ?? sessionExercises;
+      if (!source || source.length === 0) {
+        return;
+      }
+      setExs(exercises);
+      setCurrent(currentIndex);
+      const d: Record<number, boolean> = {};
+      const sk: Record<number, boolean> = {};
+      const lg: Record<number, SetRecord[]> = {};
 
-    for (let i = 0; i < exercises.length; i++) {
-      const se = source[i]
-      if (!se) { continue }
-      // COMPLETED = hecho, pero NO omitido (antes se marcaba sk=true y
-      // computeSummary lo contaba como ejercicio faltante → PARTIAL espurio).
-      if (se.status === 'COMPLETED') { d[i] = true }
-      else if (se.status === 'SKIPPED') { d[i] = true; sk[i] = true }
-      const recs = await db.setRecords.where('sessionExerciseId').equals(se.sessionExerciseId).toArray().catch(() => [])
-      lg[i] = recs
-    }
-    setDone(d)
-    setSkipped(sk)
-    setLogs(lg)
-    if (exercises[0]) {
-      await loadCoachRecommendation(exercises[0].exId, exercises[0].name)
-    } else {
-      setCoach(null)
-    }
-  }, [sessionExercises, currentIndex, loadCoachRecommendation])
+      for (let i = 0; i < exercises.length; i++) {
+        const se = source[i];
+        if (!se) {
+          continue;
+        }
+        // COMPLETED = hecho, pero NO omitido (antes se marcaba sk=true y
+        // computeSummary lo contaba como ejercicio faltante → PARTIAL espurio).
+        if (se.status === 'COMPLETED') {
+          d[i] = true;
+        } else if (se.status === 'SKIPPED') {
+          d[i] = true;
+          sk[i] = true;
+        }
+        const recs = await db.setRecords
+          .where('sessionExerciseId')
+          .equals(se.sessionExerciseId)
+          .toArray()
+          .catch(() => []);
+        lg[i] = recs;
+      }
+      setDone(d);
+      setSkipped(sk);
+      setLogs(lg);
+      if (exercises[0]) {
+        await loadCoachRecommendation(exercises[0].exId, exercises[0].name);
+      } else {
+        setCoach(null);
+      }
+    },
+    [sessionExercises, currentIndex, loadCoachRecommendation]
+  );
 
   return {
     exs,
@@ -144,5 +179,5 @@ export function useExerciseState({
     setViewer,
     initializeExercises,
     loadCoachRecommendation,
-  }
+  };
 }

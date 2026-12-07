@@ -69,8 +69,8 @@
       "muscles": ["dorsal", "bíceps"],
       "restrictions": [],
       "tags": ["peso_corporal"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-005",
@@ -339,8 +339,8 @@
       "muscles": ["cuádriceps", "glúteo"],
       "restrictions": ["dolor rodilla"],
       "tags": ["peso_corporal", "piernas"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-020",
@@ -375,8 +375,8 @@
       "muscles": ["gastrocnemio", "sóleo"],
       "restrictions": [],
       "tags": ["peso_corporal", "piernas"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-022",
@@ -465,8 +465,8 @@
       "muscles": ["abdominales"],
       "restrictions": [],
       "tags": ["peso_corporal", "core"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-027",
@@ -522,9 +522,7 @@
       "variantIds": [],
       "muscles": ["core", "antebrazos", "trapecios"],
       "restrictions": [],
-      "tags": ["fuerza", "core"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "tags": ["fuerza", "core"]
     },
     {
       "id": "ex-030",
@@ -541,8 +539,8 @@
       "muscles": ["pecho", "cuádriceps", "deltoide", "core"],
       "restrictions": ["dolor rodilla", "dolor muñeca"],
       "tags": ["cardio", "peso_corporal"],
-      "measurementModes": ["DURATION", "REPS"],
-      "defaultMeasurementMode": "DURATION"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-031",
@@ -559,8 +557,8 @@
       "muscles": ["cuádriceps"],
       "restrictions": [],
       "tags": ["stretching", "cuadriceps"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-032",
@@ -577,8 +575,8 @@
       "muscles": ["isquios"],
       "restrictions": [],
       "tags": ["stretching", "femorales"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-033",
@@ -595,8 +593,8 @@
       "muscles": ["glúteo"],
       "restrictions": [],
       "tags": ["stretching", "gluteos"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-034",
@@ -613,8 +611,8 @@
       "muscles": ["pectoral mayor"],
       "restrictions": [],
       "tags": ["stretching", "pecho"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-035",
@@ -631,8 +629,8 @@
       "muscles": ["dorsal"],
       "restrictions": [],
       "tags": ["stretching", "espalda"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-036",
@@ -649,8 +647,8 @@
       "muscles": ["deltoide"],
       "restrictions": [],
       "tags": ["stretching", "hombros"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-037",
@@ -667,8 +665,8 @@
       "muscles": ["bíceps"],
       "restrictions": [],
       "tags": ["stretching", "brazos"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-038",
@@ -685,8 +683,8 @@
       "muscles": ["tríceps"],
       "restrictions": [],
       "tags": ["stretching", "brazos"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-039",
@@ -703,8 +701,8 @@
       "muscles": ["abdominales"],
       "restrictions": [],
       "tags": ["stretching", "abdomen"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-040",
@@ -721,8 +719,8 @@
       "muscles": ["gastrocnemio"],
       "restrictions": [],
       "tags": ["stretching", "pantorrillas"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-041",
@@ -739,8 +737,8 @@
       "muscles": ["glúteo", "cuádriceps"],
       "restrictions": [],
       "tags": ["stretching", "movilidad", "calentamiento"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["REPS"],
+      "defaultMeasurementMode": "REPS"
     },
     {
       "id": "ex-042",
@@ -757,8 +755,8 @@
       "muscles": ["cuádriceps"],
       "restrictions": [],
       "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-043",
@@ -775,8 +773,8 @@
       "muscles": ["isquios"],
       "restrictions": [],
       "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-044",
@@ -793,8 +791,8 @@
       "muscles": ["gastrocnemio"],
       "restrictions": [],
       "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-045",
@@ -811,8 +809,8 @@
       "muscles": ["glúteo", "cuádriceps"],
       "restrictions": [],
       "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-046",
@@ -829,8 +827,8 @@
       "muscles": ["aductores"],
       "restrictions": [],
       "tags": ["stretching", "p", "i", "e", "r", "n", "a", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-047",
@@ -847,8 +845,8 @@
       "muscles": ["pectoral mayor"],
       "restrictions": [],
       "tags": ["stretching", "p", "e", "c", "h", "o"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-048",
@@ -865,8 +863,8 @@
       "muscles": ["pectoral mayor"],
       "restrictions": [],
       "tags": ["stretching", "p", "e", "c", "h", "o"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-049",
@@ -883,8 +881,8 @@
       "muscles": ["dorsal", "trapecios"],
       "restrictions": [],
       "tags": ["stretching", "p", "e", "c", "h", "o"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-050",
@@ -901,8 +899,8 @@
       "muscles": ["dorsal"],
       "restrictions": [],
       "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-051",
@@ -919,8 +917,8 @@
       "muscles": ["dorsal", "core"],
       "restrictions": [],
       "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-052",
@@ -937,8 +935,8 @@
       "muscles": ["trapecios"],
       "restrictions": [],
       "tags": ["stretching", "e", "s", "p", "a", "l", "d", "a"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-053",
@@ -955,8 +953,8 @@
       "muscles": ["deltoide"],
       "restrictions": [],
       "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-054",
@@ -973,8 +971,8 @@
       "muscles": ["deltoide", "manguito rotador"],
       "restrictions": [],
       "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-055",
@@ -991,8 +989,8 @@
       "muscles": ["deltoide posterior"],
       "restrictions": [],
       "tags": ["stretching", "h", "o", "m", "b", "r", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-056",
@@ -1009,8 +1007,8 @@
       "muscles": ["bíceps"],
       "restrictions": [],
       "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-057",
@@ -1027,8 +1025,8 @@
       "muscles": ["tríceps"],
       "restrictions": [],
       "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-058",
@@ -1045,8 +1043,8 @@
       "muscles": ["antebrazos"],
       "restrictions": [],
       "tags": ["stretching", "b", "r", "a", "z", "o", "s"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-059",
@@ -1063,8 +1061,8 @@
       "muscles": ["abdominales"],
       "restrictions": [],
       "tags": ["stretching", "c", "o", "r", "e"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-060",
@@ -1081,8 +1079,8 @@
       "muscles": ["oblicuos"],
       "restrictions": [],
       "tags": ["stretching", "c", "o", "r", "e"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-061",
@@ -1099,8 +1097,8 @@
       "muscles": ["core", "dorsal"],
       "restrictions": [],
       "tags": ["stretching", "c", "o", "r", "e"],
-      "measurementModes": ["WEIGHT_REPS"],
-      "defaultMeasurementMode": "WEIGHT_REPS"
+      "measurementModes": ["DURATION"],
+      "defaultMeasurementMode": "DURATION"
     },
     {
       "id": "ex-jumping-jacks",
@@ -1121,7 +1119,7 @@
       "muscles": ["core", "cuádriceps"],
       "restrictions": [],
       "tags": ["cardio", "peso_corporal"],
-      "measurementModes": ["DURATION", "REPS"],
+      "measurementModes": ["REPS"],
       "defaultMeasurementMode": "REPS"
     }
   ]

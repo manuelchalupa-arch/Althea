@@ -67,7 +67,12 @@ type SessionEx = {
     reps: number;
     weight: number | null;
     setType?: import('@/services/training/domain').SetType;
+    targetDurationSec?: number;
   }>;
+  /** P1: modalidad canónica. */
+  measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
+  /** P1 DURATION: duración objetivo por serie (segundos). */
+  targetDurationSec?: number;
   seriesType?: string;
   restSec?: number;
   restBetweenExercisesSec?: number;
@@ -294,6 +299,7 @@ export default function Entrenar() {
           reps: Number(p.reps ?? 0),
           weight: p.weight === null || p.weight === undefined ? null : Number(p.weight),
           setType: p.setType,
+          targetDurationSec: p.targetDurationSec,
         }));
         return {
           exId: se.exerciseId,
@@ -320,6 +326,10 @@ export default function Entrenar() {
           extra: se.status === 'EXTRA',
           supersetId: se.supersetId ?? null,
           supersetOrder: se.supersetOrder ?? null,
+          // P1: modalidad + duración objetivo (sobrevive a recarga/reanudación vía sesión persistida).
+          measurementMode: se.measurementMode,
+          targetDurationSec: se.plannedSets?.find(p => p.targetDurationSec !== undefined)
+            ?.targetDurationSec,
         };
       });
       await init(exercises, seList);
@@ -894,7 +904,8 @@ export default function Entrenar() {
 
   const tableInitial = useMemo(() => {
     const arr = logs[current] || [];
-    const completed: Record<number, { weight: number | null; reps: number }> = {};
+    const completed: Record<number, { weight: number | null; reps: number; durationSec?: number }> =
+      {};
     const skipped: number[] = [];
     arr.forEach((v: unknown, i: number) => {
       if (!v) {
@@ -906,6 +917,7 @@ export default function Entrenar() {
         reps?: number;
         actualWeight?: number | null;
         actualReps?: number;
+        actualDurationSec?: number;
         status?: string;
       };
       // Solo las series realmente CONFIRMADAS cuentan como hechas. Las
@@ -920,7 +932,11 @@ export default function Entrenar() {
       const raw = s.actualWeight ?? s.weight ?? null;
       const weight = raw === null || raw === undefined ? null : Number(raw);
       const reps = Number(s.actualReps ?? s.reps ?? 0);
-      completed[i] = { weight, reps };
+      completed[i] = {
+        weight,
+        reps,
+        durationSec: typeof s.actualDurationSec === 'number' ? s.actualDurationSec : undefined,
+      };
     });
     return { completed, skipped };
   }, [logs, current]);
@@ -1227,7 +1243,8 @@ export default function Entrenar() {
     neg?: { reps: number; weight: number },
     obs?: string,
     loadText?: string,
-    modeR?: boolean
+    modeR?: boolean,
+    durSec?: number
   ): Promise<boolean> => {
     if (!cur || !session) {
       return false;
@@ -1262,20 +1279,36 @@ export default function Entrenar() {
     const setType = cur.plannedSetValues?.[setIdx]?.setType ?? resolveSetType(cur.seriesType);
     // Peso vacío → null real. Nunca ""→0 ni Number("")→0.
     const weightOrNull = w === undefined ? null : w;
+    // P1: modalidad canónica; históricos sin modalidad se tratan como WEIGHT_REPS.
+    const mode = cur.measurementMode ?? 'WEIGHT_REPS';
     // upsert idempotente por setRecordId: recargar nunca duplica (§18)
     await confirmSetRecord({
       sessionId: session.sessionId,
       sessionExerciseId: seId,
       exerciseId: cur.exId,
       order: setIdx + 1,
-      actualReps: r,
-      actualWeight: weightOrNull,
       setType,
       observation: obs || undefined,
       // Valor + unidad originales tipeados (ej: "45 lb"): loadModel hace la
       // conversión y aquí se conserva la entrada tal cual.
       actualLoadText: loadText,
       modeR: !!modeR,
+      ...(mode === 'DURATION'
+        ? {
+            // DURATION: segundos reales + por qué terminó; sin peso ni reps.
+            actualWeight: null,
+            actualDurationSec: Math.max(0, Math.round(durSec ?? 0)),
+            finishReason:
+              (durSec ?? 0) >=
+              (cur.plannedSetValues?.[setIdx]?.targetDurationSec ?? cur.targetDurationSec ?? 0)
+                ? ('target_reached' as const)
+                : ('finished_early' as const),
+          }
+        : {
+            actualReps: r,
+            // REPS no lleva peso; WEIGHT_REPS admite peso vacío (null).
+            actualWeight: mode === 'REPS' ? null : weightOrNull,
+          }),
     });
     // negativas: solo existen si el usuario las registra; una por ejercicio (§27)
     if (neg && (Number(neg.reps) > 0 || Number(neg.weight) > 0)) {
@@ -1322,6 +1355,7 @@ export default function Entrenar() {
       plannedWeight: planForSet?.weight ?? cur?.weight ?? null,
       actualReps: r,
       actualWeight: weightOrNull,
+      actualDurationSec: mode === 'DURATION' ? Math.max(0, Math.round(durSec ?? 0)) : undefined,
       status: 'COMPLETED' as const,
       createdAt: now,
       updatedAt: now,
@@ -2148,10 +2182,14 @@ export default function Entrenar() {
             transitionRestSec: x.transitionRestSec,
             supersetId: x.supersetId ?? null,
             supersetOrder: x.supersetOrder ?? null,
+            // P1: modalidad + duración objetivo.
+            measurementMode: x.measurementMode,
+            targetDurationSec: x.targetDurationSec,
             plannedSets: x.plannedSetValues?.map((p, k) => ({
               order: p.order ?? k + 1,
               reps: p.reps,
               weight: p.weight ?? null,
+              targetDurationSec: p.targetDurationSec,
             })),
           })),
         });
@@ -3606,6 +3644,8 @@ export default function Entrenar() {
                 plannedReps={cur.reps}
                 plannedWeight={cur.weight}
                 plannedSets={cur.plannedSetValues}
+                measurementMode={cur.measurementMode}
+                targetDurationSec={cur.targetDurationSec}
                 planMeta={{
                   restSec: cur.restSec,
                   tempo: cur.tempo,
@@ -3613,8 +3653,8 @@ export default function Entrenar() {
                   rpe: cur.rpe,
                   notes: cur.notes,
                 }}
-                onComplete={(si, w, r, neg, obs, loadText, modeR) =>
-                  handleSetDone(si, w, r, neg, obs, loadText, modeR)
+                onComplete={(si, w, r, neg, obs, loadText, modeR, durSec) =>
+                  handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec)
                 }
                 onSkipSet={si => skipSetRow(si)}
                 onAddSet={addSetRow}
@@ -4337,6 +4377,8 @@ export default function Entrenar() {
                     plannedReps={cur.reps}
                     plannedWeight={cur.weight}
                     plannedSets={cur.plannedSetValues}
+                    measurementMode={cur.measurementMode}
+                    targetDurationSec={cur.targetDurationSec}
                     planMeta={{
                       restSec: cur.restSec,
                       tempo: cur.tempo,
@@ -4344,8 +4386,8 @@ export default function Entrenar() {
                       rpe: cur.rpe,
                       notes: cur.notes,
                     }}
-                    onComplete={(si, w, r, neg, obs, loadText, modeR) =>
-                      handleSetDone(si, w, r, neg, obs, loadText, modeR)
+                    onComplete={(si, w, r, neg, obs, loadText, modeR, durSec) =>
+                      handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec)
                     }
                     onSkipSet={si => skipSetRow(si)}
                     onAddSet={addSetRow}

@@ -215,7 +215,10 @@ export async function loadDemoData(): Promise<{ routineId: string; sessionsCreat
         // Plan por serie de la rutina; si no existe se expande el escalar.
         const seriesPlan = ex.series?.length
           ? ex.series
-          : Array.from({ length: ex.sets }, () => ({ reps: ex.reps, weight: ex.weight ?? null }));
+          : Array.from({ length: ex.sets }, () => ({
+              reps: ex.reps ?? 0,
+              weight: ex.weight ?? null,
+            }));
         const baseWeight = ex.weight ?? 0;
         const sessionExercise: SessionExercise = {
           sessionExerciseId: uuid(),
@@ -230,7 +233,7 @@ export async function loadDemoData(): Promise<{ routineId: string; sessionsCreat
           actualSetCount: ex.sets,
           plannedSets: Array.from({ length: ex.sets }, (_, k) => ({
             order: k + 1,
-            reps: seriesPlan[k]?.reps ?? ex.reps,
+            reps: seriesPlan[k]?.reps ?? ex.reps ?? 0,
             weight: seriesPlan[k]?.weight ?? null,
             setType: 'NORMAL',
           })),
@@ -241,7 +244,7 @@ export async function loadDemoData(): Promise<{ routineId: string; sessionsCreat
             );
             return {
               order: k + 1,
-              reps: (seriesPlan[k]?.reps ?? ex.reps) - rVariation,
+              reps: (seriesPlan[k]?.reps ?? ex.reps ?? 0) - rVariation,
               weight: Math.round((baseWeight + w * 2.5 + wVariation) / 2.5) * 2.5,
               setType: 'NORMAL',
             };
@@ -265,10 +268,10 @@ export async function loadDemoData(): Promise<{ routineId: string; sessionsCreat
             exerciseId: ex.exId,
             order: s,
             setType: 'NORMAL',
-            plannedReps: seriesPlan[0]?.reps ?? ex.reps,
+            plannedReps: seriesPlan[0]?.reps ?? ex.reps ?? 0,
             plannedWeight: seriesPlan[0]?.weight ?? null,
             actualReps:
-              (seriesPlan[0]?.reps ?? ex.reps) -
+              (seriesPlan[0]?.reps ?? ex.reps ?? 0) -
               (crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 > 0.5 ? 1 : 0),
             actualWeight:
               Math.round(

@@ -123,3 +123,134 @@ describe('validateSetRecord — tres modalidades', () => {
     ).toBe(false);
   });
 });
+
+describe('confirmSetRecord � DURATION (Etapa 4)', () => {
+  it('guarda actualDurationSec + finishReason; sin peso/reps; valida; sobrevive recarga', async () => {
+    const s = await createSession({
+      routineId: 'r1',
+      plannedDay: 1,
+      actualDay: 1,
+      calendarDate: todayKey(),
+      plannedExercises: [
+        {
+          exId: 'abs/weighted-front-plank',
+          name: 'Plancha',
+          sets: 2,
+          reps: 0,
+          weight: null,
+          measurementMode: 'DURATION',
+          targetDurationSec: 45,
+        },
+      ],
+    });
+    const [se] = await getSessionExercises(s.sessionId);
+    const { confirmSetRecord, getSetRecords } = await import('./sessionStore');
+    const base = {
+      sessionId: s.sessionId,
+      sessionExerciseId: se.sessionExerciseId,
+      exerciseId: se.exerciseId,
+      order: 1,
+      actualWeight: null,
+    };
+
+    // Serie incompleta (sin segundos reales) se rechaza: validateSetRecord obligatorio.
+    await expect(
+      confirmSetRecord({ ...base, finishReason: 'target_reached' } as never)
+    ).rejects.toThrow();
+
+    const rec = await confirmSetRecord({
+      ...base,
+      actualDurationSec: 50,
+      finishReason: 'target_reached',
+    });
+    expect(rec.actualDurationSec).toBe(50);
+    expect(rec.finishReason).toBe('target_reached');
+    expect(rec.actualWeight).toBeNull();
+    expect(rec.actualReps ?? null).toBeNull();
+    expect(
+      validateSetRecord('DURATION', { ...rec, completedAt: rec.completedAt ?? rec.updatedAt })
+    ).toBe(true);
+
+    // Reanudaci�n/recarga: el registro persiste tal cual en Dexie.
+    const stored = await getSetRecords(se.sessionExerciseId);
+    const saved = stored.find(r => r.order === 1 && r.status === 'COMPLETED')!;
+    expect(saved.actualDurationSec).toBe(50);
+    expect(saved.finishReason).toBe('target_reached');
+    expect(Number(saved.actualReps ?? 0)).toBe(0);
+    expect(saved.actualWeight ?? null).toBeNull();
+  });
+
+  it('REPS no acepta peso; WEIGHT_REPS no acepta duraci�n', async () => {
+    const s = await createSession({
+      routineId: 'r1',
+      plannedDay: 1,
+      actualDay: 1,
+      calendarDate: todayKey(),
+      plannedExercises: [
+        {
+          exId: 'cardio/burpee',
+          name: 'Burpee',
+          sets: 1,
+          reps: 10,
+          weight: null,
+          measurementMode: 'REPS',
+        },
+        {
+          exId: 'pectorals/barbell-bench-press',
+          name: 'Press',
+          sets: 1,
+          reps: 8,
+          weight: 50,
+          measurementMode: 'WEIGHT_REPS',
+        },
+      ],
+    });
+    const exs = await getSessionExercises(s.sessionId);
+    const { confirmSetRecord } = await import('./sessionStore');
+    const repsEx = exs.find(e => e.measurementMode === 'REPS')!;
+    const weightEx = exs.find(e => e.measurementMode === 'WEIGHT_REPS')!;
+
+    await expect(
+      confirmSetRecord({
+        sessionId: s.sessionId,
+        sessionExerciseId: repsEx.sessionExerciseId,
+        exerciseId: repsEx.exerciseId,
+        order: 1,
+        actualReps: 10,
+        actualWeight: 5,
+      } as never)
+    ).rejects.toThrow();
+    await expect(
+      confirmSetRecord({
+        sessionId: s.sessionId,
+        sessionExerciseId: weightEx.sessionExerciseId,
+        exerciseId: weightEx.exerciseId,
+        order: 1,
+        actualReps: 8,
+        actualWeight: 50,
+        actualDurationSec: 30,
+        finishReason: 'target_reached',
+      } as never)
+    ).rejects.toThrow();
+
+    // V�lidas: REPS sin peso; WEIGHT_REPS con peso (o sin peso informado).
+    const okReps = await confirmSetRecord({
+      sessionId: s.sessionId,
+      sessionExerciseId: repsEx.sessionExerciseId,
+      exerciseId: repsEx.exerciseId,
+      order: 1,
+      actualReps: 10,
+      actualWeight: null,
+    });
+    expect(okReps.actualWeight ?? null).toBeNull();
+    const okWeight = await confirmSetRecord({
+      sessionId: s.sessionId,
+      sessionExerciseId: weightEx.sessionExerciseId,
+      exerciseId: weightEx.exerciseId,
+      order: 1,
+      actualReps: 8,
+      actualWeight: null,
+    });
+    expect(okWeight.actualWeight ?? null).toBeNull();
+  });
+});

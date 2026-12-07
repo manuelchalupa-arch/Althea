@@ -653,7 +653,7 @@ function buildExercisePRs(
     if (s.status !== 'COMPLETED' || s.isDemo || !s.exerciseId) {
       continue;
     }
-    if (!((s.actualWeight ?? 0) > 0) || !(s.actualReps > 0)) {
+    if (!((s.actualWeight ?? 0) > 0) || !((s.actualReps ?? 0) > 0)) {
       continue;
     }
     const list = byExAll.get(s.exerciseId) ?? [];

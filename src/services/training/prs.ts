@@ -137,10 +137,10 @@ export function toUnifiedSets(
   sets: SetRecord[]
 ): Array<{ weight: number; reps: number; date: string; setRecordId: string }> {
   return sets
-    .filter(s => s.status === 'COMPLETED' && (s.actualWeight ?? 0) > 0 && s.actualReps > 0)
+    .filter(s => s.status === 'COMPLETED' && (s.actualWeight ?? 0) > 0 && (s.actualReps ?? 0) > 0)
     .map(s => ({
       weight: s.actualWeight ?? 0,
-      reps: s.actualReps,
+      reps: s.actualReps ?? 0,
       date: toDateKey(s.completedAt || s.createdAt || ''),
       setRecordId: s.setRecordId,
     }));

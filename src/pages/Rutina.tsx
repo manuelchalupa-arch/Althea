@@ -34,7 +34,11 @@ import {
 } from '@/services/planning/cycleVersions';
 import { db, ensureSeeded } from '@/services/storage/db';
 import { MAX_ROUTINES } from '@/services/storage/routineStore';
-import type { Exercise } from '@/types';
+import {
+  DEFAULT_TARGET_DURATION_SEC,
+  measurementModeFor,
+} from '@/services/training/measurementCatalog';
+import type { Exercise, MeasurementMode } from '@/types';
 import {
   DEFAULT_CYCLE,
   getWeekLoads,
@@ -183,7 +187,8 @@ type RutinaDayExercise = {
   id: string;
   exId: string;
   sets: number;
-  reps: number;
+  /** Opcional: las series DURATION no tienen repeticiones (no se inventan). */
+  reps?: number;
   /** null = sin peso informado. Nunca se escribe 0 por dejar el campo vacío. */
   weight: number | null;
   /** P1: modalidad de medición. Ausente en rutinas históricas = WEIGHT_REPS. */
@@ -231,14 +236,18 @@ type RutinaData = {
   archived?: boolean;
 };
 
-/** Convierte los ejercicios generados por IA; sin peso informado → null, sin reps (DURATION) → 0 sin dato. */
+/** Convierte los ejercicios generados por IA; sin peso informado → null, DURATION sin reps (no se inventan 0). */
 function fromGeneratedDayExercises(
   dayExercises: GeneratedRoutine['dayExercises']
 ): Record<number, RutinaDayExercise[]> {
   return Object.fromEntries(
     Object.entries(dayExercises).map(([n, list]) => [
       Number(n),
-      list.map(ex => ({ ...ex, reps: ex.reps ?? 0, weight: ex.weight ?? null })),
+      list.map(ex => ({
+        ...ex,
+        ...(ex.measurementMode === 'DURATION' ? {} : { reps: ex.reps ?? 0 }),
+        weight: ex.weight ?? null,
+      })),
     ])
   );
 }
@@ -308,6 +317,8 @@ export default function RutinaPage() {
   // Arrastre táctil (grip): índice actual mientras se arrastra.
   const dragRef = useRef<{ dayN: number; idx: number } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
+  const trainingDayDragRef = useRef<number | null>(null);
+  const [draggingTrainingDay, setDraggingTrainingDay] = useState<number | null>(null);
   const [editingEx, setEditingEx] = useState<{ dayN: number; idx: number } | null>(null);
   // (E) Fecha de revisión al crear la rutina (configurable; vacío = creación + 30 días)
   const [newReviewDate, setNewReviewDate] = useState(() => addDaysToKey(todayKey(), 30));
@@ -485,7 +496,7 @@ export default function RutinaPage() {
     Array.isArray(it.series) && it.series.length > 0
       ? it.series
       : Array.from({ length: Math.max(1, it.sets || 1) }, () => ({
-          reps: it.reps,
+          reps: it.reps ?? 0,
           weight: it.weight ?? null,
         }));
 
@@ -496,7 +507,7 @@ export default function RutinaPage() {
       if (!cur) {
         return r;
       }
-      const clean = rows.length > 0 ? rows : [{ reps: cur.reps, weight: cur.weight ?? null }];
+      const clean = rows.length > 0 ? rows : [{ reps: cur.reps ?? 0, weight: cur.weight ?? null }];
       a[idx] = {
         ...cur,
         sets: clean.length,
@@ -586,6 +597,18 @@ export default function RutinaPage() {
       return { ...r, dayExercises: { ...r.dayExercises, [dayN]: a } };
     });
   };
+  const setExerciseTargetDuration = (dayN: number, idx: number, raw: string) => {
+    const sec = Math.max(1, Math.round(Number(raw) || 1));
+    updateActive(r => {
+      const a = [...(r.dayExercises[dayN] || [])];
+      const cur = a[idx];
+      if (!cur) {
+        return r;
+      }
+      a[idx] = { ...cur, targetDurationSec: sec };
+      return { ...r, dayExercises: { ...r.dayExercises, [dayN]: a } };
+    });
+  };
   const setExerciseWeight = (dayN: number, idx: number, raw: string) => {
     const weight = raw === '' ? null : Number(raw);
     updateActive(r => {
@@ -662,16 +685,21 @@ export default function RutinaPage() {
     d: {
       name: string;
       sets: number;
-      reps: number;
+      reps?: number;
       weight: number | null;
       restSec: number;
       muscle: string;
       secondary: string | null;
+      /** P1: modalidad canónica; sin ella se clasifica por nombre. */
+      measurementMode?: MeasurementMode;
+      /** P1 DURATION: duración objetivo por serie (segundos). */
+      targetDurationSec?: number;
     }
   ): Promise<boolean> => {
     const { createCustomExercise, updateCustomExercise } =
       await import('@/services/training/customExercises');
     const { DuplicateExerciseError } = await import('@/services/training/exerciseDuplicates');
+    const mode: MeasurementMode = d.measurementMode ?? modeForName(d.name);
     let exId = '';
     const customs = await db.customExercises.toArray().catch(() => []);
     const found = customs.find(c => !c.archived && normFold(c.name) === normFold(d.name));
@@ -682,7 +710,12 @@ export default function RutinaPage() {
       // Reutilización: actualiza la atribución muscular a lo elegido ahora.
       await updateCustomExercise(
         found.id,
-        { muscle: d.muscle, secondaryMuscles: d.secondary ? [d.secondary] : [], ...pcts },
+        {
+          muscle: d.muscle,
+          secondaryMuscles: d.secondary ? [d.secondary] : [],
+          measurementMode: mode,
+          ...pcts,
+        },
         { confirmDuplicate: true }
       );
       exId = found.id;
@@ -697,6 +730,7 @@ export default function RutinaPage() {
           ...pcts,
           category: 'strength',
           equipment: 'other',
+          measurementMode: mode,
         });
         exId = c.id;
       } catch (e) {
@@ -719,14 +753,26 @@ export default function RutinaPage() {
         id: uuid(),
         exId,
         sets: d.sets,
-        reps: d.reps,
-        weight: d.weight,
+        measurementMode: mode,
         name: d.name,
         muscle: d.muscle,
         secondaryMuscle: d.secondary,
         restSec: d.restSec,
         restBetweenExercisesSec: d.restSec,
-        series: Array.from({ length: d.sets }, () => ({ reps: d.reps, weight: d.weight })),
+        // DURATION: sin repeticiones ni peso (no se inventan); con duración objetivo.
+        ...(mode === 'DURATION'
+          ? {
+              targetDurationSec: d.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC,
+              weight: null,
+            }
+          : {
+              reps: d.reps ?? 1,
+              weight: mode === 'REPS' ? null : d.weight,
+              series: Array.from({ length: d.sets }, () => ({
+                reps: d.reps ?? 1,
+                weight: mode === 'REPS' ? null : d.weight,
+              })),
+            }),
       };
       return {
         ...r,
@@ -846,6 +892,60 @@ export default function RutinaPage() {
     });
   };
 
+  // Reordena el día completo sin tocar `n`, `weekMap`, `weekLoads`,
+  // `dayExercises`, superseries, `routineExerciseId`, historiales ni sesiones.
+  const moveTrainingDay = (dayN: number, targetN: number) => {
+    if (dayN === targetN) {
+      return;
+    }
+    updateActive(r => {
+      const days = [...r.cycle.trainingDays];
+      const from = days.findIndex(d => d.n === dayN);
+      const to = days.findIndex(d => d.n === targetN);
+      if (from < 0 || to < 0) {
+        return r;
+      }
+      [days[from], days[to]] = [days[to], days[from]];
+      return { ...r, cycle: { ...r.cycle, trainingDays: days } };
+    });
+  };
+
+  const onTrainingDayGripDown = (dayN: number) => (e: React.PointerEvent) => {
+    e.preventDefault();
+    trainingDayDragRef.current = dayN;
+    setDraggingTrainingDay(dayN);
+    try {
+      (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* noop */
+    }
+  };
+  const onTrainingDayGripMove = (e: React.PointerEvent) => {
+    const from = trainingDayDragRef.current;
+    if (from === null) {
+      return;
+    }
+    const el = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest('[data-day-block]') as HTMLElement | null;
+    const targetN = Number(el?.dataset.day);
+    if (!el || !Number.isFinite(targetN) || targetN === from) {
+      return;
+    }
+    moveTrainingDay(from, targetN);
+    trainingDayDragRef.current = targetN;
+    setDraggingTrainingDay(targetN);
+  };
+  const onTrainingDayGripUp = (e: React.PointerEvent) => {
+    trainingDayDragRef.current = null;
+    setDraggingTrainingDay(null);
+    try {
+      (e.target as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      /* noop */
+    }
+  };
+
   // Arrastre táctil desde el grip: al cruzar otra fila, mueve la unidad.
   const onGripDown = (dayN: number, idx: number) => (e: React.PointerEvent) => {
     e.preventDefault();
@@ -891,12 +991,35 @@ export default function RutinaPage() {
   // durante el reorden: los pointermove/pointerup posteriores apuntan a otra
   // fila y el arrastre muere a mitad. Mientras haya arrastre activo escuchamos
   // también en window (idempotente: onGripMove ignora si idx no cambió).
+  const trainingDayGripHandlersRef = useRef({
+    move: (_e: React.PointerEvent) => {},
+    up: (_e: React.PointerEvent) => {},
+  });
+  trainingDayGripHandlersRef.current = { move: onTrainingDayGripMove, up: onTrainingDayGripUp };
   const gripHandlersRef = useRef({
     move: (_e: React.PointerEvent) => {},
     up: (_e: React.PointerEvent) => {},
   });
   gripHandlersRef.current = { move: onGripMove, up: onGripUp };
   const isDragging = dragging !== null;
+  const isTrainingDayDragging = draggingTrainingDay !== null;
+  useEffect(() => {
+    if (!isTrainingDayDragging) {
+      return;
+    }
+    const move = (e: PointerEvent) =>
+      trainingDayGripHandlersRef.current.move(e as unknown as React.PointerEvent);
+    const up = (e: PointerEvent) =>
+      trainingDayGripHandlersRef.current.up(e as unknown as React.PointerEvent);
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    return () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  }, [isTrainingDayDragging]);
   useEffect(() => {
     if (!isDragging) {
       return;
@@ -1148,7 +1271,7 @@ export default function RutinaPage() {
         {aiPreview && (
           <RoutineAIPreview
             routine={aiPreview}
-            onConfirm={name => {
+            onConfirm={(name, editedRoutine) => {
               if (routines.length >= MAX_ROUTINES) {
                 alert(`Tenés ${MAX_ROUTINES} rutinas guardadas.`);
                 return;
@@ -1162,7 +1285,7 @@ export default function RutinaPage() {
                 rotationDays: 30,
                 reviewDate: defaultReviewDate(createdISO3, 30),
                 cycle: { ...aiPreview.cycle, startDate: todayKey() },
-                dayExercises: fromGeneratedDayExercises(aiPreview.dayExercises),
+                dayExercises: fromGeneratedDayExercises(editedRoutine.dayExercises),
               };
               const next = [...routines, data];
               setRoutines(next);
@@ -1441,295 +1564,311 @@ export default function RutinaPage() {
             {active.cycle.trainingDays.map(d => {
               const exs = active.dayExercises[d.n] || [];
               return (
-                <AltheaCard key={d.n} className="space-y-3">
-                  <div className="flex justify-between items-center gap-2 flex-wrap">
-                    <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-surface font-bold font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface">
-                        N°{d.n}
-                      </div>
-                      <input
-                        value={d.name}
-                        onChange={e => {
-                          updateActive(r => ({
-                            ...r,
-                            cycle: {
-                              ...r.cycle,
-                              trainingDays: r.cycle.trainingDays.map(x =>
-                                x.n === d.n ? { ...x, name: e.target.value } : x
-                              ),
-                            },
-                          }));
-                        }}
-                        aria-label={`Nombre del día N°${d.n}`}
-                        className="bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-2 font-body-md text-sm text-on-surface min-h-[44px]"
-                      />
-                    </div>
-                    <AltheaButton
-                      size="sm"
-                      className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
-                      onClick={() => setPickerFor(d.n)}
-                    >
-                      <Plus size={14} /> Ejercicios
-                    </AltheaButton>
-                    <AltheaButton
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
-                      aria-label="Agregar estiramiento"
-                      title="Agregar estiramiento"
-                      onClick={() => {
-                        setAddingStretch(true);
-                        setPickerFor(d.n);
-                      }}
-                    >
-                      <Plus size={14} /> <span className="hidden md:inline">Estiramiento</span>
-                      <span className="md:hidden">E</span>
-                    </AltheaButton>
-                    <AltheaButton
-                      size="sm"
-                      variant="secondary"
-                      className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
-                      onClick={() => setManualFor(d.n)}
-                    >
-                      <Plus size={14} /> Manual
-                    </AltheaButton>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusTag status="planned" />
-                    <span className="font-body-md text-xs text-on-surface-variant">
-                      {exs.length} ejercicio{exs.length === 1 ? '' : 's'} planificado
-                      {exs.length === 1 ? '' : 's'} · objetivo{' '}
-                      {exs.reduce((a, e) => a + (e.sets || 0), 0)} series
-                    </span>
-                  </div>
-                  <div className="space-y-2">
-                    {ssDraft?.dayN === d.n && ssDraft.idxs.length > 0 && (
-                      <div className="rounded border border-secondary/40 bg-secondary-container/15 p-2 flex items-center gap-2 flex-wrap">
-                        <span className="font-label-caps text-[10px] uppercase text-secondary">
-                          Superserie: {ssDraft.idxs.length} seleccionado
-                          {ssDraft.idxs.length === 1 ? '' : 's'}
-                        </span>
+                <div key={d.n} data-day-block="" data-day={d.n} className="space-y-3">
+                  <AltheaCard className="space-y-3">
+                    <div className="flex justify-between items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          disabled={ssDraft.idxs.length < 2}
-                          onClick={createSSBlock}
-                          className="min-h-[44px] px-3 rounded bg-secondary text-on-surface font-label-caps text-[10px] uppercase font-bold disabled:opacity-50"
+                          aria-label={`Sostener día N°${d.n} para reordenar`}
+                          title="Arrastrar para reordenar el día completo"
+                          onPointerDown={onTrainingDayGripDown(d.n)}
+                          onPointerMove={onTrainingDayGripMove}
+                          onPointerUp={onTrainingDayGripUp}
+                          onPointerCancel={onTrainingDayGripUp}
+                          className={`w-8 h-8 shrink-0 rounded-lg border border-outline-variant bg-surface-container text-on-surface-variant touch-none ${draggingTrainingDay === d.n ? 'opacity-60' : ''}`}
                         >
-                          Crear bloque
+                          ↕
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setSsDraft(null)}
-                          className="min-h-[44px] px-3 rounded border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase"
-                        >
-                          Cancelar
-                        </button>
-                      </div>
-                    )}
-                    {exs.map((it, idx) => {
-                      const ex = exercises.find(e => e.id === it.exId);
-                      const isStr = (it as { isStretch?: boolean }).isStretch;
-                      const roleLabel =
-                        it.sequenceRole === 'warmup'
-                          ? 'Calentamiento y estiramiento'
-                          : it.sequenceRole === 'primary'
-                            ? 'Grupo muscular principal'
-                            : it.sequenceRole === 'secondary'
-                              ? 'Grupo muscular secundario'
-                              : it.sequenceRole === 'cooldown'
-                                ? 'Cardio suave'
-                                : null;
-                      const blkN = it.supersetId
-                        ? exs.filter(x => x.supersetId === it.supersetId).length
-                        : 0;
-                      const inDraft = ssDraft?.dayN === d.n && ssDraft.idxs.includes(idx);
-                      const label = ex?.name || it.name || it.exId;
-                      return (
-                        <div
-                          key={it.id}
-                          data-exrow
-                          data-day={d.n}
-                          data-idx={idx}
-                          className={`rounded border p-2 space-y-1.5 ${isStr ? 'bg-[var(--althea-stretch)]/10 border-[var(--althea-stretch)]/40' : 'bg-surface/60 border-outline-variant'} ${dragging === idx ? 'opacity-60' : ''}`}
-                        >
-                          <div className="flex items-start gap-1">
-                            <button
-                              onPointerDown={onGripDown(d.n, idx)}
-                              onPointerMove={onGripMove}
-                              onPointerUp={onGripUp}
-                              onPointerCancel={onGripUp}
-                              aria-label={`Reordenar ${label}`}
-                              title="Arrastrar para reordenar"
-                              className="shrink-0 w-9 h-9 rounded flex items-center justify-center text-on-surface-variant touch-none cursor-grab active:cursor-grabbing hover:bg-surface-container-high"
-                            >
-                              <GripVertical size={16} />
-                            </button>
-                            <div className="min-w-0 flex-1 pt-1.5">
-                              <div
-                                className="font-body-md text-sm text-on-surface font-medium whitespace-normal break-words"
-                                title={label}
-                              >
-                                {label}
-                              </div>
-                              {(isStr || it.supersetId || roleLabel) && (
-                                <div className="flex items-center gap-1 flex-wrap mt-0.5">
-                                  {roleLabel && (
-                                    <span className="font-label-caps text-[9px] uppercase tracking-wider text-primary">
-                                      {roleLabel}
-                                    </span>
-                                  )}
-                                  {isStr && !roleLabel && (
-                                    <span className="font-label-caps text-[9px] uppercase tracking-wider text-[var(--althea-stretch)]">
-                                      Estiramiento
-                                    </span>
-                                  )}
-                                  {it.supersetId && (
-                                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-secondary/15 border border-secondary/40 font-label-caps text-[9px] text-secondary uppercase font-semibold">
-                                      SS {(it.supersetOrder ?? 0) + 1}/{blkN}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              onClick={() => setEditingEx({ dayN: d.n, idx })}
-                              aria-label={`Editar ${label}`}
-                              title="Editar"
-                              className={`shrink-0 px-2.5 rounded-lg border font-label-caps text-[10px] uppercase font-bold min-h-[44px] ${isStr ? 'bg-[var(--althea-stretch)]/15 border-[var(--althea-stretch)]/40 text-[var(--althea-stretch)]' : 'bg-primary/15 border-primary/40 text-primary'}`}
-                            >
-                              Editar
-                            </button>
-                            <button
-                              onClick={() => {
-                                updateActive(r => ({
-                                  ...r,
-                                  dayExercises: {
-                                    ...r.dayExercises,
-                                    [d.n]: (r.dayExercises[d.n] || []).filter((_, i) => i !== idx),
-                                  },
-                                }));
-                              }}
-                              aria-label={`Quitar ${label}`}
-                              title="Quitar"
-                              className="text-on-surface-variant min-h-[44px] min-w-[44px] flex items-center justify-center"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                          <div className="grid grid-cols-[1fr_1.2fr_1fr] gap-1.5">
-                            <label className="block min-w-0">
-                              <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
-                                Series
-                              </span>
-                              <input
-                                type="number"
-                                min={1}
-                                value={it.sets || 1}
-                                onChange={e => setExerciseSets(d.n, idx, e.target.value)}
-                                aria-label={`Series de ${label}`}
-                                title="Series"
-                                className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
-                              />
-                            </label>
-                            <label className="block min-w-0">
-                              <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
-                                Repeticiones
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                value={it.reps}
-                                onChange={e => setExerciseReps(d.n, idx, e.target.value)}
-                                aria-label={`Repeticiones de ${label}`}
-                                title="Repeticiones"
-                                className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
-                              />
-                            </label>
-                            <label className="block min-w-0">
-                              <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
-                                Peso
-                              </span>
-                              <input
-                                type="number"
-                                step="0.5"
-                                value={it.weight ?? ''}
-                                onChange={e => setExerciseWeight(d.n, idx, e.target.value)}
-                                aria-label={`Peso de ${label}`}
-                                title="Peso"
-                                placeholder="—"
-                                className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
-                              />
-                            </label>
-                          </div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
-                            <button
-                              type="button"
-                              onClick={() => toggleSS(d.n, idx)}
-                              aria-label={`Superserie ${label}`}
-                              aria-pressed={!!it.supersetId || !!inDraft}
-                              title="Superserie"
-                              className={`min-h-[36px] px-2.5 rounded border font-label-caps text-[10px] uppercase font-bold ${it.supersetId ? 'bg-secondary/20 border-secondary/50 text-secondary' : inDraft ? 'bg-primary/20 border-primary/50 text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}
-                            >
-                              SS
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveExercise(d.n, idx, -1)}
-                              aria-label={`Subir ${label}`}
-                              title="Subir"
-                              className="w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-                            >
-                              <ChevronUp size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => moveExercise(d.n, idx, 1)}
-                              aria-label={`Bajar ${label}`}
-                              title="Bajar"
-                              className="w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-                            >
-                              <ChevronDown size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setViewer(
-                                  (ex || {
-                                    id: it.exId,
-                                    slug: it.exId,
-                                    name: label,
-                                    muscle: it.muscle || '',
-                                    bodyPart: '',
-                                    equipment: '',
-                                    category: '',
-                                    secondaryMuscles: [],
-                                    instructions: [],
-                                    file: '',
-                                    gifUrl: it.gifUrl || '',
-                                    imageDataUrl: it.imageDataUrl,
-                                  }) as unknown as Gym.Exercise
-                                )
-                              }
-                              aria-label={`Ver demo de ${label}`}
-                              title="Ver demo"
-                              className="ml-auto w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
-                            >
-                              <Eye size={16} />
-                            </button>
-                          </div>
+                        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-on-surface font-bold font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface">
+                          N°{d.n}
                         </div>
-                      );
-                    })}
-                    {exs.length === 0 && (
-                      <AltheaEmpty
-                        icon="exercise"
-                        title={`Día N°${d.n} sin ejercicios`}
-                        description="Agregá ejercicios desde el selector inteligente según el grupo muscular del día."
-                        className="py-6"
-                      />
-                    )}
-                  </div>
-                </AltheaCard>
+                        <input
+                          value={d.name}
+                          onChange={e => {
+                            updateActive(r => ({
+                              ...r,
+                              cycle: {
+                                ...r.cycle,
+                                trainingDays: r.cycle.trainingDays.map(x =>
+                                  x.n === d.n ? { ...x, name: e.target.value } : x
+                                ),
+                              },
+                            }));
+                          }}
+                          aria-label={`Nombre del día N°${d.n}`}
+                          className="bg-surface/60 backdrop-blur-sm border border-outline-variant rounded p-2 font-body-md text-sm text-on-surface min-h-[44px]"
+                        />
+                      </div>
+                      <AltheaButton
+                        size="sm"
+                        className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
+                        onClick={() => setPickerFor(d.n)}
+                      >
+                        <Plus size={14} /> Ejercicios
+                      </AltheaButton>
+                      <AltheaButton
+                        size="sm"
+                        variant="secondary"
+                        className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
+                        aria-label="Agregar estiramiento"
+                        title="Agregar estiramiento"
+                        onClick={() => {
+                          setAddingStretch(true);
+                          setPickerFor(d.n);
+                        }}
+                      >
+                        <Plus size={14} /> <span className="hidden md:inline">Estiramiento</span>
+                        <span className="md:hidden">E</span>
+                      </AltheaButton>
+                      <AltheaButton
+                        size="sm"
+                        variant="secondary"
+                        className="shrink-0 !px-2 !py-1 !min-h-[44px] text-[11px]"
+                        onClick={() => setManualFor(d.n)}
+                      >
+                        <Plus size={14} /> Manual
+                      </AltheaButton>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusTag status="planned" />
+                      <span className="font-body-md text-xs text-on-surface-variant">
+                        {exs.length} ejercicio{exs.length === 1 ? '' : 's'} planificado
+                        {exs.length === 1 ? '' : 's'} · objetivo{' '}
+                        {exs.reduce((a, e) => a + (e.sets || 0), 0)} series
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      {ssDraft?.dayN === d.n && ssDraft.idxs.length > 0 && (
+                        <div className="rounded border border-secondary/40 bg-secondary-container/15 p-2 flex items-center gap-2 flex-wrap">
+                          <span className="font-label-caps text-[10px] uppercase text-secondary">
+                            Superserie: {ssDraft.idxs.length} seleccionado
+                            {ssDraft.idxs.length === 1 ? '' : 's'}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={ssDraft.idxs.length < 2}
+                            onClick={createSSBlock}
+                            className="min-h-[44px] px-3 rounded bg-secondary text-on-surface font-label-caps text-[10px] uppercase font-bold disabled:opacity-50"
+                          >
+                            Crear bloque
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSsDraft(null)}
+                            className="min-h-[44px] px-3 rounded border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase"
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      )}
+                      {exs.map((it, idx) => {
+                        const ex = exercises.find(e => e.id === it.exId);
+                        const isStr = (it as { isStretch?: boolean }).isStretch;
+                        const roleLabel =
+                          it.sequenceRole === 'warmup'
+                            ? 'Calentamiento y estiramiento'
+                            : it.sequenceRole === 'primary'
+                              ? 'Grupo muscular principal'
+                              : it.sequenceRole === 'secondary'
+                                ? 'Grupo muscular secundario'
+                                : it.sequenceRole === 'cooldown'
+                                  ? 'Cardio suave'
+                                  : null;
+                        const blkN = it.supersetId
+                          ? exs.filter(x => x.supersetId === it.supersetId).length
+                          : 0;
+                        const inDraft = ssDraft?.dayN === d.n && ssDraft.idxs.includes(idx);
+                        const label = ex?.name || it.name || it.exId;
+                        return (
+                          <div
+                            key={it.id}
+                            data-exrow
+                            data-day={d.n}
+                            data-idx={idx}
+                            className={`rounded border p-2 space-y-1.5 ${isStr ? 'bg-[var(--althea-stretch)]/10 border-[var(--althea-stretch)]/40' : 'bg-surface/60 border-outline-variant'} ${dragging === idx ? 'opacity-60' : ''}`}
+                          >
+                            <div className="flex items-start gap-1">
+                              <button
+                                onPointerDown={onGripDown(d.n, idx)}
+                                onPointerMove={onGripMove}
+                                onPointerUp={onGripUp}
+                                onPointerCancel={onGripUp}
+                                aria-label={`Reordenar ${label}`}
+                                title="Arrastrar para reordenar"
+                                className="shrink-0 w-9 h-9 rounded flex items-center justify-center text-on-surface-variant touch-none cursor-grab active:cursor-grabbing hover:bg-surface-container-high"
+                              >
+                                <GripVertical size={16} />
+                              </button>
+                              <div className="min-w-0 flex-1 pt-1.5">
+                                <div
+                                  className="font-body-md text-sm text-on-surface font-medium whitespace-normal break-words"
+                                  title={label}
+                                >
+                                  {label}
+                                </div>
+                                {(isStr || it.supersetId || roleLabel) && (
+                                  <div className="flex items-center gap-1 flex-wrap mt-0.5">
+                                    {roleLabel && (
+                                      <span className="font-label-caps text-[9px] uppercase tracking-wider text-primary">
+                                        {roleLabel}
+                                      </span>
+                                    )}
+                                    {isStr && !roleLabel && (
+                                      <span className="font-label-caps text-[9px] uppercase tracking-wider text-[var(--althea-stretch)]">
+                                        Estiramiento
+                                      </span>
+                                    )}
+                                    {it.supersetId && (
+                                      <span className="shrink-0 px-1.5 py-0.5 rounded bg-secondary/15 border border-secondary/40 font-label-caps text-[9px] text-secondary uppercase font-semibold">
+                                        SS {(it.supersetOrder ?? 0) + 1}/{blkN}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => setEditingEx({ dayN: d.n, idx })}
+                                aria-label={`Editar ${label}`}
+                                title="Editar"
+                                className={`shrink-0 px-2.5 rounded-lg border font-label-caps text-[10px] uppercase font-bold min-h-[44px] ${isStr ? 'bg-[var(--althea-stretch)]/15 border-[var(--althea-stretch)]/40 text-[var(--althea-stretch)]' : 'bg-primary/15 border-primary/40 text-primary'}`}
+                              >
+                                Editar
+                              </button>
+                              <button
+                                onClick={() => {
+                                  updateActive(r => ({
+                                    ...r,
+                                    dayExercises: {
+                                      ...r.dayExercises,
+                                      [d.n]: (r.dayExercises[d.n] || []).filter(
+                                        (_, i) => i !== idx
+                                      ),
+                                    },
+                                  }));
+                                }}
+                                aria-label={`Quitar ${label}`}
+                                title="Quitar"
+                                className="text-on-surface-variant min-h-[44px] min-w-[44px] flex items-center justify-center"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-[1fr_1.2fr_1fr] gap-1.5">
+                              <label className="block min-w-0">
+                                <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
+                                  Series
+                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  value={it.sets || 1}
+                                  onChange={e => setExerciseSets(d.n, idx, e.target.value)}
+                                  aria-label={`Series de ${label}`}
+                                  title="Series"
+                                  className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
+                                />
+                              </label>
+                              <label className="block min-w-0">
+                                <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
+                                  Repeticiones
+                                </span>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={it.reps}
+                                  onChange={e => setExerciseReps(d.n, idx, e.target.value)}
+                                  aria-label={`Repeticiones de ${label}`}
+                                  title="Repeticiones"
+                                  className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
+                                />
+                              </label>
+                              <label className="block min-w-0">
+                                <span className="block font-label-caps text-[9px] uppercase tracking-normal text-on-surface-variant mb-0.5 whitespace-nowrap">
+                                  Peso
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.5"
+                                  value={it.weight ?? ''}
+                                  onChange={e => setExerciseWeight(d.n, idx, e.target.value)}
+                                  aria-label={`Peso de ${label}`}
+                                  title="Peso"
+                                  placeholder="—"
+                                  className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-body-md text-sm text-on-surface text-center"
+                                />
+                              </label>
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <button
+                                type="button"
+                                onClick={() => toggleSS(d.n, idx)}
+                                aria-label={`Superserie ${label}`}
+                                aria-pressed={!!it.supersetId || !!inDraft}
+                                title="Superserie"
+                                className={`min-h-[36px] px-2.5 rounded border font-label-caps text-[10px] uppercase font-bold ${it.supersetId ? 'bg-secondary/20 border-secondary/50 text-secondary' : inDraft ? 'bg-primary/20 border-primary/50 text-primary' : 'bg-surface-container border-outline-variant text-on-surface-variant'}`}
+                              >
+                                SS
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveExercise(d.n, idx, -1)}
+                                aria-label={`Subir ${label}`}
+                                title="Subir"
+                                className="w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                              >
+                                <ChevronUp size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveExercise(d.n, idx, 1)}
+                                aria-label={`Bajar ${label}`}
+                                title="Bajar"
+                                className="w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                              >
+                                <ChevronDown size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setViewer(
+                                    (ex || {
+                                      id: it.exId,
+                                      slug: it.exId,
+                                      name: label,
+                                      muscle: it.muscle || '',
+                                      bodyPart: '',
+                                      equipment: '',
+                                      category: '',
+                                      secondaryMuscles: [],
+                                      instructions: [],
+                                      file: '',
+                                      gifUrl: it.gifUrl || '',
+                                      imageDataUrl: it.imageDataUrl,
+                                    }) as unknown as Gym.Exercise
+                                  )
+                                }
+                                aria-label={`Ver demo de ${label}`}
+                                title="Ver demo"
+                                className="ml-auto w-10 h-9 rounded border border-outline-variant bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+                              >
+                                <Eye size={16} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {exs.length === 0 && (
+                        <AltheaEmpty
+                          icon="exercise"
+                          title={`Día N°${d.n} sin ejercicios`}
+                          description="Agregá ejercicios desde el selector inteligente según el grupo muscular del día."
+                          className="py-6"
+                        />
+                      )}
+                    </div>
+                  </AltheaCard>
+                </div>
               );
             })}
             <AltheaButton
@@ -2062,9 +2201,21 @@ export default function RutinaPage() {
           dayName={active.cycle.trainingDays.find(d => d.n === pickerFor)?.name || ''}
           existingIds={(active.dayExercises[pickerFor] || []).map(e => e.exId)}
           initialPurpose={addingStretch ? 'stretch' : 'conventional'}
-          onAdd={(exId, gifUrl, name, muscle, imageDataUrl, isStretch) => {
+          onAdd={(
+            exId,
+            gifUrl,
+            name,
+            muscle,
+            imageDataUrl,
+            isStretch,
+            measurementMode,
+            targetDurationSec
+          ) => {
             const d = getMethodDefaults(active.cycle);
             const isStr = !!isStretch;
+            const mode: MeasurementMode = measurementMode ?? 'WEIGHT_REPS';
+            const durationSec =
+              mode === 'DURATION' ? (targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC) : undefined;
             updateActive(r => ({
               ...r,
               dayExercises: {
@@ -2075,18 +2226,25 @@ export default function RutinaPage() {
                     id: uuid(),
                     exId,
                     sets: d.sets,
-                    reps: d.reps,
-                    weight: d.weight,
+                    measurementMode: mode,
+                    ...(durationSec !== undefined ? { targetDurationSec: durationSec } : {}),
+                    // DURATION: sin repeticiones ni peso (no se inventan).
+                    ...(mode === 'DURATION'
+                      ? { weight: null }
+                      : {
+                          reps: d.reps,
+                          weight: mode === 'REPS' ? null : d.weight,
+                          series: Array.from({ length: d.sets }, () => ({
+                            reps: d.reps,
+                            weight: mode === 'REPS' ? null : d.weight,
+                          })),
+                        }),
                     gifUrl,
                     name,
                     muscle,
                     imageDataUrl,
                     restBetweenExercisesSec: 120,
                     isStretch: isStr,
-                    series: Array.from({ length: d.sets }, () => ({
-                      reps: d.reps,
-                      weight: d.weight,
-                    })),
                   },
                 ],
               },
@@ -2100,23 +2258,37 @@ export default function RutinaPage() {
               const already = new Set((r.dayExercises[pickerFor!] || []).map(e => e.exId));
               const toAdd = items
                 .filter(i => !already.has(i.exId))
-                .map(i => ({
-                  id: uuid(),
-                  exId: i.exId,
-                  sets: d.sets,
-                  reps: d.reps,
-                  weight: d.weight,
-                  gifUrl: i.gifUrl,
-                  name: i.name,
-                  muscle: i.muscle,
-                  imageDataUrl: i.imageDataUrl,
-                  restBetweenExercisesSec: 120,
-                  isStretch: !!i.isStretch,
-                  series: Array.from({ length: d.sets }, () => ({
-                    reps: d.reps,
-                    weight: d.weight,
-                  })),
-                }));
+                .map(i => {
+                  const mode: MeasurementMode = i.measurementMode ?? 'WEIGHT_REPS';
+                  const durationSec =
+                    mode === 'DURATION'
+                      ? (i.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC)
+                      : undefined;
+                  return {
+                    id: uuid(),
+                    exId: i.exId,
+                    sets: d.sets,
+                    measurementMode: mode,
+                    ...(durationSec !== undefined ? { targetDurationSec: durationSec } : {}),
+                    // DURATION: sin repeticiones ni peso (no se inventan).
+                    ...(mode === 'DURATION'
+                      ? { weight: null }
+                      : {
+                          reps: d.reps,
+                          weight: mode === 'REPS' ? null : d.weight,
+                          series: Array.from({ length: d.sets }, () => ({
+                            reps: d.reps,
+                            weight: mode === 'REPS' ? null : d.weight,
+                          })),
+                        }),
+                    gifUrl: i.gifUrl,
+                    name: i.name,
+                    muscle: i.muscle,
+                    imageDataUrl: i.imageDataUrl,
+                    restBetweenExercisesSec: 120,
+                    isStretch: !!i.isStretch,
+                  };
+                });
               return {
                 ...r,
                 dayExercises: {
@@ -2143,6 +2315,19 @@ export default function RutinaPage() {
             exercises.find(e => e.id === editIt.exId) || customs.find(e => e.id === editIt.exId);
           const dayN = editingEx.dayN;
           const idx = editingEx.idx;
+          // P1: modalidad canónica; históricos sin modo se clasifican/tratan como WEIGHT_REPS.
+          const editMode: MeasurementMode =
+            editIt.measurementMode ??
+            modeForEx({
+              id: editIt.exId,
+              name: ex?.name || editIt.name || '',
+              equipment: (ex as { equipment?: string } | undefined)?.equipment,
+              category: (ex as { category?: string } | undefined)?.category,
+              measurementModes: (ex as { measurementModes?: MeasurementMode[] } | undefined)
+                ?.measurementModes,
+            });
+          const editIsDuration = editMode === 'DURATION';
+          const editIsRepsOnly = editMode === 'REPS';
           return (
             <div
               className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
@@ -2165,7 +2350,9 @@ export default function RutinaPage() {
                     <X size={18} />
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div
+                  className={`grid gap-2 ${editIsDuration ? 'grid-cols-2' : editIsRepsOnly ? 'grid-cols-2' : 'grid-cols-3'}`}
+                >
                   <label className="block min-w-0">
                     <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
                       Series
@@ -2179,33 +2366,53 @@ export default function RutinaPage() {
                       className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
                     />
                   </label>
-                  <label className="block min-w-0">
-                    <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
-                      Repeticiones
-                    </span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={editIt.reps}
-                      onChange={e => setExerciseReps(dayN, idx, e.target.value)}
-                      aria-label="Repeticiones"
-                      className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
-                    />
-                  </label>
-                  <label className="block min-w-0">
-                    <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
-                      Peso
-                    </span>
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={editIt.weight ?? ''}
-                      onChange={e => setExerciseWeight(dayN, idx, e.target.value)}
-                      aria-label="Peso"
-                      placeholder="—"
-                      className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
-                    />
-                  </label>
+                  {editIsDuration ? (
+                    <label className="block min-w-0">
+                      <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
+                        Duración (s)
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        value={editIt.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC}
+                        onChange={e => setExerciseTargetDuration(dayN, idx, e.target.value)}
+                        aria-label="Duración en segundos"
+                        className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
+                      />
+                    </label>
+                  ) : (
+                    <>
+                      <label className="block min-w-0">
+                        <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
+                          Repeticiones
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={editIt.reps ?? ''}
+                          onChange={e => setExerciseReps(dayN, idx, e.target.value)}
+                          aria-label="Repeticiones"
+                          className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
+                        />
+                      </label>
+                      {!editIsRepsOnly && (
+                        <label className="block min-w-0">
+                          <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
+                            Peso
+                          </span>
+                          <input
+                            type="number"
+                            step="0.5"
+                            value={editIt.weight ?? ''}
+                            onChange={e => setExerciseWeight(dayN, idx, e.target.value)}
+                            aria-label="Peso"
+                            placeholder="—"
+                            className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
+                          />
+                        </label>
+                      )}
+                    </>
+                  )}
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block min-w-0">
@@ -2521,7 +2728,7 @@ export default function RutinaPage() {
       {aiPreview && (
         <RoutineAIPreview
           routine={aiPreview}
-          onConfirm={name => {
+          onConfirm={(name, editedRoutine) => {
             if (routines.length >= MAX_ROUTINES) {
               alert(`Tenés ${MAX_ROUTINES} rutinas guardadas.`);
               return;
@@ -2535,7 +2742,7 @@ export default function RutinaPage() {
               rotationDays: 30,
               reviewDate: defaultReviewDate(createdISO3, 30),
               cycle: { ...aiPreview.cycle, startDate: todayKey() },
-              dayExercises: fromGeneratedDayExercises(aiPreview.dayExercises),
+              dayExercises: fromGeneratedDayExercises(editedRoutine.dayExercises),
             };
             const next = [...routines, data];
             setRoutines(next);
@@ -2574,6 +2781,29 @@ export default function RutinaPage() {
   );
 }
 
+const modeForEx = (ex: {
+  id?: string;
+  name?: string;
+  equipment?: string;
+  category?: string;
+  measurementModes?: MeasurementMode[];
+  defaultMeasurementMode?: MeasurementMode;
+}): MeasurementMode =>
+  ex.measurementModes?.[0] ??
+  (ex.defaultMeasurementMode as MeasurementMode | undefined) ??
+  measurementModeFor(ex) ??
+  'WEIGHT_REPS';
+
+/** Modalidad canónica para un nombre libre (formulario simplificado). */
+const modeForName = (name: string): MeasurementMode =>
+  measurementModeFor({ name }) ?? 'WEIGHT_REPS';
+
+const MODE_LABELS: Record<MeasurementMode, string> = {
+  WEIGHT_REPS: 'Peso + repeticiones',
+  REPS: 'Solo repeticiones',
+  DURATION: 'Tiempo (segundos)',
+};
+
 // Formulario "Rutina simplificada": alta rápida de ejercicios manuales.
 // Se mantiene abierto tras guardar para agregar varios sin recargar.
 function SimplifiedForm({
@@ -2587,11 +2817,13 @@ function SimplifiedForm({
     d: {
       name: string;
       sets: number;
-      reps: number;
+      reps?: number;
       weight: number | null;
       restSec: number;
       muscle: string;
       secondary: string | null;
+      measurementMode: MeasurementMode;
+      targetDurationSec?: number;
     }
   ) => Promise<boolean>;
   onClose: () => void;
@@ -2599,12 +2831,25 @@ function SimplifiedForm({
   const [name, setName] = useState('');
   const [sets, setSets] = useState(3);
   const [reps, setReps] = useState(10);
+  const [duration, setDuration] = useState(45);
   const [weight, setWeight] = useState('');
   const [rest, setRest] = useState(120);
   const [muscle, setMuscle] = useState('');
   const [secondary, setSecondary] = useState('');
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  // P1: modalidad canónica. Se sugiere desde el nombre y el usuario puede fijarla.
+  const [mode, setMode] = useState<MeasurementMode>('WEIGHT_REPS');
+  const [modeTouched, setModeTouched] = useState(false);
+  const isDuration = mode === 'DURATION';
+  const isRepsOnly = mode === 'REPS';
+
+  const onNameChange = (v: string) => {
+    setName(v);
+    if (!modeTouched) {
+      setMode(modeForName(v));
+    }
+  };
 
   const save = async () => {
     if (!name.trim()) {
@@ -2619,14 +2864,36 @@ function SimplifiedForm({
       setMsg('El secundario debe ser distinto del principal');
       return;
     }
+    // No se guarda nada incompleto: cada modalidad exige sus propios campos.
+    if (!Number.isFinite(sets) || sets < 1) {
+      setMsg('Series inválidas');
+      return;
+    }
+    if (isDuration && (!Number.isFinite(duration) || duration <= 0)) {
+      setMsg('Duración (segundos) inválida');
+      return;
+    }
+    if (!isDuration && (!Number.isFinite(reps) || reps < 1)) {
+      setMsg('Repeticiones inválidas');
+      return;
+    }
     setSaving(true);
     setMsg(null);
     try {
       const ok = await onAdd(dayN, {
         name: name.trim(),
         sets: Math.max(1, Math.min(20, Number(sets) || 1)),
-        reps: Math.max(1, Math.min(100, Number(reps) || 1)),
-        weight: weight.trim() === '' ? null : Number(weight),
+        measurementMode: mode,
+        // DURATION no lleva reps ni peso; REPS no lleva peso; WEIGHT_REPS admite peso vacío (null).
+        ...(isDuration
+          ? {
+              targetDurationSec: Math.max(1, Math.min(3600, Number(duration) || 1)),
+              weight: null,
+            }
+          : {
+              reps: Math.max(1, Math.min(100, Number(reps) || 1)),
+              weight: isRepsOnly || weight.trim() === '' ? null : Number(weight),
+            }),
         restSec: Math.max(0, Math.min(600, Number(rest) || 0)),
         muscle,
         secondary: secondary || null,
@@ -2674,10 +2941,30 @@ function SimplifiedForm({
           </span>
           <input
             value={name}
-            onChange={e => setName(e.target.value)}
+            onChange={e => onNameChange(e.target.value)}
             placeholder="Ej: Press plano con mancuernas"
             className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
           />
+        </label>
+        <label className="block space-y-1">
+          <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+            Modalidad de medición
+          </span>
+          <select
+            value={mode}
+            onChange={e => {
+              setMode(e.target.value as MeasurementMode);
+              setModeTouched(true);
+            }}
+            aria-label="Modalidad de medición"
+            className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
+          >
+            {(Object.keys(MODE_LABELS) as MeasurementMode[]).map(m => (
+              <option key={m} value={m}>
+                {MODE_LABELS[m]}
+              </option>
+            ))}
+          </select>
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="block space-y-1">
@@ -2693,33 +2980,51 @@ function SimplifiedForm({
               className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
             />
           </label>
-          <label className="block space-y-1">
-            <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
-              Reps
-            </span>
-            <input
-              type="number"
-              min={1}
-              max={100}
-              value={reps}
-              onChange={e => setReps(Number(e.target.value))}
-              className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
-            />
-          </label>
-          <label className="block space-y-1">
-            <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
-              Peso (kg, vacío = sin peso)
-            </span>
-            <input
-              type="number"
-              min={0}
-              step="0.5"
-              value={weight}
-              onChange={e => setWeight(e.target.value)}
-              placeholder="—"
-              className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
-            />
-          </label>
+          {isDuration ? (
+            <label className="block space-y-1">
+              <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+                Duración (s)
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={3600}
+                value={duration}
+                onChange={e => setDuration(Number(e.target.value))}
+                className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
+              />
+            </label>
+          ) : (
+            <label className="block space-y-1">
+              <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+                Reps
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={reps}
+                onChange={e => setReps(Number(e.target.value))}
+                className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
+              />
+            </label>
+          )}
+          {!isDuration && !isRepsOnly && (
+            <label className="block space-y-1">
+              <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+                Peso (kg, vacío = sin peso)
+              </span>
+              <input
+                type="number"
+                min={0}
+                step="0.5"
+                value={weight}
+                onChange={e => setWeight(e.target.value)}
+                placeholder="—"
+                className="w-full bg-surface border border-outline-variant rounded p-3 font-body-md text-sm text-on-surface min-h-[48px]"
+              />
+            </label>
+          )}
           <label className="block space-y-1">
             <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
               Descanso (s)
@@ -2815,7 +3120,9 @@ function IntelligentPicker({
     name: string,
     muscle: string,
     imageDataUrl?: string,
-    isStretch?: boolean
+    isStretch?: boolean,
+    measurementMode?: MeasurementMode,
+    targetDurationSec?: number
   ) => void;
   onAddMany: (
     items: {
@@ -2825,6 +3132,8 @@ function IntelligentPicker({
       muscle: string;
       imageDataUrl?: string;
       isStretch?: boolean;
+      measurementMode?: MeasurementMode;
+      targetDurationSec?: number;
     }[]
   ) => void;
   onClose: () => void;
@@ -3055,6 +3364,8 @@ function IntelligentPicker({
             muscle: ex.muscle,
             imageDataUrl: ex.imageDataUrl,
             isStretch: purpose !== 'conventional',
+            measurementMode: modeForEx(ex),
+            targetDurationSec: ex.targetDurationSec,
           };
         })
     );
@@ -3317,7 +3628,9 @@ function IntelligentPicker({
                               ex.name,
                               ex.muscle,
                               ex.imageDataUrl,
-                              purpose !== 'conventional'
+                              purpose !== 'conventional',
+                              modeForEx(ex),
+                              ex.targetDurationSec
                             )
                           }
                         >
@@ -3449,16 +3762,39 @@ function RoutineAIPreview({
   onClose,
 }: {
   routine: GeneratedRoutine;
-  onConfirm: (name: string) => void;
+  onConfirm: (name: string, routine: GeneratedRoutine) => void;
   onRegenerate: () => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(routine.name);
+  // Preview EDITABLE (Etapa 3): editar series y segundos (DURATION) antes de guardar.
+  const [edited, setEdited] = useState<GeneratedRoutine>(routine);
+  useEffect(() => setEdited(routine), [routine]);
+  const updateExercise = (dayN: number, idx: number, patch: Record<string, unknown>) => {
+    setEdited(prev => {
+      const day = [...(prev.dayExercises[dayN] || [])];
+      if (!day[idx]) {
+        return prev;
+      }
+      day[idx] = { ...day[idx], ...patch };
+      return { ...prev, dayExercises: { ...prev.dayExercises, [dayN]: day } };
+    });
+  };
   const method = routine.cycle.methodId ? getMethod(routine.cycle.methodId) : null;
   const totalExercises = Object.values(routine.dayExercises).flat().length;
   const totalSets = Object.values(routine.dayExercises)
     .flat()
     .reduce((a, e) => a + (e.sets || 0), 0);
+  // Bloqueo de guardado incompleto: cada serie de cada modalidad necesita sus datos.
+  const incomplete = Object.values(edited.dayExercises)
+    .flat()
+    .some(
+      e =>
+        !(Number(e.sets) >= 1) ||
+        (e.measurementMode === 'DURATION'
+          ? !(Number(e.targetDurationSec) > 0)
+          : !((e.reps ?? 0) >= 1))
+    );
   const WEEK = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   return (
     <div
@@ -3553,7 +3889,7 @@ function RoutineAIPreview({
         {/* Days with exercises */}
         <div className="p-4 space-y-3">
           {routine.cycle.trainingDays.map(d => {
-            const exs = routine.dayExercises[d.n] || [];
+            const exs = edited.dayExercises[d.n] || [];
             return (
               <div
                 key={d.n}
@@ -3595,7 +3931,41 @@ function RoutineAIPreview({
                         <div className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
                           {ex.durationMin
                             ? `1×${ex.durationMin} min suaves`
-                            : `${ex.muscle || '—'} · ${ex.sets}×${ex.reps}${(ex.weight ?? 0) > 0 ? ` · ${ex.weight}kg` : ''}`}
+                            : `${ex.muscle || '—'} · ${ex.sets}×${ex.measurementMode === 'DURATION' ? `${ex.targetDurationSec ?? '—'}s` : ex.measurementMode === 'REPS' ? ex.reps : `${ex.reps}${(ex.weight ?? 0) > 0 ? ` · ${ex.weight}kg` : ''}`}`}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 mt-1">
+                          <label className="flex items-center gap-1 font-label-md text-[10px] uppercase tracking-widest text-on-surface-variant">
+                            Series
+                            <input
+                              type="number"
+                              min={1}
+                              value={ex.sets}
+                              onChange={e =>
+                                updateExercise(d.n, i, {
+                                  sets: Math.max(1, Number(e.target.value) || 1),
+                                })
+                              }
+                              aria-label={`Series de ${ex.name || ex.exId}`}
+                              className="w-14 bg-surface border border-outline-variant rounded p-1 text-xs text-on-surface text-center"
+                            />
+                          </label>
+                          {ex.measurementMode === 'DURATION' && (
+                            <label className="flex items-center gap-1 font-label-md text-[10px] uppercase tracking-widest text-on-surface-variant">
+                              Segundos
+                              <input
+                                type="number"
+                                min={1}
+                                value={ex.targetDurationSec ?? ''}
+                                onChange={e =>
+                                  updateExercise(d.n, i, {
+                                    targetDurationSec: Math.max(1, Number(e.target.value) || 0),
+                                  })
+                                }
+                                aria-label={`Segundos de ${ex.name || ex.exId}`}
+                                className="w-16 bg-surface border border-outline-variant rounded p-1 text-xs text-on-surface text-center"
+                              />
+                            </label>
+                          )}
                         </div>
                       </div>
                       {ex.supersetId && (
@@ -3688,8 +4058,15 @@ function RoutineAIPreview({
               <RefreshCw size={14} />
             </button>
             <button
-              onClick={() => onConfirm(name)}
-              className="flex-[2] py-3 rounded bg-primary text-on-surface font-medium flex items-center justify-center gap-1"
+              onClick={() => {
+                if (incomplete) {
+                  return;
+                }
+                onConfirm(name, edited);
+              }}
+              disabled={incomplete}
+              title={incomplete ? 'Completá series y segundos de todos los ejercicios' : undefined}
+              className={`flex-[2] py-3 rounded bg-primary text-on-surface font-medium flex items-center justify-center gap-1 ${incomplete ? 'opacity-50' : ''}`}
             >
               <Check size={14} /> Guardar rutina
             </button>

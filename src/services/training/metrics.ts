@@ -34,10 +34,23 @@ export function volumeOf(sets: SetRecord[]): { reps: number; volume: number } {
     if (s.status !== 'COMPLETED') {
       continue;
     }
-    reps += s.actualReps;
-    volume += s.actualReps * (s.actualWeight ?? 0);
+    // DURATION no aporta reps ni volumen (su tiempo se acumula aparte, durationSecOf).
+    reps += s.actualReps ?? 0;
+    volume += (s.actualReps ?? 0) * (s.actualWeight ?? 0);
   }
   return { reps, volume: Math.round(volume * 10) / 10 };
+}
+
+/** Métrica temporal separada: segundos reales (DURATION); nunca se suman como reps ni volumen. */
+export function durationSecOf(sets: SetRecord[]): number {
+  let durationSec = 0;
+  for (const s of sets) {
+    if (s.status !== 'COMPLETED') {
+      continue;
+    }
+    durationSec += s.actualDurationSec ?? 0;
+  }
+  return durationSec;
 }
 
 // Trabajo muscular SOLO de lo ejecutado (§36). Ponderación configurable: primario 1, secundarios 0.5/0.25.
@@ -52,7 +65,7 @@ export function muscleWorkOf(
     if (s.status !== 'COMPLETED') {
       continue;
     }
-    const v = s.actualReps * (s.actualWeight ?? 0);
+    const v = (s.actualReps ?? 0) * (s.actualWeight ?? 0);
     const m = muscleOf(s.exerciseId);
     acc.set(m.primary, (acc.get(m.primary) ?? 0) + v * weights.primary);
     if (m.secondary[0]) {
