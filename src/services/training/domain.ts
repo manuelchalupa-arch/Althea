@@ -26,6 +26,7 @@ export type SetType =
   | 'PYRAMID_DESCENDING'
   | 'PYRAMID_FULL'
   | 'DROP_SET'
+  | 'NEGATIVE' // repeticiones excéntricas / negativas (temporalmente restauradas en forma simple)
   | 'CUSTOM';
 
 export type SessionEventType =

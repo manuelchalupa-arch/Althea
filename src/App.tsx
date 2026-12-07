@@ -15,6 +15,7 @@ import {
 import { MeanderFrieze } from '@/components/brand/MeanderFrieze';
 import { AppHeader, TempleBackdrop } from '@/components/brand/temple';
 import AppNav from '@/components/layout/AppNav';
+import RestRouteGuard from '@/components/navigation/RestRouteGuard';
 import { accentSectionForPath } from '@/components/navigation/sections';
 import { RequiredActionGate } from '@/components/notifications/RequiredActionGate';
 import UpdateConfirmDialog from '@/components/pwa/UpdateConfirmDialog';
@@ -844,6 +845,7 @@ export default function App() {
   return (
     <ErrorBoundary componentName="App">
       <BrowserRouter>
+        <RestRouteGuard />
         <Layout />
       </BrowserRouter>
       {splashVisible && <SplashScreen onComplete={handleSplashComplete} />}

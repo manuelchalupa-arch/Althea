@@ -1265,7 +1265,8 @@ export default function Entrenar() {
     obs?: string,
     loadText?: string,
     modeR?: boolean,
-    durSec?: number
+    durSec?: number,
+    setTypeOverride?: import('@/services/training/domain').SetType // p. ej. NEGATIVE
   ): Promise<boolean> => {
     if (!cur || !session) {
       return false;
@@ -1297,7 +1298,8 @@ export default function Entrenar() {
     // Tipo de serie de ESTA serie: el plan por serie es la fuente de verdad;
     // si no lo define, se usa el tipo planificado del ejercicio en la rutina.
     // Nunca se sobrescribe a NORMAL un plan de pirámide/descenso.
-    const setType = cur.plannedSetValues?.[setIdx]?.setType ?? resolveSetType(cur.seriesType);
+    const setType =
+      setTypeOverride ?? cur.plannedSetValues?.[setIdx]?.setType ?? resolveSetType(cur.seriesType);
     // Peso vacío → null real. Nunca ""→0 ni Number("")→0.
     const weightOrNull = w === undefined ? null : w;
     // P1: modalidad canónica; históricos sin modalidad se tratan como WEIGHT_REPS.
@@ -1811,7 +1813,16 @@ export default function Entrenar() {
     ]
   );
 
-  const restLocked = restSec > 0;
+  const restLocked = restSec > 0 || restBetweenExSec > 0;
+  // Publica el bloqueo al nav + router + acciones de sesión (rest lock).
+  useEffect(() => {
+    void import('@/services/training/restLock').then(({ setRestLocked }) => {
+      setRestLocked(restLocked);
+    });
+    return () => {
+      void import('@/services/training/restLock').then(({ setRestLocked }) => setRestLocked(false));
+    };
+  }, [restLocked]);
   const handleSkipWithReason = () => {
     if (restLocked) {
       return;
@@ -1820,6 +1831,9 @@ export default function Entrenar() {
   };
 
   const confirmSkip = async () => {
+    if (restLocked) {
+      return;
+    }
     if (!cur || !session) {
       return;
     }
@@ -1970,6 +1984,9 @@ export default function Entrenar() {
 
   // IN_PROGRESS -> COMPLETING: calcula resumen, detecta pendientes, % muscular, alertas, progreso
   const openFinishModal = async () => {
+    if (restLocked) {
+      return;
+    }
     if (exs.length === 0) {
       return;
     }
@@ -2148,6 +2165,9 @@ export default function Entrenar() {
     pendingComment?: string;
     surveyComment?: string;
   }) => {
+    if (restLocked) {
+      return;
+    }
     if (isSaving || finishingRef.current) {
       return;
     }
@@ -2456,6 +2476,9 @@ export default function Entrenar() {
   // Cierre anticipado: guarda lo realizado, marca lo restante como no
   // realizado y deja la sesión PARTIAL. No muestra el cuestionario completo.
   const confirmEarlyFinish = async () => {
+    if (restLocked) {
+      return;
+    }
     setShowEarlyFinish(false);
     setFinishSurvey(prev => ({ ...prev, comment: earlyFinishComment }));
     await confirmFinish({
@@ -2540,10 +2563,16 @@ export default function Entrenar() {
   };
 
   const localAbandonResume = async () => {
+    if (restLocked) {
+      return;
+    }
     setShowAbandon(true);
   };
 
   const confirmAbandon = async () => {
+    if (restLocked) {
+      return;
+    }
     if (!abandonReason.trim()) {
       setFinishError('Indicá el motivo del abandono.');
       return;
@@ -2563,12 +2592,18 @@ export default function Entrenar() {
   };
 
   const openCancelModal = () => {
+    if (restLocked) {
+      return;
+    }
     setCancelReason('');
     setCancelComment('');
     setShowCancel(true);
   };
 
   const confirmCancel = async () => {
+    if (restLocked) {
+      return;
+    }
     if (!cancelReason.trim()) {
       setFinishError('Indicá el motivo de la cancelación.');
       return;
@@ -2719,6 +2754,9 @@ export default function Entrenar() {
     reason: string,
     comment?: string
   ): Promise<void> {
+    if (restLocked) {
+      return;
+    }
     const store = await import('@/services/training/sessionStore');
     let staleId: string | null = session?.sessionId || sessionId || null;
     if (!staleId) {
@@ -2872,6 +2910,9 @@ export default function Entrenar() {
   // Siempre abre el modal (aunque falle la red o no haya `cur`): las opciones
   // propias/compartidas se suman y en modo offline queda el botón de crear.
   const openAddExtra = async () => {
+    if (restLocked) {
+      return;
+    }
     setAddExReason('');
     setAddExComment('');
     const muscleMap: Record<string, string> = {
@@ -2925,6 +2966,9 @@ export default function Entrenar() {
   };
 
   const confirmAddExtra = async (opt: Gym.Exercise) => {
+    if (restLocked) {
+      return;
+    }
     if (!session) {
       return;
     }
@@ -3106,6 +3150,7 @@ export default function Entrenar() {
               {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
                 <button
                   onClick={localAbandonResume}
+                  disabled={restLocked}
                   className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
                 >
                   Abandonar
@@ -3118,7 +3163,9 @@ export default function Entrenar() {
               <button
                 type="button"
                 aria-label="Cancelar sesión"
+                disabled={restLocked}
                 onClick={openCancelModal}
+
                 className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
               >
                 Cancelar sesión
@@ -3126,6 +3173,7 @@ export default function Entrenar() {
               <button
                 type="button"
                 aria-label="Finalizar sesión anticipadamente"
+                disabled={restLocked}
                 onClick={() => {
                   setEarlyFinishComment('');
                   setShowEarlyFinish(true);
@@ -3196,7 +3244,9 @@ export default function Entrenar() {
           <button
             type="button"
             aria-label="Cancelar sesión"
+            disabled={restLocked}
             onClick={openCancelModal}
+
             className="px-4 py-2 rounded bg-surface-container border border-outline-variant text-on-surface min-h-[48px] w-full font-label-caps text-[10px] uppercase font-bold"
           >
             Cancelar sesión
@@ -3204,6 +3254,7 @@ export default function Entrenar() {
           <button
             type="button"
             aria-label="Abandonar sesión"
+            disabled={restLocked}
             onClick={() => {
               setAbandonReason('');
               setAbandonComment('');
@@ -3216,6 +3267,7 @@ export default function Entrenar() {
           <button
             type="button"
             aria-label="Finalizar sesión anticipadamente"
+            disabled={restLocked}
             onClick={() => {
               setEarlyFinishComment('');
               setShowEarlyFinish(true);
@@ -3542,6 +3594,7 @@ export default function Entrenar() {
               {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
                 <button
                   onClick={localAbandonResume}
+                  disabled={restLocked}
                   className="flex-1 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[11px] uppercase text-on-surface-variant"
                 >
                   Abandonar
@@ -3818,8 +3871,8 @@ export default function Entrenar() {
                   rpe: cur.rpe,
                   notes: cur.notes,
                 }}
-                onComplete={(si, w, r, neg, obs, loadText, modeR, durSec) =>
-                  handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec)
+                onComplete={(si, w, r, neg, obs, loadText, modeR, durSec, setType) =>
+                  handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec, setType)
                 }
                 onSkipSet={si => skipSetRow(si)}
                 onAddSet={addSetRow}
@@ -3833,6 +3886,7 @@ export default function Entrenar() {
               <div className="px-3 pb-3 flex gap-2">
                 {/* Móvil: secundario; modificar vive en la tabla de series. */}
                 <button
+                  disabled={restLocked}
                   onClick={openAddExtra}
                   className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
                 >
@@ -4042,13 +4096,16 @@ export default function Entrenar() {
             <div className="flex gap-2">
               <button
                 aria-label="Cancelar sesión"
+                disabled={restLocked}
                 onClick={openCancelModal}
+
                 className="flex-1 min-h-[44px] rounded bg-surface-container border border-outline-variant text-on-surface-variant font-label-caps text-[10px] uppercase"
               >
                 Cancelar sesión
               </button>
               <button
                 aria-label="Abandonar sesión"
+                disabled={restLocked}
                 onClick={() => {
                   setAbandonReason('');
                   setAbandonComment('');
@@ -4061,6 +4118,7 @@ export default function Entrenar() {
             </div>
             <button
               aria-label="Finalizar sesión anticipadamente"
+              disabled={restLocked}
               onClick={() => {
                 setEarlyFinishComment('');
                 setShowEarlyFinish(true);
@@ -4105,6 +4163,7 @@ export default function Entrenar() {
                   </div>
                 </button>
                 <button
+                  disabled={restLocked}
                   onClick={openFinishModal}
                   aria-label="Finalizar entrenamiento"
                   className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
@@ -4127,6 +4186,7 @@ export default function Entrenar() {
                   </div>
                 </button>
                 <button
+                  disabled={restLocked}
                   onClick={openFinishModal}
                   aria-label="Finalizar entrenamiento"
                   className="flex items-center gap-1.5 px-4 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
@@ -4146,6 +4206,7 @@ export default function Entrenar() {
                   </div>
                 </div>
                 <button
+                  disabled={restLocked}
                   onClick={openFinishModal}
                   aria-label="Finalizar entrenamiento"
                   className="flex items-center gap-1.5 px-5 py-2.5 min-h-[48px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest shrink-0"
@@ -4194,6 +4255,7 @@ export default function Entrenar() {
               {!['ABANDONED', 'CANCELLED'].includes(resumeBanner.status) && (
                 <button
                   onClick={localAbandonResume}
+                  disabled={restLocked}
                   className="flex-1 min-h-[48px] py-2 rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
                 >
                   Abandonar
@@ -4221,7 +4283,9 @@ export default function Entrenar() {
               <div className="flex items-center gap-2.5">
                 <button
                   aria-label="Cancelar sesión"
+                  disabled={restLocked}
                   onClick={openCancelModal}
+
                   className="flex items-center gap-1.5 min-h-[48px] px-3 py-1.5 rounded bg-surface-container border border-outline-variant text-on-surface-variant hover:text-secondary hover:border-secondary/40 font-label-md text-[14px] transition-colors"
                 >
                   <SemanticIcon name="swap_horiz" size={18} className="text-[18px]" />
@@ -4229,6 +4293,7 @@ export default function Entrenar() {
                 </button>
                 <button
                   aria-label="Abandonar sesión"
+                  disabled={restLocked}
                   onClick={() => {
                     setAbandonReason('');
                     setAbandonComment('');
@@ -4241,6 +4306,7 @@ export default function Entrenar() {
                 </button>
                 <button
                   aria-label="Finalizar sesión anticipadamente"
+                  disabled={restLocked}
                   onClick={() => {
                     setEarlyFinishComment('');
                     setShowEarlyFinish(true);
@@ -4553,8 +4619,8 @@ export default function Entrenar() {
                       rpe: cur.rpe,
                       notes: cur.notes,
                     }}
-                    onComplete={(si, w, r, neg, obs, loadText, modeR, durSec) =>
-                      handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec)
+                    onComplete={(si, w, r, neg, obs, loadText, modeR, durSec, setType) =>
+                      handleSetDone(si, w, r, neg, obs, loadText, modeR, durSec, setType)
                     }
                     onSkipSet={si => skipSetRow(si)}
                     onAddSet={addSetRow}
@@ -4578,6 +4644,7 @@ export default function Entrenar() {
                     {showMore && (
                       <>
                         <button
+                          disabled={restLocked}
                           onClick={() => {
                             setMod({
                               weight: cur.weight ?? 0,
@@ -4592,6 +4659,7 @@ export default function Entrenar() {
                           Modificar
                         </button>
                         <button
+                          disabled={restLocked}
                           onClick={openAddExtra}
                           className="flex-1 py-2 min-h-[48px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant transition-colors hover:border-secondary/40"
                         >
@@ -4932,6 +5000,7 @@ export default function Entrenar() {
                 </div>
               </div>
               <button
+                disabled={restLocked}
                 onClick={openFinishModal}
                 aria-label="Finalizar entrenamiento"
                 className="w-full min-h-[48px] py-2 px-3 rounded bg-primary hover:bg-primary-fixed text-on-primary font-label-caps text-[10px] uppercase font-bold tracking-widest transition-all active:scale-[0.98] shadow-sm"

@@ -1,3 +1,4 @@
+import type { SetType } from '@/services/training/domain';
 import { formatLoad, fromKg, parseLoad, roundLoad, toKg } from '@/services/training/loadModel';
 import { toDateKey } from '@/utils/dates';
 import { exercisePurpose } from '@/utils/stretching';
@@ -51,6 +52,7 @@ export default function ExerciseSeriesTable({
     targetDurationSec?: number;
   }>;
   planMeta?: { restSec?: number; tempo?: string; rir?: number; rpe?: number; notes?: string };
+  /** Segundo arg `durSec`, octavo `setTypeOverride`, `NEGATIVE` disponible. */
   onComplete: (
     idx: number,
     w: number | null,
@@ -59,7 +61,8 @@ export default function ExerciseSeriesTable({
     obs?: string,
     loadText?: string,
     modeR?: boolean,
-    durSec?: number
+    durSec?: number,
+    setTypeOverride?: SetType
   ) => void | boolean | Promise<void | boolean>;
   onSkipSet?: (idx: number) => void;
   onAddSet?: () => void;
@@ -100,6 +103,8 @@ export default function ExerciseSeriesTable({
   });
   // Texto tipeado por fila (visible mientras se escribe; al salir se re-normaliza).
   const [weightText, setWeightText] = useState<Record<number, string>>({});
+  // Tipo de serie por serie (incluye NEGATIVE: repeticiones excéntricas / negativas).
+  const [setTypeBySet, setSetTypeBySet] = useState<Record<number, SetType>>({});
   // DURATION: segundos reales por serie (prefill con el objetivo; editable).
   const [durations, setDurations] = useState<Record<number, number>>({});
   // Aviso por fila: carga sin equivalencia kg (no se inventa, no se guarda).
@@ -361,6 +366,7 @@ export default function ExerciseSeriesTable({
     setLoadHint({});
     setLoadOriginal({});
     setOkSets({});
+    setSetTypeBySet({});
   }, [exerciseId]);
 
   // Semilla POR SERIE desde lo ya confirmado en BD (observation de cada SetRecord).
@@ -575,14 +581,46 @@ export default function ExerciseSeriesTable({
                       className={`py-2 px-1 align-middle font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? (yellowTone ? 'text-[var(--althea-stretch)] font-bold' : 'text-secondary font-bold') : 'text-outline'}`}
                     >
                       {roman}
-                      {planFor.setType && planFor.setType !== 'NORMAL' && (
-                        <span
-                          className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
-                          title={`Tipo de serie: ${planFor.setType}`}
-                        >
-                          {String(planFor.setType).replace(/_/g, ' ')}
-                        </span>
-                      )}
+                      {/* Tipo de serie; NEGATIVE = repeticiones excéntricas / negativas. */}
+                      {(() => {
+                        const currentType = (setTypeBySet[si] ??
+                          planFor.setType ??
+                          'NORMAL') as SetType;
+                        const typeDisabled = isDone || isSkipped || restLocked;
+                        if (typeDisabled) {
+                          return currentType !== 'NORMAL' ? (
+                            <span
+                              className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
+                              title={`Tipo de serie: ${currentType}`}
+                            >
+                              {String(currentType).replace(/_/g, ' ')}
+                            </span>
+                          ) : null;
+                        }
+                        return (
+                          <select
+                            value={currentType}
+                            onChange={e =>
+                              setSetTypeBySet(prev => ({
+                                ...prev,
+                                [si]: e.target.value as SetType,
+                              }))
+                            }
+                            aria-label={`tipo serie ${si + 1}`}
+                            className="mt-0.5 max-w-[72px] bg-surface border border-outline-variant rounded p-0.5 text-[8px] uppercase text-on-surface"
+                          >
+                            <option value="NORMAL">Normal</option>
+                            <option value="ASCENDING">Ascendente</option>
+                            <option value="DESCENDING">Descendente</option>
+                            <option value="PYRAMID_ASCENDING">Piramidal ascendente</option>
+                            <option value="PYRAMID_DESCENDING">Piramidal descendente</option>
+                            <option value="PYRAMID_FULL">Piramidal completa</option>
+                            <option value="DROP_SET">Drop set</option>
+                            <option value="NEGATIVE">Excéntricas / negativas</option>
+                            <option value="CUSTOM">Otra</option>
+                          </select>
+                        );
+                      })()}
                     </td>
                     {!isDuration && !isRepsOnly && (
                       <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
@@ -777,6 +815,9 @@ export default function ExerciseSeriesTable({
                               const durSec = isDuration
                                 ? Math.max(0, Math.round(durations[si] ?? targetSecFor(si)))
                                 : undefined;
+                              const serieType = (setTypeBySet[si] ??
+                                planFor.setType ??
+                                'NORMAL') as SetType;
                               const res = await onComplete(
                                 si,
                                 isDuration || isRepsOnly ? null : w,
@@ -786,8 +827,11 @@ export default function ExerciseSeriesTable({
                                 obsDeEstaSerie || undefined,
                                 loadOriginal[si],
                                 !!rModes[si],
-                                // 8º arg solo en DURATION (no cambia la forma histórica).
-                                ...(isDuration ? [durSec ?? 0] : [])
+                                // 8º arg solo en DURATION; 9º tipo NEGATIVE; sin cambio si NORMAL.
+                                ...(isDuration ? [durSec ?? 0] : []),
+                                ...(serieType === 'NORMAL'
+                                  ? []
+                                  : [...(isDuration ? [] : [undefined]), serieType])
                               );
                               // Color de éxito SOLO si el guardado confirmó (false = no guardó).
                               if (res !== false) {

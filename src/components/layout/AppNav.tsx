@@ -4,6 +4,7 @@ import { AltheaNav, type AltheaNavEntry } from '@/components/navigation/AltheaNa
 import { accentSectionForPath } from '@/components/navigation/sections';
 import SemanticIcon from '@/components/ui/SemanticIcon';
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession';
+import { useRestLocked } from '@/hooks/useRestLocked';
 import { useVisibleSections } from '@/hooks/useVisibleSections';
 import { db } from '@/services/storage/db';
 import { useEffect, useRef, useState } from 'react';
@@ -62,6 +63,7 @@ export default function AppNav() {
   });
   const { isVisible } = useVisibleSections();
   const { hasActiveSession, status } = useActiveTrainingSession();
+  const restLocked = useRestLocked();
   const { pathname } = useLocation();
   const trainingStarted = hasActiveSession && status !== 'READY';
 
@@ -182,6 +184,14 @@ export default function AppNav() {
       end={entry.id === '/'}
       title={entry.label}
       aria-label={entry.label}
+      aria-disabled={restLocked && entry.id !== '/entrenar' ? true : undefined}
+      onClick={e => {
+        // Mientras el descanso corre, no se cambia de pestaña; se mantiene Entrenar.
+        if (restLocked && entry.id !== '/entrenar') {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       data-section={accentSectionForPath(entry.id)}
       className={({ isActive }) =>
         `${props.className} ${

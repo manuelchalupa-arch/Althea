@@ -53,12 +53,31 @@ async function startSession() {
   return created.sessionId;
 }
 
+/** Requisito rest-lock: no se confirma ninguna serie mientras el rest corre. */
+async function releaseRest() {
+  for (let k = 0; k < 3; k++) {
+    const b = screen.queryByLabelText('Terminar descanso');
+    if (!b) {
+      break;
+    }
+    fireEvent.click(b);
+  }
+  await waitFor(
+    () => expect(screen.queryByLabelText('Terminar descanso')).not.toBeInTheDocument(),
+    {
+      timeout: 10000,
+    }
+  ).catch(() => {});
+}
+
 /** Confirma la única serie de cada ejercicio y responde "No" al dolor. */
 async function confirmAll() {
   for (let i = 0; i < EXERCISES.length; i++) {
+    await releaseRest();
     const confirmBtn = await screen.findByLabelText('Confirmar serie 1', undefined, {
       timeout: 10000,
     });
+    await waitFor(() => expect(confirmBtn).toBeEnabled(), { timeout: 10000 });
     fireEvent.click(confirmBtn);
     const prompt = await screen.findByTestId('pain-prompt', undefined, { timeout: 10000 });
     expect(prompt).toBeInTheDocument();
@@ -70,6 +89,7 @@ async function confirmAll() {
 }
 
 const openFinish = async () => {
+  await releaseRest();
   fireEvent.click(screen.getAllByLabelText('Finalizar entrenamiento')[0]);
 };
 
@@ -103,12 +123,15 @@ describe('Entrenar — finalización', () => {
     await screen.findByLabelText('Ejercicio siguiente', undefined, { timeout: 10000 });
 
     // Solo el primer ejercicio.
+    await releaseRest();
     fireEvent.click(
       await screen.findByLabelText('Confirmar serie 1', undefined, { timeout: 10000 })
     );
     fireEvent.click(await screen.findByLabelText('No sentí dolor', undefined, { timeout: 10000 }));
 
+    await releaseRest();
     fireEvent.click(screen.getByLabelText('Más opciones de la sesión'));
+    await releaseRest();
     fireEvent.click(await screen.findByLabelText('Finalizar sesión anticipadamente'));
     const dialog = await screen.findByRole('dialog', { name: 'Finalizar sesión anticipadamente' });
     const motivo = within(dialog).getByLabelText('Motivo del final de la sesión de entrenamiento');
