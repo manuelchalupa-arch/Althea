@@ -33,7 +33,15 @@ import('@/services/training/migrate')
 // Registrar solo en producción; no afecta sesión/datos (registro ya `.catch`).
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('/sw.js')
+      // Apps ya instaladas: forzar revisión del SW + manifest; si hay build
+      // nuevo, `applyUpdate` (⟳) activa el SW en espera y recarga. No es
+      // despliegue; solo revisa actualizaciones de la app. Silencia errores.
+      .then(reg => {
+        void reg.update().catch(() => {});
+      })
+      .catch(() => {});
   });
 }
 // Pide almacenamiento durable: protege los datos locales (IndexedDB) de ser
