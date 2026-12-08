@@ -107,6 +107,7 @@ export default function Nutricion() {
   const [bottleConfigs, setBottleConfigs] = useState<BottleConfig[]>([]);
   const [hydrationBusy, setHydrationBusy] = useState(false);
   const [hydrationError, setHydrationError] = useState<string | null>(null);
+  const [splashTrigger, setSplashTrigger] = useState(0);
 
   // Carga directa de macros (gramos): una entrada por macro y día.
   const [macroDraft, setMacroDraft] = useState<Record<DirectMacroKey, string>>({
@@ -255,6 +256,7 @@ export default function Nutricion() {
   }, [activeDate, loadHydration]);
 
   const handleAddBottle = async (bottle: { id: string; name?: string; capacityMl: number }) => {
+    setSplashTrigger(k => k + 1);
     setHydrationBusy(true);
     setHydrationError(null);
     try {
@@ -671,7 +673,12 @@ export default function Nutricion() {
             </h2>
           </div>
           <div className="flex justify-center">
-            <HydrationBottle current={hydrationTotalMl} goal={hydrationGoalMl} width={140} />
+            <HydrationBottle
+              current={hydrationTotalMl}
+              goal={hydrationGoalMl}
+              width={140}
+              splashTrigger={splashTrigger}
+            />
           </div>
           <div className="mt-3">
             <HydrationQuickAdd
@@ -1249,7 +1256,12 @@ export default function Nutricion() {
             </h2>
           </div>
           <div className="flex justify-center">
-            <HydrationBottle current={hydrationTotalMl} goal={hydrationGoalMl} width={120} />
+            <HydrationBottle
+              current={hydrationTotalMl}
+              goal={hydrationGoalMl}
+              width={120}
+              splashTrigger={splashTrigger}
+            />
           </div>
           <div className="mt-3">
             <HydrationQuickAdd

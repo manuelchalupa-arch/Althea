@@ -80,7 +80,10 @@ describe('ExerciseSeriesTable — descanso corriendo (restLocked)', () => {
     await screen.findByLabelText('segundos serie 1');
     expect(screen.getByLabelText('segundos serie 1')).toBeEnabled(); // nada hecho; próxima=1
     expect(screen.getByLabelText('segundos serie 2')).toBeDisabled();
-    expect(screen.queryByLabelText('kilogramos serie 1')).toBeNull();
+    // Lastre opcional: sólo la próxima serie lo edita durante el descanso.
+    expect(screen.getByLabelText('kilogramos serie 1')).toBeEnabled();
+    expect(screen.getByLabelText('kilogramos serie 2')).toBeDisabled();
+    expect(screen.getByLabelText('Iniciar cronómetro serie 1')).toBeDisabled();
     expect(screen.queryByLabelText('repeticiones serie 1')).toBeNull();
   });
 });

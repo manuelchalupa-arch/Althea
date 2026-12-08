@@ -46,6 +46,33 @@ describe('createSession — tres modalidades', () => {
     // targetDurationSec no se convierte ni se inventa
   });
 
+  it('DURATION conserva segundos distintos por serie (sin aplanar a uno solo)', async () => {
+    const s = await createSession({
+      routineId: 'r1',
+      plannedDay: 1,
+      actualDay: 1,
+      calendarDate: todayKey(),
+      plannedExercises: [
+        {
+          exId: 'plank',
+          name: 'Plancha',
+          sets: 2,
+          reps: 0,
+          weight: null,
+          measurementMode: 'DURATION',
+          plannedSets: [
+            { order: 1, reps: 0, weight: null, targetDurationSec: 30 },
+            { order: 2, reps: 0, weight: 5, targetDurationSec: 60 },
+          ],
+        },
+      ],
+    });
+    const [se] = await getSessionExercises(s.sessionId);
+    expect(se.plannedSets.map(p => p.targetDurationSec)).toEqual([30, 60]);
+    // Lastre opcional por serie, sin inventar 0.
+    expect(se.plannedSets.map(p => p.weight)).toEqual([null, 5]);
+  });
+
   it('REPS no exige peso; WEIGHT_REPS conserva peso', async () => {
     const s = await createSession({
       routineId: 'r1',
@@ -100,9 +127,10 @@ describe('validateSetRecord — tres modalidades', () => {
     );
     expect(validateSetRecord('WEIGHT_REPS', { ...base, actualReps: 8 })).toBe(false);
   });
-  it('REPS no exige peso', () => {
+  it('REPS no exige peso y admite lastre opcional', () => {
     expect(validateSetRecord('REPS', { ...base, actualReps: 12 })).toBe(true);
-    expect(validateSetRecord('REPS', { ...base, actualReps: 12, actualWeight: 5 })).toBe(false);
+    expect(validateSetRecord('REPS', { ...base, actualReps: 12, actualWeight: 5 })).toBe(true);
+    expect(validateSetRecord('REPS', { ...base, actualReps: 12, actualWeight: -1 })).toBe(false);
   });
   it('DURATION exige segundos reales; no inventa; no exige peso ni reps', () => {
     expect(
@@ -121,6 +149,15 @@ describe('validateSetRecord — tres modalidades', () => {
         finishReason: 'target_reached',
       })
     ).toBe(false);
+    // Lastre opcional (peso corporal con tiempo y kg).
+    expect(
+      validateSetRecord('DURATION', {
+        ...base,
+        actualDurationSec: 45,
+        actualWeight: 8,
+        finishReason: 'target_reached',
+      })
+    ).toBe(true);
   });
 });
 
@@ -180,7 +217,7 @@ describe('confirmSetRecord � DURATION (Etapa 4)', () => {
     expect(saved.actualWeight ?? null).toBeNull();
   });
 
-  it('REPS no acepta peso; WEIGHT_REPS no acepta duraci�n', async () => {
+  it('REPS admite lastre opcional; WEIGHT_REPS no acepta duraci�n', async () => {
     const s = await createSession({
       routineId: 'r1',
       plannedDay: 1,
@@ -210,16 +247,16 @@ describe('confirmSetRecord � DURATION (Etapa 4)', () => {
     const repsEx = exs.find(e => e.measurementMode === 'REPS')!;
     const weightEx = exs.find(e => e.measurementMode === 'WEIGHT_REPS')!;
 
-    await expect(
-      confirmSetRecord({
-        sessionId: s.sessionId,
-        sessionExerciseId: repsEx.sessionExerciseId,
-        exerciseId: repsEx.exerciseId,
-        order: 1,
-        actualReps: 10,
-        actualWeight: 5,
-      } as never)
-    ).rejects.toThrow();
+    // REPS: lastre opcional (peso corporal con kg), válido y persistido.
+    const okRepsLastre = await confirmSetRecord({
+      sessionId: s.sessionId,
+      sessionExerciseId: repsEx.sessionExerciseId,
+      exerciseId: repsEx.exerciseId,
+      order: 1,
+      actualReps: 10,
+      actualWeight: 5,
+    } as never);
+    expect(okRepsLastre.actualWeight).toBe(5);
     await expect(
       confirmSetRecord({
         sessionId: s.sessionId,

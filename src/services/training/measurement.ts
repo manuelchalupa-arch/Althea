@@ -74,6 +74,11 @@ export function validateSetRecord(
   const actualWeight = record.actualWeightKg ?? record.actualWeight ?? undefined;
   const actualReps = record.actualReps;
   const actualDurationSec = record.actualDurationSec;
+  // Lastre opcional (REPS/DURATION): vacío = sin peso; informado = kg finitos >= 0.
+  const optionalWeightOk =
+    actualWeight === undefined ||
+    actualWeight === null ||
+    (typeof actualWeight === 'number' && Number.isFinite(actualWeight) && actualWeight >= 0);
 
   switch (mode) {
     case 'WEIGHT_REPS':
@@ -89,14 +94,14 @@ export function validateSetRecord(
       return (
         Number.isInteger(actualReps) &&
         (actualReps ?? 0) > 0 &&
-        (actualWeight === undefined || actualWeight === null) &&
+        optionalWeightOk &&
         actualDurationSec === undefined
       );
     case 'DURATION':
       return (
         Number.isFinite(actualDurationSec) &&
         (actualDurationSec ?? -1) >= 0 &&
-        (actualWeight === undefined || actualWeight === null) &&
+        optionalWeightOk &&
         (actualReps === undefined || actualReps === null) &&
         (record.finishReason === 'target_reached' || record.finishReason === 'finished_early')
       );

@@ -60,6 +60,7 @@ type UnifiedLog = {
   exerciseId: string;
   weight: number;
   reps: number;
+  durationSec?: number;
   createdAt: string;
   sessionId?: string;
   setNumber?: number;
@@ -671,6 +672,7 @@ export default function Progresos() {
     volume: Number(l.weight) * Number(l.reps),
     externalKg: Number(l.weight) > 0 ? Number(l.weight) : null,
     reps: Number(l.reps) > 0 ? Number(l.reps) : 0,
+    durationSec: Number(l.durationSec) > 0 ? Number(l.durationSec) : 0,
     sessionId: l.sessionId,
   });
 
@@ -822,6 +824,7 @@ export default function Progresos() {
       volume: r.volume,
       externalKg: r.externalKg ?? null,
       reps: r.reps,
+      durationSec: r.durationSec,
     }));
     return buildRegionContributions(items, muscleOf, nameOf, {}, windowSports);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -836,6 +839,7 @@ export default function Progresos() {
       volume: r.volume,
       externalKg: r.externalKg ?? null,
       reps: r.reps,
+      durationSec: r.durationSec,
     }));
     return buildRegionContributions(items, muscleOf, nameOf, {}, prevSports);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1418,7 +1422,14 @@ function AtlasSummary({
   hasPrior,
   windowLabel,
 }: {
-  totals: { sets: number; reps: number; volume: number; exercises: number; days: number };
+  totals: {
+    sets: number;
+    reps: number;
+    volume: number;
+    durationSec?: number;
+    exercises: number;
+    days: number;
+  };
   volumeDeltaPct: number | null;
   hasPrior: boolean;
   windowLabel: string;
@@ -1438,6 +1449,11 @@ function AtlasSummary({
         : hasPrior
           ? 'Sin volumen previo comparable'
           : 'Sin período previo con datos',
+    ],
+    [
+      'Tiempo',
+      (totals.durationSec ?? 0) > 0 ? fmtMin(totals.durationSec ?? 0) : '0 min',
+      'Trabajo cronometrado (DURATION)',
     ],
   ];
   return (
@@ -1475,7 +1491,14 @@ function AtlasSection(props: {
   onRoutine: (id: string) => void;
   routineSel: string;
   compliance: import('@/services/training/routineCompliance').RoutineCompliance | null;
-  totals: { sets: number; reps: number; volume: number; exercises: number; days: number };
+  totals: {
+    sets: number;
+    reps: number;
+    volume: number;
+    durationSec?: number;
+    exercises: number;
+    days: number;
+  };
   volumeDeltaPct: number | null;
   hasPrior: boolean;
   vista: 'front' | 'back';

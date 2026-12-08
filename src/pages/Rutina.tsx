@@ -182,7 +182,12 @@ function getMethodDefaults(cycle: CycleConfig) {
   };
 }
 
-type RutinaSeriesPlan = { reps: number; weight: number | null };
+type RutinaSeriesPlan = {
+  reps: number;
+  weight: number | null;
+  /** DURATION: segundos objetivo de ESTA serie. */
+  targetDurationSec?: number;
+};
 type RutinaDayExercise = {
   id: string;
   exId: string;
@@ -498,6 +503,9 @@ export default function RutinaPage() {
       : Array.from({ length: Math.max(1, it.sets || 1) }, () => ({
           reps: it.reps ?? 0,
           weight: it.weight ?? null,
+          ...(it.targetDurationSec !== undefined
+            ? { targetDurationSec: it.targetDurationSec }
+            : {}),
         }));
 
   const writeSeries = (dayN: number, idx: number, rows: RutinaSeriesPlan[]) => {
@@ -513,6 +521,9 @@ export default function RutinaPage() {
         sets: clean.length,
         reps: clean[0].reps,
         weight: clean[0].weight,
+        ...(clean[0].targetDurationSec !== undefined
+          ? { targetDurationSec: clean[0].targetDurationSec }
+          : {}),
         series: clean,
       };
       return { ...r, dayExercises: { ...r.dayExercises, [dayN]: a } };
@@ -546,6 +557,14 @@ export default function RutinaPage() {
       {
         reps: rows[rows.length - 1]?.reps ?? ex.reps,
         weight: rows[rows.length - 1]?.weight ?? ex.weight ?? null,
+        ...(ex.measurementMode === 'DURATION'
+          ? {
+              targetDurationSec:
+                rows[rows.length - 1]?.targetDurationSec ??
+                ex.targetDurationSec ??
+                DEFAULT_TARGET_DURATION_SEC,
+            }
+          : {}),
       },
     ]);
   };
@@ -605,7 +624,13 @@ export default function RutinaPage() {
       if (!cur) {
         return r;
       }
-      a[idx] = { ...cur, targetDurationSec: sec };
+      a[idx] = {
+        ...cur,
+        targetDurationSec: sec,
+        series: Array.isArray(cur.series)
+          ? cur.series.map(s => ({ ...s, targetDurationSec: sec }))
+          : cur.series,
+      };
       return { ...r, dayExercises: { ...r.dayExercises, [dayN]: a } };
     });
   };
@@ -763,14 +788,19 @@ export default function RutinaPage() {
         ...(mode === 'DURATION'
           ? {
               targetDurationSec: d.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC,
-              weight: null,
+              weight: d.weight ?? null,
+              series: Array.from({ length: d.sets }, () => ({
+                reps: 0,
+                weight: d.weight ?? null,
+                targetDurationSec: d.targetDurationSec ?? DEFAULT_TARGET_DURATION_SEC,
+              })),
             }
           : {
               reps: d.reps ?? 1,
-              weight: mode === 'REPS' ? null : d.weight,
+              weight: d.weight ?? null,
               series: Array.from({ length: d.sets }, () => ({
                 reps: d.reps ?? 1,
-                weight: mode === 'REPS' ? null : d.weight,
+                weight: d.weight ?? null,
               })),
             }),
       };
@@ -2228,15 +2258,22 @@ export default function RutinaPage() {
                     sets: d.sets,
                     measurementMode: mode,
                     ...(durationSec !== undefined ? { targetDurationSec: durationSec } : {}),
-                    // DURATION: sin repeticiones ni peso (no se inventan).
+                    // DURATION: sin repeticiones; peso = lastre opcional.
                     ...(mode === 'DURATION'
-                      ? { weight: null }
+                      ? {
+                          weight: d.weight ?? null,
+                          series: Array.from({ length: d.sets }, () => ({
+                            reps: 0,
+                            weight: d.weight ?? null,
+                            targetDurationSec: durationSec,
+                          })),
+                        }
                       : {
                           reps: d.reps,
-                          weight: mode === 'REPS' ? null : d.weight,
+                          weight: d.weight ?? null,
                           series: Array.from({ length: d.sets }, () => ({
                             reps: d.reps,
-                            weight: mode === 'REPS' ? null : d.weight,
+                            weight: d.weight ?? null,
                           })),
                         }),
                     gifUrl,
@@ -2270,15 +2307,22 @@ export default function RutinaPage() {
                     sets: d.sets,
                     measurementMode: mode,
                     ...(durationSec !== undefined ? { targetDurationSec: durationSec } : {}),
-                    // DURATION: sin repeticiones ni peso (no se inventan).
+                    // DURATION: sin repeticiones; peso = lastre opcional.
                     ...(mode === 'DURATION'
-                      ? { weight: null }
+                      ? {
+                          weight: d.weight ?? null,
+                          series: Array.from({ length: d.sets }, () => ({
+                            reps: 0,
+                            weight: d.weight ?? null,
+                            targetDurationSec: durationSec,
+                          })),
+                        }
                       : {
                           reps: d.reps,
-                          weight: mode === 'REPS' ? null : d.weight,
+                          weight: d.weight ?? null,
                           series: Array.from({ length: d.sets }, () => ({
                             reps: d.reps,
-                            weight: mode === 'REPS' ? null : d.weight,
+                            weight: d.weight ?? null,
                           })),
                         }),
                     gifUrl: i.gifUrl,
@@ -2327,7 +2371,6 @@ export default function RutinaPage() {
                 ?.measurementModes,
             });
           const editIsDuration = editMode === 'DURATION';
-          const editIsRepsOnly = editMode === 'REPS';
           return (
             <div
               className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 althea-modal"
@@ -2350,9 +2393,7 @@ export default function RutinaPage() {
                     <X size={18} />
                   </button>
                 </div>
-                <div
-                  className={`grid gap-2 ${editIsDuration ? 'grid-cols-2' : editIsRepsOnly ? 'grid-cols-2' : 'grid-cols-3'}`}
-                >
+                <div className="grid grid-cols-3 gap-2">
                   <label className="block min-w-0">
                     <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
                       Series
@@ -2381,38 +2422,34 @@ export default function RutinaPage() {
                       />
                     </label>
                   ) : (
-                    <>
-                      <label className="block min-w-0">
-                        <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
-                          Repeticiones
-                        </span>
-                        <input
-                          type="number"
-                          min={0}
-                          value={editIt.reps ?? ''}
-                          onChange={e => setExerciseReps(dayN, idx, e.target.value)}
-                          aria-label="Repeticiones"
-                          className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
-                        />
-                      </label>
-                      {!editIsRepsOnly && (
-                        <label className="block min-w-0">
-                          <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
-                            Peso
-                          </span>
-                          <input
-                            type="number"
-                            step="0.5"
-                            value={editIt.weight ?? ''}
-                            onChange={e => setExerciseWeight(dayN, idx, e.target.value)}
-                            aria-label="Peso"
-                            placeholder="—"
-                            className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
-                          />
-                        </label>
-                      )}
-                    </>
+                    <label className="block min-w-0">
+                      <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
+                        Repeticiones
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={editIt.reps ?? ''}
+                        onChange={e => setExerciseReps(dayN, idx, e.target.value)}
+                        aria-label="Repeticiones"
+                        className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
+                      />
+                    </label>
                   )}
+                  <label className="block min-w-0">
+                    <span className="block font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant mb-1">
+                      Peso (opcional)
+                    </span>
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={editIt.weight ?? ''}
+                      onChange={e => setExerciseWeight(dayN, idx, e.target.value)}
+                      aria-label="Peso"
+                      placeholder="—"
+                      className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg p-2 font-body-md text-sm text-on-surface text-center min-h-[48px]"
+                    />
+                  </label>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block min-w-0">
@@ -2458,7 +2495,7 @@ export default function RutinaPage() {
                   <div className="mt-2 space-y-1.5">
                     <div className="flex items-center gap-1.5 font-label-caps text-[9px] uppercase tracking-wider text-outline">
                       <span className="w-12 shrink-0">Serie</span>
-                      <span className="flex-1">Reps</span>
+                      <span className="flex-1">{editIsDuration ? 'Seg (s)' : 'Reps'}</span>
                       <span className="flex-1">Peso</span>
                       <span className="w-10 shrink-0" aria-hidden="true" />
                     </div>
@@ -2471,12 +2508,30 @@ export default function RutinaPage() {
                           </span>
                           <input
                             type="number"
-                            value={s.reps}
-                            onChange={e =>
-                              patchSeriesRow(dayN, idx, si, { reps: Number(e.target.value) })
+                            value={
+                              editIsDuration
+                                ? (s.targetDurationSec ??
+                                  editIt.targetDurationSec ??
+                                  DEFAULT_TARGET_DURATION_SEC)
+                                : s.reps
                             }
-                            aria-label={`Reps serie ${si + 1} de ${label}`}
-                            placeholder="Reps"
+                            min={editIsDuration ? 1 : undefined}
+                            onChange={e =>
+                              patchSeriesRow(
+                                dayN,
+                                idx,
+                                si,
+                                editIsDuration
+                                  ? { targetDurationSec: Math.max(1, Number(e.target.value) || 1) }
+                                  : { reps: Number(e.target.value) }
+                              )
+                            }
+                            aria-label={
+                              editIsDuration
+                                ? `Segundos serie ${si + 1} de ${label}`
+                                : `Reps serie ${si + 1} de ${label}`
+                            }
+                            placeholder={editIsDuration ? 'Seg' : 'Reps'}
                             className="w-full min-w-0 bg-surface border border-outline-variant rounded-lg px-2 py-2 min-h-[40px] font-label-md text-[11px] font-semibold text-on-surface-variant"
                           />
                           <input

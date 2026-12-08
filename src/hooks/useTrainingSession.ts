@@ -206,6 +206,15 @@ export function useTrainingSession({
           notes: x.notes,
           supersetId: x.supersetId ?? null,
           supersetOrder: x.supersetOrder ?? null,
+          // Plan POR SERIE (reps/peso/segundos) cuando la rutina lo define.
+          plannedSets: x.series?.length
+            ? x.series.map((s, k) => ({
+                order: k + 1,
+                reps: s.reps,
+                weight: s.weight ?? null,
+                targetDurationSec: s.targetDurationSec,
+              }))
+            : undefined,
           // P1: modalidad canónica + duración objetivo (DURATION).
           measurementMode: x.measurementMode,
           targetDurationSec: x.targetDurationSec,

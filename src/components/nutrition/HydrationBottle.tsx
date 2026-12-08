@@ -8,6 +8,8 @@ export interface HydrationBottleProps {
   /** Ancho en px (alto = 2 × ancho). */
   width?: number;
   className?: string;
+  /** Incremento externo que reinicia la animación splash sin alterar hidratación. */
+  splashTrigger?: number;
 }
 
 /* Geometría (viewBox 0 0 100 200): cuello 41–59, hombro, cuerpo 22–78, base en y=190. */
@@ -22,7 +24,13 @@ const RANGE = WATER_BOTTOM - WATER_TOP;
  * menisco y sombra de apoyo. El nivel es proporcional a current/goal y se
  * mueve con transform (no con y/d) para animar suave en GPU.
  */
-export function HydrationBottle({ current, goal, width = 96, className }: HydrationBottleProps) {
+export function HydrationBottle({
+  current,
+  goal,
+  width = 96,
+  className,
+  splashTrigger = 0,
+}: HydrationBottleProps) {
   const uid = useId().replace(/:/g, '');
   const frac = goal > 0 ? Math.max(0, Math.min(current / goal, 1)) : 0;
   const shift = (1 - frac) * RANGE;
@@ -40,42 +48,91 @@ export function HydrationBottle({ current, goal, width = 96, className }: Hydrat
             <path d={BODY} />
           </clipPath>
           <linearGradient id={`water-${uid}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.78 }} />
-            <stop offset="1" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.98 }} />
+            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.82 }} />
+            <stop
+              offset="0.6"
+              style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.95 }}
+            />
+            <stop offset="1" style={{ stopColor: 'var(--c-water-deep)', stopOpacity: 1 }} />
+          </linearGradient>
+          <linearGradient id={`water-back-${uid}`} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.45 }} />
+            <stop offset="1" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.7 }} />
           </linearGradient>
           <linearGradient id={`glass-${uid}`} x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
-            <stop offset="0.16" stopColor="#fff" stopOpacity="0.06" />
-            <stop offset="0.7" stopColor="#fff" stopOpacity="0" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0.32" />
+            <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+            <stop offset="0.14" stopColor="#fff" stopOpacity="0.1" />
+            <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.86" stopColor="#fff" stopOpacity="0.08" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0.38" />
           </linearGradient>
         </defs>
 
-        <ellipse cx="50" cy="193" rx="30" ry="3.4" fill="#000" opacity="0.14" />
+        <ellipse cx="50" cy="193" rx="30" ry="3.4" fill="#000" opacity="0.16" />
 
         <g clipPath={`url(#clip-${uid})`}>
           <path d={BODY} fill="var(--althea-surface-2)" opacity="0.5" />
-          <g className="althea-bottle__water" style={{ transform: `translateY(${shift}px)` }}>
-            <rect x="0" y={WATER_TOP + 1} width="100" height="150" fill={`url(#water-${uid})`} />
-            {/* superficie: elipse (vista levemente desde arriba) + línea de menisco */}
-            <ellipse cx="50" cy={WATER_TOP + 1} rx="29" ry="2.6" fill="#fff" opacity="0.34" />
+          <g
+            className="althea-bottle__water althea-bottle__water-group"
+            style={{ transform: `translateY(${shift}px)` }}
+          >
             <path
-              d={`M21 ${WATER_TOP + 1} Q 50 ${WATER_TOP + 4.4} 79 ${WATER_TOP + 1}`}
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.55"
-              strokeWidth="1"
+              className="althea-bottle__wave-back"
+              d={`M0 ${WATER_TOP + 1} Q 25 ${WATER_TOP - 4}, 50 ${WATER_TOP + 1} T 100 ${WATER_TOP + 1} T 150 ${WATER_TOP + 1} T 200 ${WATER_TOP + 1} V ${WATER_BOTTOM + 20} H 0 Z`}
+              fill={`url(#water-back-${uid})`}
+            />
+            <path
+              className="althea-bottle__wave-front"
+              d={`M0 ${WATER_TOP + 1} Q 25 ${WATER_TOP + 5}, 50 ${WATER_TOP + 1} T 100 ${WATER_TOP + 1} T 150 ${WATER_TOP + 1} T 200 ${WATER_TOP + 1} V ${WATER_BOTTOM + 20} H 0 Z`}
+              fill={`url(#water-${uid})`}
             />
             {/* luz dentro del agua */}
             <rect
               x="27"
-              y={WATER_TOP + 8}
+              y={WATER_TOP + 9}
               width="4"
-              height="90"
+              height="95"
               rx="2"
               fill="#fff"
-              opacity="0.16"
+              opacity="0.18"
             />
+
+            {splashTrigger > 0 && (
+              <g key={splashTrigger} aria-hidden="true">
+                <ellipse
+                  className="althea-bottle__splash-ring"
+                  cx="50"
+                  cy={WATER_TOP + 1}
+                  rx="18"
+                  ry="3"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="38"
+                  cy={WATER_TOP - 3}
+                  r="2.2"
+                  fill="var(--althea-hydration)"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="50"
+                  cy={WATER_TOP - 6}
+                  r="2.8"
+                  fill="#fff"
+                  opacity="0.85"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="62"
+                  cy={WATER_TOP - 3}
+                  r="2"
+                  fill="var(--althea-hydration)"
+                />
+              </g>
+            )}
           </g>
         </g>
 

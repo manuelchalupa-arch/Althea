@@ -1207,10 +1207,16 @@ export default function Entrenar() {
       const planned = cur.plannedSetValues?.[nextIdx];
       const w = planned?.weight ?? cur.weight;
       const r = planned?.reps ?? cur.reps;
+      const dur = planned?.targetDurationSec ?? cur.targetDurationSec;
+      // DURATION se mide en segundos; el lastre (si existe) acompaña, no reemplaza.
+      const detail =
+        cur.measurementMode === 'DURATION'
+          ? `${dur ?? 0} s${w ? ` · ${w} kg` : ''}`
+          : `${r ?? 0} reps${w ? ` · ${w} kg` : ''}`;
       return {
         exerciseName: cur.name,
         setLabel: `Serie ${Math.min(doneCount + 1, total)} de ${total}`,
-        detail: `${w ?? '-'} kg × ${r} reps`,
+        detail,
       };
     }
     return undefined;
@@ -1316,8 +1322,8 @@ export default function Entrenar() {
       modeR: !!modeR,
       ...(mode === 'DURATION'
         ? {
-            // DURATION: segundos reales + por qué terminó; sin peso ni reps.
-            actualWeight: null,
+            // DURATION: segundos reales + por qué terminó; lastre opcional, sin reps.
+            actualWeight: weightOrNull,
             actualDurationSec: Math.max(0, Math.round(durSec ?? 0)),
             finishReason:
               (durSec ?? 0) >=
@@ -1327,8 +1333,8 @@ export default function Entrenar() {
           }
         : {
             actualReps: r,
-            // REPS no lleva peso; WEIGHT_REPS admite peso vacío (null).
-            actualWeight: mode === 'REPS' ? null : weightOrNull,
+            // WEIGHT_REPS y REPS admiten peso vacío (null); REPS puede llevar lastre.
+            actualWeight: weightOrNull,
           }),
     });
     // Serie negativa retirada por el momento (no se registra; el campo `_neg`
@@ -1358,7 +1364,7 @@ export default function Entrenar() {
       order: setIdx,
       plannedReps: planForSet?.reps ?? cur?.reps ?? 0,
       plannedWeight: planForSet?.weight ?? cur?.weight ?? null,
-      actualReps: r,
+      actualReps: mode === 'DURATION' ? undefined : r,
       actualWeight: weightOrNull,
       actualDurationSec: mode === 'DURATION' ? Math.max(0, Math.round(durSec ?? 0)) : undefined,
       status: 'COMPLETED' as const,
@@ -2869,10 +2875,11 @@ export default function Entrenar() {
           supersetId: x.supersetId ?? null,
           supersetOrder: x.supersetOrder ?? null,
           plannedSets: x.series?.length
-            ? x.series.map((s: { reps: number; weight: number | null }, k: number) => ({
+            ? x.series.map((s, k: number) => ({
                 order: k + 1,
                 reps: s.reps,
                 weight: s.weight ?? null,
+                targetDurationSec: s.targetDurationSec,
               }))
             : undefined,
           // P1: modalidad + duración objetivo.

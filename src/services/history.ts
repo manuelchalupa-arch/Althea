@@ -38,6 +38,8 @@ export interface UnifiedSet {
   order: number;
   weight: number;
   reps: number;
+  /** DURATION: segundos reales medidos. Ausente en registros sin duración. */
+  durationSec?: number;
   date: string;
   timestamp: string;
   source: 'official' | 'legacy';
@@ -89,6 +91,7 @@ async function fetchUnifiedSets(exerciseId?: string, includeDemo = false): Promi
     order: Number(r.order ?? 0),
     weight: Number(r.actualWeight ?? 0),
     reps: Number(r.actualReps ?? 0),
+    durationSec: Number(r.actualDurationSec) > 0 ? Number(r.actualDurationSec) : undefined,
     date: toDateKey(String(r.completedAt ?? r.createdAt ?? '')),
     timestamp: String(r.completedAt ?? r.createdAt ?? ''),
     source: 'official' as const,
@@ -108,13 +111,12 @@ async function fetchUnifiedSets(exerciseId?: string, includeDemo = false): Promi
 }
 
 // Lectura unificada: SetRecord oficial + setLogs legacy (solo-lectura). Clave: userId+exerciseId.
-export async function unifiedCompletedSets(
-  exerciseId: string
-): Promise<
+export async function unifiedCompletedSets(exerciseId: string): Promise<
   Array<{
     setNumber: number;
     weight: number;
     reps: number;
+    durationSec?: number;
     completed: boolean;
     createdAt: string;
     sessionId: string;
@@ -125,6 +127,7 @@ export async function unifiedCompletedSets(
     setNumber: s.order,
     weight: s.weight,
     reps: s.reps,
+    durationSec: s.durationSec,
     completed: true,
     createdAt: s.timestamp,
     sessionId: s.sessionId,
@@ -137,6 +140,7 @@ export async function unifiedAllCompletedSets(): Promise<
     exerciseId: string;
     weight: number;
     reps: number;
+    durationSec?: number;
     createdAt: string;
     sessionId: string;
     setNumber: number;
@@ -149,6 +153,7 @@ export async function unifiedAllCompletedSets(): Promise<
       exerciseId: s.exerciseId,
       weight: s.weight,
       reps: s.reps,
+      durationSec: s.durationSec,
       createdAt: s.timestamp,
       sessionId: s.sessionId,
       setNumber: s.order,
@@ -239,9 +244,7 @@ export async function resetTrainingHistory(): Promise<void> {
 }
 
 // Formato unificado para PR service: weight, reps, date, setRecordId.
-export async function unifiedSetsForPR(
-  exerciseId: string
-): Promise<
+export async function unifiedSetsForPR(exerciseId: string): Promise<
   Array<{
     weight: number;
     reps: number;

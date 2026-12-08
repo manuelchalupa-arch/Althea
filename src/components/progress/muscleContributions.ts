@@ -46,6 +46,8 @@ export interface RegionContribution {
   sets: number;
   /** Repeticiones registradas en esas series (sin ponderar). */
   reps: number;
+  /** Segundos de trabajo cronometrado atribuidos a la región (ponderados por rol). */
+  durationSec: number;
   /** Fechas YYYY-MM-DD con actividad en la región. */
   days: string[];
   /** Ejercicios que aportaron, con su carga medida y estimada por separado. */
@@ -72,6 +74,8 @@ export interface ContributionItem {
   /** Carga externa real por serie. `null` = no registrada o peso corporal. */
   externalKg: number | null;
   reps: number;
+  /** DURATION: segundos reales de la serie. */
+  durationSec?: number;
   /** Marca temporal original; permite recuperar la fecha si falta. */
   timestamp?: string;
 }
@@ -205,9 +209,7 @@ function equivalentFor(
 
 export function buildRegionContributions(
   items: ContributionItem[],
-  muscleOf: (
-    exerciseId: string
-  ) => {
+  muscleOf: (exerciseId: string) => {
     primary: { name: string; pct?: number };
     secondary: { name: string; pct?: number }[];
   } | null,
@@ -223,6 +225,7 @@ export function buildRegionContributions(
   const measuredLoadsByRegion = new Map<string, number[]>();
   const setsByRegion = new Map<string, number>();
   const repsByRegion = new Map<string, number>();
+  const durationByRegion = new Map<string, number>();
   const daysByRegion = new Map<string, Set<string>>();
   const byRegionExercise = new Map<string, Map<string, { m: number; e: number }>>();
   const precisionByRegion = new Map<string, AttributionPrecision>();
@@ -283,6 +286,7 @@ export function buildRegionContributions(
     }
 
     const reps = Number(item.reps) > 0 ? Number(item.reps) : 0;
+    const durationSec = Number(item.durationSec) > 0 ? Number(item.durationSec) : 0;
 
     // ── 3. Cargas. `null` NO es 0: se distingue medida, estimada y ausente. ──
     const externalKg = item.externalKg !== null && item.externalKg > 0 ? item.externalKg : null;
@@ -366,8 +370,13 @@ export function buildRegionContributions(
       for (const region of regions) {
         const mPart = round1(volumeMeasuredKg * weight);
         const ePart = round1(volumeEstimatedKg * weight);
+        // Tiempo: misma ponderación por rol que el volumen, en segundos.
+        const timePart = round1(durationSec * weight);
         if (contribution > 0) {
           volumeByRegion.set(region, round1((volumeByRegion.get(region) ?? 0) + contribution));
+        }
+        if (timePart > 0) {
+          durationByRegion.set(region, round1((durationByRegion.get(region) ?? 0) + timePart));
         }
         measuredByRegion.set(region, round1((measuredByRegion.get(region) ?? 0) + mPart));
         estimatedByRegion.set(region, round1((estimatedByRegion.get(region) ?? 0) + ePart));
@@ -436,7 +445,8 @@ export function buildRegionContributions(
       continue;
     }
 
-    if (reps <= 0 && roleTotal === 0) {
+    // Una serie exclusivamente cronometrada es válida aunque no tenga reps ni carga.
+    if (reps <= 0 && roleTotal === 0 && durationSec <= 0) {
       exclusion['sin-repeticiones']++;
     }
 
@@ -531,7 +541,12 @@ export function buildRegionContributions(
   }
 
   const byRegion: Record<string, RegionContribution> = {};
-  const ids = new Set([...volumeByRegion.keys(), ...setsByRegion.keys(), ...sportByRegion.keys()]);
+  const ids = new Set([
+    ...volumeByRegion.keys(),
+    ...setsByRegion.keys(),
+    ...durationByRegion.keys(),
+    ...sportByRegion.keys(),
+  ]);
   let maxVolume = 0;
   for (const region of ids) {
     const exposure = round1(volumeByRegion.get(region) ?? 0);
@@ -553,6 +568,7 @@ export function buildRegionContributions(
     byRegion[region] = {
       sets: setsByRegion.get(region) ?? 0,
       reps: repsByRegion.get(region) ?? 0,
+      durationSec: durationByRegion.get(region) ?? 0,
       days: [...(daysByRegion.get(region) ?? [])].sort((a, b) => a.localeCompare(b)),
       exercises: [...exercises, ...sportLabels],
       volumeMeasuredKg: measuredByRegion.get(region) ?? 0,

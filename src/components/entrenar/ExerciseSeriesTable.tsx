@@ -22,6 +22,28 @@ const kgOrNull = (v: number | null | undefined): number | null => {
   return Math.round(n * 10) / 10;
 };
 
+/** Confetti CSS: posiciones fijas (deterministas) y colores Althea. */
+const CONFETTI = [
+  { x: 6, delay: 0, color: '#34d399', rot: 12 },
+  { x: 14, delay: 120, color: '#fbbf24', rot: 45 },
+  { x: 22, delay: 60, color: '#60a5fa', rot: 90 },
+  { x: 30, delay: 200, color: '#f87171', rot: 20 },
+  { x: 38, delay: 30, color: '#a78bfa', rot: 70 },
+  { x: 46, delay: 160, color: '#34d399', rot: 35 },
+  { x: 54, delay: 90, color: '#fbbf24', rot: 110 },
+  { x: 62, delay: 240, color: '#60a5fa', rot: 55 },
+  { x: 70, delay: 10, color: '#f87171', rot: 80 },
+  { x: 78, delay: 180, color: '#a78bfa', rot: 25 },
+  { x: 86, delay: 70, color: '#34d399', rot: 100 },
+  { x: 94, delay: 140, color: '#fbbf24', rot: 40 },
+  { x: 10, delay: 280, color: '#f87171', rot: 65 },
+  { x: 26, delay: 320, color: '#60a5fa', rot: 15 },
+  { x: 42, delay: 260, color: '#a78bfa', rot: 95 },
+  { x: 58, delay: 300, color: '#34d399', rot: 50 },
+  { x: 74, delay: 220, color: '#fbbf24', rot: 75 },
+  { x: 90, delay: 340, color: '#f87171', rot: 30 },
+];
+
 export default function ExerciseSeriesTable({
   exerciseId,
   today,
@@ -103,10 +125,26 @@ export default function ExerciseSeriesTable({
   });
   // Texto tipeado por fila (visible mientras se escribe; al salir se re-normaliza).
   const [weightText, setWeightText] = useState<Record<number, string>>({});
-  // Tipo de serie por serie (incluye NEGATIVE: repeticiones excéntricas / negativas).
-  const [setTypeBySet, setSetTypeBySet] = useState<Record<number, SetType>>({});
   // DURATION: segundos reales por serie (prefill con el objetivo; editable).
   const [durations, setDurations] = useState<Record<number, number>>({});
+  // Cronómetro: una sola serie corriendo a la vez. Tiempo real, no acumulado.
+  const [timer, setTimer] = useState<{
+    si: number;
+    startedAt: number;
+    targetSec: number;
+  } | null>(null);
+  const [, setTimerTick] = useState(0);
+  const [celebration, setCelebration] = useState<number | null>(null);
+  const celebTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (celebTimerRef.current !== null) {
+        window.clearTimeout(celebTimerRef.current);
+      }
+    },
+    []
+  );
   // Aviso por fila: carga sin equivalencia kg (no se inventa, no se guarda).
   const [loadHint, setLoadHint] = useState<Record<number, string>>({});
   // Valor + unidad originales tipeados con unidad distinta de kg (se preservan).
@@ -170,9 +208,8 @@ export default function ExerciseSeriesTable({
     [plannedSets, plannedReps, plannedWeight]
   );
 
-  // P1: modalidad canónica. DURATION → sin peso ni reps; REPS → sin kilogramos.
+  // P1: modalidad canónica. DURATION se mide en segundos; el peso es lastre opcional.
   const isDuration = measurementMode === 'DURATION';
-  const isRepsOnly = measurementMode === 'REPS';
   const targetSecFor = useCallback(
     (si: number): number => {
       const plan =
@@ -366,7 +403,7 @@ export default function ExerciseSeriesTable({
     setLoadHint({});
     setLoadOriginal({});
     setOkSets({});
-    setSetTypeBySet({});
+    setTimer(null);
   }, [exerciseId]);
 
   // Semilla POR SERIE desde lo ya confirmado en BD (observation de cada SetRecord).
@@ -437,14 +474,6 @@ export default function ExerciseSeriesTable({
     return v === null ? String(kgValue) : String(roundLoad(v));
   };
 
-  if (!loaded) {
-    return (
-      <div className="space-y-3">
-        <div className="h-8 bg-surface-container-low/90 border border-outline-variant rounded-lg animate-pulse" />
-      </div>
-    );
-  }
-
   const romanNumerals = [
     'I',
     'II',
@@ -472,8 +501,128 @@ export default function ExerciseSeriesTable({
     (_, i) => !checks[i] && !(initialSkipped || []).includes(i)
   );
 
+  const fireCelebration = () => {
+    setCelebration(Date.now());
+    if (celebTimerRef.current !== null) {
+      window.clearTimeout(celebTimerRef.current);
+    }
+    celebTimerRef.current = window.setTimeout(() => setCelebration(null), 1800);
+  };
+
+  /**
+   * Confirma UNA serie con los valores actuales. `durOverride` es el tiempo
+   * real medido por el cronómetro; sin él se usa el valor tipeado/planificado.
+   */
+  const confirmSet = async (si: number, durOverride?: number, fromTimer = false) => {
+    if (restLocked) {
+      return;
+    }
+    const w = weights[si] ?? null;
+    const r = reps[si] ?? plannedReps;
+    const durSec = isDuration
+      ? Math.max(0, Math.round(durOverride ?? durations[si] ?? targetSecFor(si)))
+      : undefined;
+    const obsDeEstaSerie = obsBySet[si];
+    setChecks(prev => ({ ...prev, [si]: true }));
+    if (obsDeEstaSerie) {
+      setObsBySet(prev => ({ ...prev, [si]: '' }));
+    }
+    try {
+      const res = await onComplete(
+        si,
+        w,
+        isDuration ? 0 : r,
+        // Serie negativa retirada por el momento.
+        undefined,
+        obsDeEstaSerie || undefined,
+        loadOriginal[si],
+        !!rModes[si],
+        ...(isDuration ? [durSec ?? 0] : [])
+      );
+      if (res === false) {
+        setChecks(prev => ({ ...prev, [si]: false }));
+        return;
+      }
+      setOkSets(prev => ({ ...prev, [si]: true }));
+      if (fromTimer) {
+        fireCelebration();
+      }
+    } catch {
+      // Guardado falló: se libera la fila para reintentar.
+      setChecks(prev => ({ ...prev, [si]: false }));
+    }
+  };
+
+  const timerElapsedSec = timer
+    ? Math.max(0, Math.floor((Date.now() - timer.startedAt) / 1000))
+    : 0;
+  const timerRemainingSec = timer ? Math.max(0, timer.targetSec - timerElapsedSec) : 0;
+
+  useEffect(() => {
+    if (!timer) {
+      return;
+    }
+    const id = window.setInterval(() => setTimerTick(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [timer]);
+
+  // Objetivo alcanzado: se confirma sola y arranca el descanso existente.
+  useEffect(() => {
+    if (!timer || timerRemainingSec > 0) {
+      return;
+    }
+    const { si, targetSec } = timer;
+    setTimer(null);
+    void confirmSet(si, targetSec, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer, timerRemainingSec]);
+
+  const startTimer = (si: number) => {
+    if (restLocked || checks[si] || (initialSkipped || []).includes(si)) {
+      return;
+    }
+    setTimerTick(0);
+    setTimer({ si, startedAt: Date.now(), targetSec: targetSecFor(si) });
+  };
+  const stopTimer = (si: number) => {
+    const elapsed = timer ? Math.max(0, Math.floor((Date.now() - timer.startedAt) / 1000)) : 0;
+    setTimer(null);
+    void confirmSet(si, elapsed, true);
+  };
+
+  if (!loaded) {
+    return (
+      <div className="space-y-3">
+        <div className="h-8 bg-surface-container-low/90 border border-outline-variant rounded-lg animate-pulse" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
+      {celebration !== null && (
+        <div className="althea-celebrate" role="status" aria-live="assertive">
+          <div className="althea-celebrate__flash" aria-hidden="true" />
+          <div className="althea-celebrate__card">
+            <SemanticIcon name="done" size={30} className="text-[30px]" />
+            <strong>¡Tiempo cumplido!</strong>
+            <span>Serie registrada. Viene el descanso.</span>
+          </div>
+          <div className="althea-celebrate__confetti" aria-hidden="true">
+            {CONFETTI.map((c, i) => (
+              <i
+                key={i}
+                style={{
+                  left: `${c.x}%`,
+                  background: c.color,
+                  animationDelay: `${c.delay}ms`,
+                  transform: `rotate(${c.rot}deg)`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
       <div className="rounded bg-surface-container/60 border border-outline-variant/30 p-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1 min-w-0">
           {(() => {
@@ -527,11 +676,9 @@ export default function ExerciseSeriesTable({
           <thead>
             <tr className="border-b border-outline-variant/40 text-outline font-label-caps text-[9px] uppercase tracking-wider">
               <th className="pb-2 px-1 font-semibold w-10">N.º</th>
-              {!isDuration && !isRepsOnly && (
-                <th className="pb-2 px-2 font-semibold text-center">
-                  {loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}
-                </th>
-              )}
+              <th className="pb-2 px-2 font-semibold text-center">
+                {loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}
+              </th>
               <th className="pb-2 px-2 font-semibold text-center">
                 {isDuration ? 'Duración (s)' : 'Repeticiones'}
               </th>
@@ -550,10 +697,13 @@ export default function ExerciseSeriesTable({
               const isDone = !!checks[si];
               const isActive = !isDone && si === nextUncompletedIdx;
               const isSkipped = (initialSkipped || []).includes(si);
+              const isTimerRow = timer?.si === si;
               // Descanso corriendo: sólo se editan reps/peso/duración de la
               // PRÓXIMA serie pendiente; no se confirma ni se omite ni se
-              // modifica otra serie ni otro parámetro.
-              const canEditFields = !isSkipped && (!restLocked || si === nextUncompletedIdx);
+              // modifica otra serie ni otro parámetro. Mientras corre el
+              // cronómetro, la fila queda bloqueada para no cambiar el objetivo.
+              const canEditFields =
+                !isSkipped && !isTimerRow && (!restLocked || si === nextUncompletedIdx);
               const roman = romanNumerals[si] || `${si + 1}`;
               const planFor = getPlannedForIndex(si);
               // Texto visible: lo tipeado (mientras se edita) o el kg almacenado
@@ -581,52 +731,18 @@ export default function ExerciseSeriesTable({
                       className={`py-2 px-1 align-middle font-headline-sm text-[15px] ${isDone ? 'text-primary' : isActive ? (yellowTone ? 'text-[var(--althea-stretch)] font-bold' : 'text-secondary font-bold') : 'text-outline'}`}
                     >
                       {roman}
-                      {/* Tipo de serie; NEGATIVE = repeticiones excéntricas / negativas. */}
-                      {(() => {
-                        const currentType = (setTypeBySet[si] ??
-                          planFor.setType ??
-                          'NORMAL') as SetType;
-                        const typeDisabled = isDone || isSkipped || restLocked;
-                        if (typeDisabled) {
-                          return currentType !== 'NORMAL' ? (
-                            <span
-                              className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
-                              title={`Tipo de serie: ${currentType}`}
-                            >
-                              {String(currentType).replace(/_/g, ' ')}
-                            </span>
-                          ) : null;
-                        }
-                        return (
-                          <select
-                            value={currentType}
-                            onChange={e =>
-                              setSetTypeBySet(prev => ({
-                                ...prev,
-                                [si]: e.target.value as SetType,
-                              }))
-                            }
-                            aria-label={`tipo serie ${si + 1}`}
-                            className="mt-0.5 max-w-[72px] bg-surface border border-outline-variant rounded p-0.5 text-[8px] uppercase text-on-surface"
-                          >
-                            <option value="NORMAL">Normal</option>
-                            <option value="ASCENDING">Ascendente</option>
-                            <option value="DESCENDING">Descendente</option>
-                            <option value="PYRAMID_ASCENDING">Piramidal ascendente</option>
-                            <option value="PYRAMID_DESCENDING">Piramidal descendente</option>
-                            <option value="PYRAMID_FULL">Piramidal completa</option>
-                            <option value="DROP_SET">Drop set</option>
-                            <option value="NEGATIVE">Excéntricas / negativas</option>
-                            <option value="CUSTOM">Otra</option>
-                          </select>
-                        );
-                      })()}
+                      {planFor.setType && planFor.setType !== 'NORMAL' && (
+                        <span
+                          className="block text-[8px] font-label-caps uppercase leading-tight text-secondary/90"
+                          title={`Tipo de serie: ${planFor.setType}`}
+                        >
+                          {String(planFor.setType).replace(/_/g, ' ')}
+                        </span>
+                      )}
                     </td>
-                    {!isDuration && !isRepsOnly && (
-                      <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
-                        {isRepsOnly || isDuration ? '—' : histWeight}
-                      </td>
-                    )}
+                    <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
+                      {histWeight || '—'}
+                    </td>
                     <td className="pt-2 pb-1 px-2 text-center text-[13px] text-on-surface-variant/50">
                       {isDuration
                         ? ((histSource as { durationSec?: number } | null)?.durationSec ?? '—')
@@ -636,114 +752,126 @@ export default function ExerciseSeriesTable({
                     <td className="pt-2 pb-1 px-1" />
                   </tr>
                   <tr className={`${rowTone} border-b border-outline-variant/20`}>
-                    {!isDuration && !isRepsOnly && (
-                      <td className="pt-1 pb-2.5 px-2">
-                        <div className="flex flex-col items-center">
-                          <input
-                            type="text"
-                            value={displayW}
-                            onChange={e => {
-                              const val = e.target.value;
-                              dirtyRef.current.w.add(si);
-                              setWeightText(prev => ({ ...prev, [si]: val }));
-                              if (val.trim() === '') {
-                                setWeights(prev => ({ ...prev, [si]: null }));
-                                setLoadHint(prev => ({ ...prev, [si]: '' }));
-                                setLoadOriginal(prev => {
-                                  const n = { ...prev };
-                                  delete n[si];
-                                  return n;
-                                });
-                                return;
-                              }
-                              const typedUnit = /[a-zA-Z]/.test(val);
-                              let load = parseLoad(val);
-                              if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
-                                load = { value: load.value, unit: 'LB' };
-                              }
-                              const kgValue = toKg(load);
-                              if (kgValue === null) {
-                                setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
-                                return;
-                              }
+                    <td className="pt-1 pb-2.5 px-2">
+                      <div className="flex flex-col items-center">
+                        <input
+                          type="text"
+                          value={displayW}
+                          onChange={e => {
+                            const val = e.target.value;
+                            dirtyRef.current.w.add(si);
+                            setWeightText(prev => ({ ...prev, [si]: val }));
+                            if (val.trim() === '') {
+                              setWeights(prev => ({ ...prev, [si]: null }));
                               setLoadHint(prev => ({ ...prev, [si]: '' }));
                               setLoadOriginal(prev => {
                                 const n = { ...prev };
-                                if (typedUnit && load.unit !== 'KG') {
-                                  n[si] = val.trim();
-                                } else {
-                                  delete n[si];
-                                }
+                                delete n[si];
                                 return n;
                               });
-                              const rounded = roundLoad(kgValue);
-                              if (rounded === 0) {
-                                setWeights(prev => ({ ...prev, [si]: null }));
-                                setWeightText(prev => {
-                                  const n = { ...prev };
-                                  delete n[si];
-                                  return n;
-                                });
-                                return;
+                              return;
+                            }
+                            const typedUnit = /[a-zA-Z]/.test(val);
+                            let load = parseLoad(val);
+                            if (!typedUnit && loadUnit === 'LB' && load.unit === 'KG') {
+                              load = { value: load.value, unit: 'LB' };
+                            }
+                            const kgValue = toKg(load);
+                            if (kgValue === null) {
+                              setLoadHint(prev => ({ ...prev, [si]: formatLoad(load) }));
+                              return;
+                            }
+                            setLoadHint(prev => ({ ...prev, [si]: '' }));
+                            setLoadOriginal(prev => {
+                              const n = { ...prev };
+                              if (typedUnit && load.unit !== 'KG') {
+                                n[si] = val.trim();
+                              } else {
+                                delete n[si];
                               }
-                              setWeights(prev => ({ ...prev, [si]: rounded }));
-                            }}
-                            onBlur={() => {
+                              return n;
+                            });
+                            const rounded = roundLoad(kgValue);
+                            if (rounded === 0) {
+                              setWeights(prev => ({ ...prev, [si]: null }));
                               setWeightText(prev => {
                                 const n = { ...prev };
                                 delete n[si];
                                 return n;
                               });
-                            }}
-                            className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
-                            inputMode="decimal"
-                            aria-label={`kilogramos serie ${si + 1}`}
-                            disabled={!canEditFields}
-                          />
-                          {loadHint[si] && (
-                            <span
-                              className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap"
-                              title="Sin equivalencia en kg: no se guarda como peso"
-                            >
-                              {loadHint[si]}
-                            </span>
-                          )}
-                          {!loadHint[si] && loadOriginal[si] && w !== null && (
-                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                              {loadOriginal[si]} → {w} kg
-                            </span>
-                          )}
-                          {w !== null && w !== planFor.weight && (
-                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                              {planFor.weight === null
-                                ? 'plan sin peso'
-                                : `plan ${planFor.weight}kg`}
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                    )}
+                              return;
+                            }
+                            setWeights(prev => ({ ...prev, [si]: rounded }));
+                          }}
+                          onBlur={() => {
+                            setWeightText(prev => {
+                              const n = { ...prev };
+                              delete n[si];
+                              return n;
+                            });
+                          }}
+                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
+                          inputMode="decimal"
+                          aria-label={`kilogramos serie ${si + 1}`}
+                          disabled={!canEditFields}
+                        />
+                        {loadHint[si] && (
+                          <span
+                            className="mt-0.5 text-[9px] font-label-caps uppercase text-error text-center whitespace-nowrap"
+                            title="Sin equivalencia en kg: no se guarda como peso"
+                          >
+                            {loadHint[si]}
+                          </span>
+                        )}
+                        {!loadHint[si] && loadOriginal[si] && w !== null && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                            {loadOriginal[si]} → {w} kg
+                          </span>
+                        )}
+                        {w !== null && w !== planFor.weight && (
+                          <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                            {planFor.weight === null ? 'plan sin peso' : `plan ${planFor.weight}kg`}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td className="pt-1 pb-2.5 px-2">
                       <div className="flex flex-col items-center">
                         {isDuration ? (
-                          <>
-                            <input
-                              type="number"
-                              min={0}
-                              value={durations[si] ?? targetSecFor(si)}
-                              onChange={e => {
-                                const v = e.target.value;
-                                setDurations({ ...durations, [si]: v === '' ? 0 : Number(v) });
-                              }}
-                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
-                              inputMode="numeric"
-                              aria-label={`segundos serie ${si + 1}`}
-                              disabled={!canEditFields}
-                            />
-                            <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
-                              plan {targetSecFor(si)}s
-                            </span>
-                          </>
+                          isTimerRow ? (
+                            <div
+                              className="flex flex-col items-center py-1"
+                              role="timer"
+                              aria-live="off"
+                            >
+                              <span className="font-mono text-2xl font-bold tabular-nums text-on-surface">
+                                {Math.floor(timerRemainingSec / 60)}:
+                                {String(timerRemainingSec % 60).padStart(2, '0')}
+                              </span>
+                              <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                                objetivo {timer?.targetSec ?? targetSecFor(si)}s
+                              </span>
+                            </div>
+                          ) : (
+                            <>
+                              <input
+                                type="number"
+                                min={0}
+                                value={durations[si] ?? targetSecFor(si)}
+                                onChange={e => {
+                                  const v = e.target.value;
+                                  setDurations({ ...durations, [si]: v === '' ? 0 : Number(v) });
+                                }}
+                                className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
+                                inputMode="numeric"
+                                aria-label={`segundos serie ${si + 1}`}
+                                disabled={!canEditFields}
+                              />
+                              <span className="mt-0.5 text-[9px] font-label-caps uppercase text-outline whitespace-nowrap">
+                                plan {targetSecFor(si)}s
+                              </span>
+                            </>
+                          )
                         ) : (
                           <>
                             <input
@@ -790,64 +918,41 @@ export default function ExerciseSeriesTable({
                         ) : isSkipped ? (
                           <span className="text-[9px] text-outline">omitida</span>
                         ) : null}
-                        <button
-                          onClick={async e => {
-                            // Descanso corriendo: no se confirma ninguna serie.
-                            if (restLocked) {
-                              return;
-                            }
-                            setChecks({ ...checks, [si]: true });
-                            try {
-                              e.currentTarget.classList.remove('flash-confirm');
-                              void e.currentTarget.offsetWidth;
-                              e.currentTarget.classList.add('flash-confirm');
-                            } catch {
-                              /* noop */
-                            }
-                            const obsDeEstaSerie = obsBySet[si];
-                            // La observación confirmada queda ligada a ESTA serie y el
-                            // borrador se limpia para no arrastrarlo a la siguiente.
-                            if (obsDeEstaSerie) {
-                              setObsBySet(prev => ({ ...prev, [si]: '' }));
-                            }
-                            try {
-                              // P1: DURATION → segundos reales; REPS/DURATION sin peso.
-                              const durSec = isDuration
-                                ? Math.max(0, Math.round(durations[si] ?? targetSecFor(si)))
-                                : undefined;
-                              const serieType = (setTypeBySet[si] ??
-                                planFor.setType ??
-                                'NORMAL') as SetType;
-                              const res = await onComplete(
-                                si,
-                                isDuration || isRepsOnly ? null : w,
-                                isDuration ? 0 : r,
-                                // Serie negativa retirada por el momento.
-                                undefined,
-                                obsDeEstaSerie || undefined,
-                                loadOriginal[si],
-                                !!rModes[si],
-                                // 8º arg solo en DURATION; 9º tipo NEGATIVE; sin cambio si NORMAL.
-                                ...(isDuration ? [durSec ?? 0] : []),
-                                ...(serieType === 'NORMAL'
-                                  ? []
-                                  : [...(isDuration ? [] : [undefined]), serieType])
-                              );
-                              // Color de éxito SOLO si el guardado confirmó (false = no guardó).
-                              if (res !== false) {
-                                setOkSets(prev => ({ ...prev, [si]: true }));
-                              }
-                            } catch {
-                              /* guardado falló: el color no cambia y se puede reintentar */
-                            }
-                          }}
-                          aria-label={`Confirmar serie ${si + 1}`}
-                          title="Registrar serie"
-                          disabled={restLocked}
-                          className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
-                        >
-                          OK
-                        </button>
+                        {isDuration && !isDone && !isSkipped ? (
+                          isTimerRow ? (
+                            <button
+                              type="button"
+                              onClick={() => stopTimer(si)}
+                              disabled={restLocked}
+                              aria-label={`Detener cronómetro serie ${si + 1}`}
+                              className="min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg bg-primary text-on-primary font-label-caps text-[11px] uppercase font-bold shadow-sm disabled:opacity-50"
+                            >
+                              Detener
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => startTimer(si)}
+                              disabled={restLocked || si !== nextUncompletedIdx}
+                              aria-label={`Iniciar cronómetro serie ${si + 1}`}
+                              title="Iniciar cronómetro"
+                              className="min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg border border-secondary/60 bg-surface-container text-secondary font-label-caps text-[11px] uppercase font-bold disabled:opacity-40"
+                            >
+                              ▶ Iniciar
+                            </button>
+                          )
+                        ) : null}
+                        {isTimerRow ? null : (
+                          <button
+                            onClick={() => void confirmSet(si)}
+                            aria-label={`Confirmar serie ${si + 1}`}
+                            title="Registrar serie"
+                            disabled={restLocked}
+                            className={`min-h-[44px] min-w-[44px] px-2 py-2 rounded-lg font-label-caps text-[11px] uppercase font-bold shadow-sm transition-all active:scale-95 disabled:opacity-50 ${okSets[si] ? 'bg-primary text-on-primary' : yellowTone ? `bg-[var(--althea-stretch)] text-black/90 ring-2 ring-[var(--althea-stretch)]/50 ${isActive ? 'shadow-md brightness-110' : ''}` : `bg-secondary text-on-secondary-fixed ring-2 ring-secondary/40 ${isActive ? 'shadow-md brightness-110' : ''}`}`}
+                          >
+                            OK
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

@@ -37,10 +37,12 @@ export interface MuscleDataPoint {
   sets?: number;
   /** Repeticiones registradas atribuidas a la región en el período. */
   reps?: number;
+  /** Segundos de trabajo cronometrado atribuidos a la región en el período. */
+  durationSec?: number;
   /** Fechas YYYY-MM-DD con actividad en la región. */
   days?: string[];
   /** Métrica que colorea el mapa en esta consulta. */
-  metric?: 'volumen' | 'series' | 'reps';
+  metric?: 'volumen' | 'series' | 'reps' | 'tiempo';
   /** Valor de esa métrica para la región (igual a `current`). */
   metricValue?: number;
   /**
@@ -437,6 +439,12 @@ function MuscleDetail({ region, point }: { region: MuscleRegion; point?: MuscleD
             <dt>Repeticiones</dt>
             <dd>{(point!.reps ?? 0).toLocaleString('es-AR')}</dd>
           </div>
+          {(point!.durationSec ?? 0) > 0 && (
+            <div>
+              <dt>Tiempo</dt>
+              <dd>{(point!.durationSec ?? 0).toLocaleString('es-AR')} s</dd>
+            </div>
+          )}
           <div>
             <dt>Días con actividad</dt>
             <dd>{(point!.days ?? []).length}</dd>

@@ -18,8 +18,8 @@ export type DayEx = {
   measurementMode?: 'WEIGHT_REPS' | 'REPS' | 'DURATION';
   /** P1 DURATION: duración objetivo por serie (segundos). */
   targetDurationSec?: number;
-  /** Plan por serie (reps/weight propios de cada serie), si la rutina lo define. */
-  series?: { reps: number; weight: number | null }[];
+  /** Plan por serie (reps/weight/segundos propios de cada serie), si la rutina lo define. */
+  series?: { reps: number; weight: number | null; targetDurationSec?: number }[];
   muscle?: string;
   gifUrl?: string;
   imageDataUrl?: string;

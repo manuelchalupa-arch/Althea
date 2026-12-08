@@ -1,7 +1,12 @@
 import { DEFAULT_CYCLE, type CycleConfig } from '@/utils/cycle';
 import { db } from './db';
 
-export type RoutineSeriesPlan = { reps: number; weight: number | null };
+export type RoutineSeriesPlan = {
+  reps: number;
+  weight: number | null;
+  /** DURATION: segundos objetivo de ESTA serie. */
+  targetDurationSec?: number;
+};
 
 export type RoutineDayExercise = {
   id: string;

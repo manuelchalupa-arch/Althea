@@ -55,6 +55,7 @@ export function WaterBottle({
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [splashKey, setSplashKey] = useState(0);
   // (G) Carga manual de mililitros: cualquier monto, no solo las botellas.
   const [manualMl, setManualMl] = useState('');
 
@@ -104,6 +105,7 @@ export function WaterBottle({
   }, [reload, refreshKey]);
 
   const onComplete = async (bottleId: string) => {
+    setSplashKey(k => k + 1);
     setBusy(true);
     setError(null);
     try {
@@ -181,18 +183,27 @@ export function WaterBottle({
             <path d="M41 20 H59 V38 C59 50 78 54 78 72 V178 Q78 190 66 190 H34 Q22 190 22 178 V72 C22 54 41 50 41 38 Z" />
           </clipPath>
           <linearGradient id="bottleWater" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.78 }} />
-            <stop offset="1" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.98 }} />
+            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.82 }} />
+            <stop
+              offset="0.6"
+              style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.95 }}
+            />
+            <stop offset="1" style={{ stopColor: 'var(--c-water-deep)', stopOpacity: 1 }} />
+          </linearGradient>
+          <linearGradient id="bottleWaterBack" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.45 }} />
+            <stop offset="1" style={{ stopColor: 'var(--althea-hydration)', stopOpacity: 0.7 }} />
           </linearGradient>
           <linearGradient id="bottleGlass" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
-            <stop offset="0.16" stopColor="#fff" stopOpacity="0.06" />
-            <stop offset="0.7" stopColor="#fff" stopOpacity="0" />
-            <stop offset="1" stopColor="#fff" stopOpacity="0.32" />
+            <stop offset="0" stopColor="#fff" stopOpacity="0.55" />
+            <stop offset="0.14" stopColor="#fff" stopOpacity="0.1" />
+            <stop offset="0.5" stopColor="#fff" stopOpacity="0" />
+            <stop offset="0.86" stopColor="#fff" stopOpacity="0.08" />
+            <stop offset="1" stopColor="#fff" stopOpacity="0.38" />
           </linearGradient>
         </defs>
 
-        <ellipse cx="50" cy="193" rx="30" ry="3.4" fill="#000" opacity="0.14" />
+        <ellipse cx="50" cy="193" rx="30" ry="3.4" fill="#000" opacity="0.16" />
 
         <g clipPath="url(#bottleBodyClip)">
           <path
@@ -200,24 +211,56 @@ export function WaterBottle({
             fill="var(--althea-surface-2)"
             opacity="0.5"
           />
-          <g style={{ transform: `translateY(${shift}px)` }}>
-            <rect
-              x="0"
-              y="59"
-              width="100"
-              height="150"
+          <g className="althea-bottle__water-group" style={{ transform: `translateY(${shift}px)` }}>
+            <path
+              className="althea-bottle__wave-back"
+              d="M0 59 Q 25 54, 50 59 T 100 59 T 150 59 T 200 59 V 210 H 0 Z"
+              fill="url(#bottleWaterBack)"
+            />
+            <path
+              className="althea-bottle__wave-front"
+              d="M0 59 Q 25 64, 50 59 T 100 59 T 150 59 T 200 59 V 210 H 0 Z"
               fill="url(#bottleWater)"
               data-testid="water-bottle-fill"
             />
-            <ellipse cx="50" cy="59" rx="29" ry="2.6" fill="#fff" opacity="0.34" />
-            <path
-              d="M21 59 Q 50 62.4 79 59"
-              fill="none"
-              stroke="#fff"
-              strokeOpacity="0.55"
-              strokeWidth="1"
-            />
-            <rect x="27" y="66" width="4" height="90" rx="2" fill="#fff" opacity="0.16" />
+            <rect x="27" y="68" width="4" height="95" rx="2" fill="#fff" opacity="0.18" />
+
+            {splashKey > 0 && (
+              <g key={splashKey} aria-hidden="true">
+                <ellipse
+                  className="althea-bottle__splash-ring"
+                  cx="50"
+                  cy="59"
+                  rx="18"
+                  ry="3"
+                  fill="none"
+                  stroke="#fff"
+                  strokeWidth="1.5"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="38"
+                  cy="55"
+                  r="2.2"
+                  fill="var(--althea-hydration)"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="50"
+                  cy="52"
+                  r="2.8"
+                  fill="#fff"
+                  opacity="0.85"
+                />
+                <circle
+                  className="althea-bottle__splash-droplet"
+                  cx="62"
+                  cy="55"
+                  r="2"
+                  fill="var(--althea-hydration)"
+                />
+              </g>
+            )}
           </g>
         </g>
 
