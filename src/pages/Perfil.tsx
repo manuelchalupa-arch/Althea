@@ -1699,6 +1699,28 @@ export default function Perfil() {
         <DataOwnership />
       </Section>
 
+      {/* Botonera fija debajo de sincronizar: notificaciones + instalación. */}
+      <div
+        role="region"
+        aria-label="Notificaciones e instalación"
+        className="fixed inset-x-0 bottom-0 z-40 border-t border-outline-variant/60 bg-surface-container-low/95 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md"
+      >
+        <div className="mx-auto grid max-w-3xl grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              const permission = await requestPermission();
+              setNotifPerm(permission);
+            }}
+            className="min-h-[48px] rounded-lg bg-primary px-3 font-label-caps text-[10px] font-bold uppercase tracking-widest text-on-primary disabled:opacity-50"
+            disabled={notifPerm === 'granted'}
+          >
+            {notifPerm === 'granted' ? 'Notificaciones activas' : 'Activar notificaciones'}
+          </button>
+          <InstallAppButton />
+        </div>
+      </div>
+
       {/* ═══ CUENTA ═══ */}
       <div className="space-y-2">
         {firebaseReady && email && (
