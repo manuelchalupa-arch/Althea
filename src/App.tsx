@@ -43,6 +43,7 @@ const CrossfitInvitacion = lazy(() => import('@/pages/crossfit/CrossfitInvitacio
 const Progresos = lazy(() => import('@/pages/Progreso'));
 const Coach = lazy(() => import('@/pages/Coach'));
 const Mas = lazy(() => import('@/pages/Mas'));
+const Social = lazy(() => import('@/pages/Social'));
 const Onboarding = lazy(() => import('@/pages/Onboarding'));
 const Biblioteca = lazy(() => import('@/pages/Biblioteca'));
 const Rutina = lazy(() => import('@/pages/Rutina'));
@@ -554,7 +555,7 @@ function Layout() {
           botones. Los overlays (.althea-modal, z-10000) compiten en la raíz. */}
         <div
           data-section={accentSectionForPath(loc.pathname)}
-          className="shell-content app-main-content relative mx-auto max-w-[1440px] min-w-0 px-4 sm:px-5 lg:px-6 xl:px-8 pt-4 transition-[margin-left] duration-200"
+          className="shell-content app-main-content relative mx-auto max-w-[1440px] min-w-0 px-4 sm:px-6 lg:px-8 xl:px-10 pt-4 sm:pt-6 transition-[margin-left] duration-200"
         >
           <Routes>
             <Route
@@ -662,6 +663,14 @@ function Layout() {
               element={
                 <LazyPage>
                   <Mas />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="/social"
+              element={
+                <LazyPage>
+                  <Social />
                 </LazyPage>
               }
             />

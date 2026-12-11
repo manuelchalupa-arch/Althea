@@ -10,11 +10,14 @@ import BrandIcon from '@/components/brand/BrandIcon';
 import GymPaymentCard from '@/components/gym/GymPaymentCard';
 import ScienceTip from '@/components/home/ScienceTip';
 import { WaterBottle } from '@/components/recovery/WaterBottle';
+import { EnergyCard } from '@/components/social/EnergyCard';
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useVisibleSections } from '@/hooks/useVisibleSections';
 import type { TrainingMethodId } from '@/services/ai/trainingMethods';
 import { getMethod } from '@/services/ai/trainingMethodsDB';
+import type { EnergyState } from '@/services/social/energy';
+import { loadEnergyState } from '@/services/social/energyData';
 import type { DiaryEntry } from '@/services/storage/diaryStore';
 import {
   getChangedData,
@@ -422,6 +425,26 @@ export default function Inicio() {
   }, [cycle, weekKeys, overrideDay]);
 
   const [activasHoy, setActivasHoy] = useState<number | null>(null);
+  const [energyState, setEnergyState] = useState<EnergyState | null>(null);
+  const [energyLoading, setEnergyLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    loadEnergyState()
+      .then(state => {
+        if (alive) {
+          setEnergyState(state);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (alive) {
+          setEnergyLoading(false);
+        }
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -1025,6 +1048,8 @@ export default function Inicio() {
             </div>
           </div>
         </AltheaPanel>
+
+        <EnergyCard state={energyState} loading={energyLoading} />
 
         {/* Resumen transversal de datos personales — accesos rápidos a los módulos. */}
         <section

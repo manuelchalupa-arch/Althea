@@ -286,6 +286,8 @@ export interface PostWorkoutSurvey {
   painZone?: string; // zona del dolor (si pain=1)
   painDetail?: string; // descripción del dolor (si pain=1)
   comment?: string; // observación libre
+  /** RPE opcional de la sesión (1-10). Solo ajusta la carga interna. */
+  rpe?: number;
   createdAt: string;
   // Legacy fields (kept for backwards compat reads, not written)
   energy?: number;
@@ -310,6 +312,9 @@ export function validateSurvey(s: Partial<PostWorkoutSurvey>): string[] {
   }
   if (s.pain === 1 && !(s.painZone || '').trim()) {
     errs.push('painZone requerido si hay dolor');
+  }
+  if (s.rpe !== undefined && !range(s.rpe, 1, 10)) {
+    errs.push('rpe 1-10');
   }
   return errs;
 }

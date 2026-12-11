@@ -21,9 +21,16 @@ describe('cfStore — módulo CrossFit', () => {
     await db.open();
   });
 
-  it('abre en v30 con las tablas CrossFit', () => {
-    expect(db.verno).toBe(30);
-    for (const t of ['cfWods', 'cfSchedule', 'cfResults', 'cfMarks', 'cfTimerState']) {
+  it('abre en v31 con las tablas CrossFit y la caché social', () => {
+    expect(db.verno).toBe(31);
+    for (const t of [
+      'cfWods',
+      'cfSchedule',
+      'cfResults',
+      'cfMarks',
+      'cfTimerState',
+      'socialCache',
+    ]) {
       expect(
         db.tables.some(x => x.name === t),
         t

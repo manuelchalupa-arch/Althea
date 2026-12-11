@@ -11,7 +11,8 @@
    The mobile media query below overrides them with Stitch fonts. */
 :root {
   --althea-font-display: 'Barlow Condensed', Impact, sans-serif;
-  --althea-font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --althea-font-ui:
+    'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --althea-font-metric: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --althea-font-classic: 'Barlow Condensed', Impact, sans-serif;
 }
@@ -25,11 +26,11 @@
     --althea-font-classic: 'Barlow Condensed', Impact, sans-serif;
 
     /* ---------- STITCH DENSITY ---------- */
-    --althea-mobile-gutter: 14px;
-    --althea-mobile-gap: 8px;
-    --althea-mobile-card-pad: 10px;
-    --althea-mobile-header-height: 56px;
-    --althea-mobile-nav-height: 64px;
+    --althea-mobile-gutter: 16px;
+    --althea-mobile-gap: 10px;
+    --althea-mobile-card-pad: 14px;
+    --althea-mobile-header-height: 58px;
+    --althea-mobile-nav-height: 68px;
 
     /* La paleta NO se overridea en mobile: móvil hereda los tokens Komi
        (:root / .dark) igual que desktop. Solo viven aquí densidad y layout. */
@@ -54,8 +55,8 @@
     margin-right: auto;
     padding-left: var(--althea-mobile-gutter);
     padding-right: var(--althea-mobile-gutter);
-    padding-top: 8px;
-    padding-bottom: calc(var(--althea-mobile-nav-height) + var(--safe-bottom) + 12px);
+    padding-top: 12px;
+    padding-bottom: calc(var(--althea-mobile-nav-height) + var(--safe-bottom) + 16px);
   }
 
   .althea-panel,
@@ -66,12 +67,93 @@
   }
 
   .althea-section {
-    gap: 8px;
+    gap: 12px;
   }
 
   .althea-panel,
   .althea-panel--compact {
     padding: var(--althea-mobile-card-pad);
+  }
+
+  /* Densidad tipográfica móvil: la escala de escritorio (18px dentro de las
+     tarjetas) fuerza saltos y desbordes en 360–390. En mobile baja un paso,
+     como en la referencia Stitch "Mobile Density". */
+  .shell-content {
+    font-size: 1rem;
+  }
+  .shell-content
+    :is(
+      .althea-level-2,
+      .althea-level-3,
+      .althea-level-4,
+      .althea-panel,
+      .marble-panel,
+      .domain-nutrition,
+      .domain-hydration,
+      .domain-recovery,
+      .domain-training
+    ) {
+    font-size: 1rem;
+  }
+  .shell-content
+    :is(
+      .althea-level-2,
+      .althea-level-3,
+      .althea-level-4,
+      .althea-panel,
+      .marble-panel,
+      .domain-nutrition,
+      .domain-hydration,
+      .domain-recovery,
+      .domain-training
+    )
+    :is(.text-\[9px\], .text-\[10px\], .text-xs) {
+    font-size: 0.6875rem;
+  }
+  .shell-content
+    :is(
+      .althea-level-2,
+      .althea-level-3,
+      .althea-level-4,
+      .althea-panel,
+      .marble-panel,
+      .domain-nutrition,
+      .domain-hydration,
+      .domain-recovery,
+      .domain-training
+    )
+    :is(.text-\[11px\], .text-\[12px\]) {
+    font-size: 0.8125rem;
+  }
+  .shell-content
+    :is(
+      .althea-level-2,
+      .althea-level-3,
+      .althea-level-4,
+      .althea-panel,
+      .marble-panel,
+      .domain-nutrition,
+      .domain-hydration,
+      .domain-recovery,
+      .domain-training
+    )
+    :is(.text-\[13px\], .text-\[14px\], .text-sm, .text-body-sm) {
+    font-size: 0.9375rem;
+  }
+  .shell-content
+    :is(
+      .althea-level-2,
+      .althea-level-3,
+      .althea-level-4,
+      .althea-panel,
+      .marble-panel,
+      .domain-nutrition,
+      .domain-hydration,
+      .domain-recovery,
+      .domain-training
+    )
+    :is(.text-\[15px\], .text-\[16px\], .text-base, .text-body-md) {
+    font-size: 1rem;
   }
 
   .font-metric-mobile {
@@ -92,7 +174,9 @@
 
   /* AppNav es el único contenedor fijo. La navegación interna permanece
      estática para evitar dos barras fixed anidadas y dos áreas seguras. */
-  .app-mobile-nav > div { width: 100%; }
+  .app-mobile-nav > div {
+    width: 100%;
+  }
   .app-mobile-nav .althea-nav--bar {
     position: static;
     inset: auto;
@@ -120,8 +204,8 @@
     flex: 0 0 auto;
     width: calc((100% - 3 * var(--althea-bar-gap)) / 4);
     min-width: 0;
-    padding: 6px 2px;
-    font-size: 0.6875rem;
+    padding: 8px 2px;
+    font-size: 0.75rem;
   }
   .althea-nav--bar .althea-nav-item__label {
     max-width: 100%;
@@ -142,14 +226,20 @@
     color: var(--althea-on-primary);
     border-color: var(--althea-primary);
   }
-  .althea-btn-primary:hover { filter: brightness(0.94); }
+  .althea-btn-primary:hover {
+    filter: brightness(0.94);
+  }
 
-  button[class*="bg-primary"]:not([class*="bg-primary-container"]):not([class*="bg-primary/"]):not([aria-pressed="true"]):not(.is-active) {
+  button[class*='bg-primary']:not([class*='bg-primary-container']):not([class*='bg-primary/']):not(
+      [aria-pressed='true']
+    ):not(.is-active) {
     background: var(--althea-primary) !important;
     color: var(--althea-on-primary) !important;
     border-color: var(--althea-primary) !important;
   }
-  button[class*="bg-secondary"]:not([class*="bg-secondary-container"]):not([class*="bg-secondary/"]):not([aria-pressed="true"]):not(.is-active) {
+  button[class*='bg-secondary']:not([class*='bg-secondary-container']):not(
+      [class*='bg-secondary/']
+    ):not([aria-pressed='true']):not(.is-active) {
     background: var(--c-surface) !important;
     color: var(--c-on-surface) !important;
     border-color: var(--althea-outline-strong) !important;
@@ -160,25 +250,37 @@
    desbordar. Teléfonos grandes usan el cap de 480px de .shell-content. */
 @media (max-width: 360px) {
   :root {
-    --althea-mobile-gutter: 10px;
-    --althea-mobile-card-pad: 8px;
+    --althea-mobile-gutter: 12px;
+    --althea-mobile-card-pad: 12px;
   }
-  .shell-content { max-width: 100%; }
+  .shell-content {
+    max-width: 100%;
+  }
 }
-
 
 /* Guardas de responsive móvil: ninguna columna o texto puede forzar el ancho
    del viewport; el contenido queda separado de la barra y sus áreas seguras. */
 @media (max-width: 767px) {
-  html, body, #root { max-width: 100%; overflow-x: clip; }
+  html,
+  body,
+  #root {
+    max-width: 100%;
+    overflow-x: clip;
+  }
   .shell-content,
   .shell-content > *,
   .shell-content :is(.althea-panel, .althea-level-2, .althea-level-3, .althea-level-4) {
     min-width: 0;
   }
-  .shell-content :is(input, textarea, select, button) { max-width: 100%; }
-  .shell-content :is(p, h1, h2, h3, label, a, span) { overflow-wrap: anywhere; }
+  .shell-content :is(input, textarea, select, button) {
+    max-width: 100%;
+  }
+  .shell-content :is(p, h1, h2, h3, label, a, span) {
+    overflow-wrap: anywhere;
+  }
   .shell-content img,
   .shell-content svg,
-  .shell-content canvas { max-width: 100%; }
+  .shell-content canvas {
+    max-width: 100%;
+  }
 }

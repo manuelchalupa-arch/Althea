@@ -56,6 +56,7 @@ import {
 } from '@/utils/exerciseLabels';
 import { normFold } from '@/utils/format';
 import { displayMuscle, parseDayMuscles } from '@/utils/muscleMap';
+import { resolveAvailableDays } from '@/utils/profilePreferences';
 import { EXERCISE_PURPOSES, exercisePurpose, type ExercisePurpose } from '@/utils/stretching';
 import {
   AlertTriangle,
@@ -2121,7 +2122,7 @@ export default function RutinaPage() {
             </div>
             <ul className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant space-y-1.5 list-disc list-inside">
               <li>Mantené hidratación durante la sesión</li>
-              <li>Respetá los descansos entre series</li>
+              <li>Respetá los microdescansos entre series</li>
               <li>Registrá cada ejercicio para progresión</li>
             </ul>
           </AltheaCard>
@@ -3082,7 +3083,7 @@ function SimplifiedForm({
           )}
           <label className="block space-y-1">
             <span className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
-              Descanso (s)
+              Microdescanso (s)
             </span>
             <input
               type="number"
@@ -4252,17 +4253,8 @@ function RoutineAIQuestionnaire({
                 ? 'resistencia'
                 : 'hipertrofia'
         );
-        const profileDays =
-          Array.isArray(p.availableDays) && p.availableDays.length
-            ? p.availableDays
-            : Array.isArray(p.schedule?.availableDays)
-              ? p.schedule.availableDays
-              : [];
-        setDays([
-          ...new Set(
-            profileDays.map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
-          ),
-        ]);
+        const profileDays = resolveAvailableDays(p);
+        setDays(profileDays);
         setModality(p.trainingModality || 'gym');
         const eqMap: Record<string, string> = {
           barra: 'barbell',

@@ -11,14 +11,9 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
 
   it('muestra región con label, contador y los tres controles sin bloquear la página', () => {
     render(
-      <RestTimerOverlay
-        seconds={45}
-        label="Descanso entre series"
-        onAdjust={vi.fn()}
-        onFinish={vi.fn()}
-      />
+      <RestTimerOverlay seconds={45} label="Microdescanso" onAdjust={vi.fn()} onFinish={vi.fn()} />
     );
-    expect(screen.getByRole('region', { name: 'Descanso entre series' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Microdescanso' })).toBeInTheDocument();
     expect(screen.getByRole('timer').textContent).toContain('0:45');
     expect(screen.getByLabelText('Restar 15 segundos')).toBeInTheDocument();
     expect(screen.getByLabelText('Agregar 15 segundos')).toBeInTheDocument();
@@ -29,12 +24,7 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
 
   it('sin tiempo no renderiza nada', () => {
     const { container, unmount } = render(
-      <RestTimerOverlay
-        seconds={0}
-        label="Descanso entre series"
-        onAdjust={vi.fn()}
-        onFinish={vi.fn()}
-      />
+      <RestTimerOverlay seconds={0} label="Microdescanso" onAdjust={vi.fn()} onFinish={vi.fn()} />
     );
     expect(container.innerHTML).toBe('');
     unmount();
@@ -44,12 +34,7 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
   it('−15 s y +15 s ajustan el tiempo', () => {
     const onAdjust = vi.fn();
     render(
-      <RestTimerOverlay
-        seconds={60}
-        label="Descanso entre series"
-        onAdjust={onAdjust}
-        onFinish={vi.fn()}
-      />
+      <RestTimerOverlay seconds={60} label="Microdescanso" onAdjust={onAdjust} onFinish={vi.fn()} />
     );
     fireEvent.click(screen.getByLabelText('Restar 15 segundos'));
     fireEvent.click(screen.getByLabelText('Agregar 15 segundos'));
@@ -61,12 +46,7 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
   it('Fin exige doble toque: el primero arma, el segundo termina una sola vez', () => {
     const onFinish = vi.fn();
     render(
-      <RestTimerOverlay
-        seconds={90}
-        label="Descanso entre ejercicios"
-        onAdjust={vi.fn()}
-        onFinish={onFinish}
-      />
+      <RestTimerOverlay seconds={90} label="Macrodescanso" onAdjust={vi.fn()} onFinish={onFinish} />
     );
     const fin = screen.getByLabelText('Terminar descanso');
 
@@ -82,12 +62,7 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
     vi.useFakeTimers();
     const onFinish = vi.fn();
     render(
-      <RestTimerOverlay
-        seconds={90}
-        label="Descanso entre series"
-        onAdjust={vi.fn()}
-        onFinish={onFinish}
-      />
+      <RestTimerOverlay seconds={90} label="Microdescanso" onAdjust={vi.fn()} onFinish={onFinish} />
     );
     const fin = screen.getByLabelText('Terminar descanso');
 
@@ -105,23 +80,13 @@ describe('RestTimerOverlay — panel de descanso inline con Fin a doble toque', 
 
   it('cambiar de tipo de descanso desarma el Fin', () => {
     const { rerender } = render(
-      <RestTimerOverlay
-        seconds={90}
-        label="Descanso entre series"
-        onAdjust={vi.fn()}
-        onFinish={vi.fn()}
-      />
+      <RestTimerOverlay seconds={90} label="Microdescanso" onAdjust={vi.fn()} onFinish={vi.fn()} />
     );
     fireEvent.click(screen.getByLabelText('Terminar descanso'));
     expect(screen.getByLabelText('Terminar descanso').textContent).toMatch(/Seguro/i);
 
     rerender(
-      <RestTimerOverlay
-        seconds={90}
-        label="Descanso entre ejercicios"
-        onAdjust={vi.fn()}
-        onFinish={vi.fn()}
-      />
+      <RestTimerOverlay seconds={90} label="Macrodescanso" onAdjust={vi.fn()} onFinish={vi.fn()} />
     );
     expect(screen.getByLabelText('Terminar descanso').textContent?.trim()).toBe('Fin');
   });

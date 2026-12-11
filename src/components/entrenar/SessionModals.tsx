@@ -1286,6 +1286,34 @@ export function FinishModal({
             maxLength={200}
             className="w-full bg-surface-container-high/30 border border-outline-variant rounded p-2 font-body-md text-[15px] text-on-surface"
           />
+          <div>
+            <label
+              htmlFor="sw-rpe"
+              className="font-label-caps text-[10px] uppercase text-on-surface-variant block mb-2"
+            >
+              Esfuerzo percibido (RPE, opcional)
+            </label>
+            <select
+              id="sw-rpe"
+              value={finishSurvey.rpe ?? ''}
+              onChange={e => setSurvey('rpe', e.target.value)}
+              className="w-full bg-surface-container-high/30 border border-outline-variant rounded p-2 font-body-md text-[15px] text-on-surface"
+            >
+              <option value="">Sin dato</option>
+              {Array.from({ length: 10 }, (_, index) => index + 1).map(value => (
+                <option key={value} value={value}>
+                  {value} ·{' '}
+                  {value <= 3
+                    ? 'suave'
+                    : value <= 6
+                      ? 'moderado'
+                      : value <= 8
+                        ? 'exigente'
+                        : 'máximo'}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {finishError && <p className="text-sm text-error">{finishError}</p>}

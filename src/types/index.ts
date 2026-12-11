@@ -175,6 +175,8 @@ export interface UserProfile {
   /** @deprecated Objetivo legacy en texto libre (onboarding, español). Fuente oficial: trainingGoal. */
   level: Level;
   availableDays: number[];
+  /** 2 = availableDays usa 0=Domingo..6=Sábado. Ausente = legado 0=Lunes. */
+  availableDaysVersion?: number;
   trainingTime: string;
   equipment: Equipment[];
   units: { weight: 'kg' | 'lb'; liquid: 'ml' | 'oz' };

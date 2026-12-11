@@ -675,15 +675,15 @@ export default function ExerciseSeriesTable({
         <table className="w-full text-left border-collapse">
           <thead>
             <tr className="border-b border-outline-variant/40 text-outline font-label-caps text-[9px] uppercase tracking-wider">
-              <th className="pb-2 px-1 font-semibold w-10">N.º</th>
-              <th className="pb-2 px-2 font-semibold text-center">
+              <th className="pb-2 px-1 font-semibold w-10 whitespace-nowrap">N.º</th>
+              <th className="pb-2 px-1 font-semibold text-center whitespace-nowrap">
                 {loadUnit === 'KG' ? 'Peso (kg)' : 'Peso (lb)'}
               </th>
-              <th className="pb-2 px-2 font-semibold text-center">
-                {isDuration ? 'Duración (s)' : 'Repeticiones'}
+              <th className="pb-2 px-1 font-semibold text-center whitespace-nowrap">
+                {isDuration ? 'Duración (s)' : 'Reps'}
               </th>
-              <th className="pb-2 px-1 text-center font-semibold w-12">R</th>
-              <th className="pb-2 px-1 text-center font-semibold w-14">OK</th>
+              <th className="pb-2 px-1 text-center font-semibold w-12 whitespace-nowrap">R</th>
+              <th className="pb-2 px-1 text-center font-semibold w-14 whitespace-nowrap">OK</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-outline-variant/10">
@@ -810,7 +810,7 @@ export default function ExerciseSeriesTable({
                               return n;
                             });
                           }}
-                          className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
+                          className="w-full min-w-[44px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                           inputMode="decimal"
                           aria-label={`kilogramos serie ${si + 1}`}
                           disabled={!canEditFields}
@@ -862,7 +862,7 @@ export default function ExerciseSeriesTable({
                                   const v = e.target.value;
                                   setDurations({ ...durations, [si]: v === '' ? 0 : Number(v) });
                                 }}
-                                className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
+                                className="w-full min-w-[44px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                                 inputMode="numeric"
                                 aria-label={`segundos serie ${si + 1}`}
                                 disabled={!canEditFields}
@@ -882,7 +882,7 @@ export default function ExerciseSeriesTable({
                                 dirtyRef.current.r.add(si);
                                 setReps({ ...reps, [si]: v === '' ? null : Number(v) });
                               }}
-                              className="w-full min-w-[52px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
+                              className="w-full min-w-[44px] px-2 py-2.5 min-h-[48px] bg-surface-container-highest border border-outline-variant/40 rounded text-[15px] font-semibold text-on-surface text-center disabled:opacity-50"
                               inputMode="numeric"
                               aria-label={`repeticiones serie ${si + 1}`}
                               disabled={!canEditFields}
@@ -1013,7 +1013,7 @@ export default function ExerciseSeriesTable({
           </span>
           {planMeta.restSec ? (
             <span className="text-[11px] text-on-surface-variant">
-              Descanso {planMeta.restSec}s
+              Microdescanso {planMeta.restSec}s
             </span>
           ) : null}
           {planMeta.tempo ? (

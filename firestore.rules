@@ -432,6 +432,133 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ── Grupos sociales de gym (amigos, no gestión comercial) ────────────
+    // La identidad es el uid; el código de invitación es la capacidad para
+    // entrar. Cada persona escribe SOLO su propio resumen semanal.
+    function socialGroupData(groupId) {
+      return get(/databases/$(database)/documents/socialGroups/$(groupId)).data;
+    }
+
+    function isSocialMember(groupId) {
+      return signedIn() && request.auth.uid in socialGroupData(groupId).memberIds;
+    }
+
+    function isSocialOwner(groupId) {
+      return signedIn() && socialGroupData(groupId).ownerId == request.auth.uid;
+    }
+
+    function socialInvitePath(code) {
+      return /databases/$(database)/documents/socialInvites/$(code);
+    }
+
+    function validSocialInvite(code, groupId) {
+      return code is string
+        && code.matches('^[a-z0-9]{6,12}$')
+        && exists(socialInvitePath(code))
+        && get(socialInvitePath(code)).data.groupId == groupId;
+    }
+
+    match /socialGroups/{groupId} {
+      // Lectura por id para resolver una invitación; el listado solo es de
+      // los grupos a los que pertenece la persona.
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'description', 'ownerId', 'ownerName', 'memberIds',
+          'memberNames', 'inviteCode', 'createdAt', 'updatedAt'
+        ])
+        && request.resource.data.id == groupId
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.memberIds == [request.auth.uid]
+        && request.resource.data.memberNames is map
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 120
+        && request.resource.data.inviteCode is string
+        && request.resource.data.inviteCode.matches('^[a-z0-9]{6,12}$');
+
+      allow update: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'id', 'name', 'description', 'ownerId', 'ownerName', 'memberIds',
+          'memberNames', 'inviteCode', 'createdAt', 'updatedAt', 'lastUsedInviteCode'
+        ])
+        && request.resource.data.id == resource.data.id
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.inviteCode == resource.data.inviteCode
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.ownerName == resource.data.ownerName
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 120
+        && (
+          // El dueño edita datos y puede quitar miembros; nunca se quita a sí
+          // mismo ni agrega a nadie.
+          (isSocialOwner(groupId)
+            && request.auth.uid in request.resource.data.memberIds
+            && request.resource.data.memberIds.removeAll(resource.data.memberIds).size() == 0)
+          ||
+          // Ingreso con código válido: conserva a todos y solo se agrega a sí
+          // mismo (subconjunto + tamaño +1 + el nuevo es el solicitante).
+          (request.auth.uid in request.resource.data.memberIds
+            && !(request.auth.uid in resource.data.memberIds)
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() + 1
+            && request.resource.data.memberIds.hasAll(resource.data.memberIds)
+            && validSocialInvite(request.resource.data.lastUsedInviteCode, groupId))
+          ||
+          // Salida: solo se quita a sí mismo; el dueño no abandona el grupo.
+          (request.auth.uid in resource.data.memberIds
+            && !(request.auth.uid in request.resource.data.memberIds)
+            && request.auth.uid != resource.data.ownerId
+            && request.resource.data.memberIds.size() == resource.data.memberIds.size() - 1
+            && resource.data.memberIds.hasAll(request.resource.data.memberIds))
+        );
+      allow delete: if false;
+    }
+
+    match /socialInvites/{code} {
+      // El código ES la capacidad: se lee por id exacto, nunca se lista.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && code.matches('^[a-z0-9]{6,12}$')
+        && request.resource.data.keys().hasOnly(['groupId', 'createdBy', 'createdAt'])
+        && request.resource.data.groupId is string
+        && request.resource.data.createdBy == request.auth.uid
+        && isSocialOwner(request.resource.data.groupId);
+      allow update, delete: if false;
+    }
+
+    match /socialGroups/{groupId}/entries/{uid} {
+      allow get, list: if isSocialMember(groupId);
+      allow create, update: if isSocialMember(groupId)
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'initials', 'weekStart', 'sessions', 'weekVolumeKg',
+          'avgDensity', 'energyPoints', 'perfectDays', 'e1rmBest', 'updatedAt'
+        ]);
+      allow delete: if request.auth.uid == uid || isSocialOwner(groupId);
+    }
+
+    // ── Ranking CrossFit: resumen propio, sin resultados privados ────────
+    match /cfGroups/{groupId}/rankEntries/{uid} {
+      allow get, list: if isGroupMember(groupId);
+      allow create, update: if isGroupMember(groupId)
+        && request.auth.uid == uid
+        && request.resource.data.uid == uid
+        && request.resource.data.keys().hasOnly([
+          'uid', 'name', 'initials', 'weekStart', 'shift', 'programmedDays',
+          'attendanceDays', 'wodResults', 'updatedAt'
+        ]);
+      allow delete: if request.auth.uid == uid;
+    }
+
     // ── Programación semanal compartida (Etapa 2) ──────────────────────────
     // Datos compartidos bajo cada grupo, independientes de users/{uid}.
     // Borradores: privados del dueño. Publicaciones: legibles por miembros.
@@ -660,7 +787,10 @@ service cloud.firestore {
 
     // ── Ausencias: una por atleta y fecha, marcador del staff ───────────
     match /cfGroups/{groupId}/attendance/{attendanceId} {
-      allow get, list: if isGroupStaff(groupId);
+      // El staff ve todas; cada atleta ve solo las ausencias propias, que
+      // necesita para calcular su asistencia efectiva.
+      allow get, list: if isGroupStaff(groupId)
+        || (isGroupMember(groupId) && resource.data.athleteId == request.auth.uid);
       allow create: if isGroupStaff(groupId)
         && attendanceId.split('__').size() == 2
         && attendanceId.split('__')[0] == request.resource.data.athleteId

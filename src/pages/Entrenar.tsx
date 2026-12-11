@@ -540,6 +540,7 @@ export default function Entrenar() {
     painZone: '',
     painDetail: '',
     comment: '',
+    rpe: '',
   });
   const methodIdRef = useRef<TrainingMethodId | null>(null);
   const [sessionStartTime, setSessionStartTime] = useState<string>(new Date().toISOString());
@@ -1226,7 +1227,7 @@ export default function Entrenar() {
     restBetweenExSec > 0 || restSec > 0 ? (
       <RestTimerOverlay
         seconds={restBetweenExSec > 0 ? restBetweenExSec : restSec}
-        label={restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso entre series'}
+        label={restBetweenExSec > 0 ? 'Macrodescanso' : 'Microdescanso'}
         onAdjust={restBetweenExSec > 0 ? adjustRestBetweenEx : adjustRest}
         onFinish={restBetweenExSec > 0 ? skipRestBetweenEx : skipRest}
         question={painForOverlay ?? undefined}
@@ -2302,6 +2303,7 @@ export default function Entrenar() {
         painZone: String(fs.painZone || ''),
         painDetail: String(fs.painDetail || ''),
         comment: String(opts?.surveyComment ?? fs.comment ?? ''),
+        rpe: fs.rpe === '' || fs.rpe === null || fs.rpe === undefined ? undefined : Number(fs.rpe),
       };
       const surveyErrs = validateSurvey(surveyInput);
       if (surveyErrs.length > 0) {
@@ -3657,8 +3659,8 @@ export default function Entrenar() {
           >
             <Check size={14} />{' '}
             {restBetweenExFlash && restBetweenExSec === 0
-              ? 'Descanso entre ejercicios terminado — a entrenar'
-              : 'Descanso terminado — a entrenar'}
+              ? 'Macrodescanso terminado — a entrenar'
+              : 'Microdescanso terminado — a entrenar'}
           </button>
         ) : null}
 
@@ -4157,10 +4159,10 @@ export default function Entrenar() {
                 >
                   <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">
                     {restBetweenKind === 'block'
-                      ? 'Descanso de bloque'
+                      ? 'Macrodescanso de bloque'
                       : restBetweenKind === 'ss'
-                        ? 'Descanso superserie'
-                        : 'Descanso entre ejercicios'}
+                        ? 'Macrodescanso de superserie'
+                        : 'Macrodescanso'}
                   </div>
                   <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">
                     {Math.floor(restBetweenExSec / 60)}:
@@ -4184,7 +4186,7 @@ export default function Entrenar() {
                   className="flex-1 min-w-0 text-left"
                 >
                   <div className="font-label-caps text-[10px] uppercase text-secondary tracking-wider">
-                    {restPaused ? 'Descanso pausado' : 'Descanso en curso'}
+                    {restPaused ? 'Microdescanso pausado' : 'Microdescanso en curso'}
                   </div>
                   <div className="font-metric-mobile text-[24px] text-on-surface font-semibold tabular-nums leading-tight">
                     {Math.floor(restSec / 60)}:{String(restSec % 60).padStart(2, '0')}
@@ -4380,8 +4382,8 @@ export default function Entrenar() {
           >
             <Check size={14} />{' '}
             {restBetweenExFlash && restBetweenExSec === 0
-              ? 'Descanso entre ejercicios terminado — a entrenar'
-              : 'Descanso terminado — a entrenar'}
+              ? 'Macrodescanso terminado — a entrenar'
+              : 'Microdescanso terminado — a entrenar'}
           </button>
         ) : null}
 
@@ -4710,7 +4712,7 @@ export default function Entrenar() {
                   {(restSec > 0 || restBetweenExSec > 0) && (
                     <div className="w-full flex items-center justify-center gap-2 rounded border border-secondary/40 bg-secondary-container/20 px-3 py-2 font-label-caps text-[10px] uppercase text-on-surface-variant">
                       <span>
-                        {restBetweenExSec > 0 ? 'Descanso entre ejercicios' : 'Descanso activo'}{' '}
+                        {restBetweenExSec > 0 ? 'Macrodescanso' : 'Microdescanso en curso'}{' '}
                         {Math.floor((restBetweenExSec > 0 ? restBetweenExSec : restSec) / 60)}:
                         {String((restBetweenExSec > 0 ? restBetweenExSec : restSec) % 60).padStart(
                           2,
@@ -4791,12 +4793,12 @@ export default function Entrenar() {
                           </p>
                           <div className="mt-4 flex items-center justify-between pt-3 border-t border-outline-variant/30">
                             <span className="font-label-caps text-[10px] text-on-surface-variant">
-                              Descanso series:{' '}
+                              Microdescanso:{' '}
                               {ex.restSec && ex.restSec > 0 ? ex.restSec : restForExercise}s
                             </span>
                             {ex.restBetweenExercisesSec && ex.restBetweenExercisesSec > 0 && (
                               <span className="font-label-caps text-[10px] text-secondary">
-                                Descanso ejercicios: {ex.restBetweenExercisesSec}s
+                                Macrodescanso: {ex.restBetweenExercisesSec}s
                               </span>
                             )}
                             <SemanticIcon

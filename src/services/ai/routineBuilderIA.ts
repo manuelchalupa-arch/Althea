@@ -13,7 +13,11 @@ import {
 import type { MeasurementMode } from '@/types';
 import { todayKey } from '@/utils/dates';
 import { GROUP_MAP, PIERNA_FAMILY, displayMuscle, parseDayMuscles } from '@/utils/muscleMap';
-import { buildAiTrainingContext, getTrainingPreferences } from '@/utils/profilePreferences';
+import {
+  buildAiTrainingContext,
+  getTrainingPreferences,
+  resolveAvailableDays,
+} from '@/utils/profilePreferences';
 import { exercisePurpose, type ExercisePurpose } from '@/utils/stretching';
 import { aiLimitMessage, getAiAuthHeaders, isLimitError, stripLimitPrefix } from './aiAuth';
 import { getGroqHeaders, getProxyUrl } from './groqConfig';
@@ -2389,11 +2393,9 @@ export async function generateRoutineWithAI(wants: UserWants): Promise<Generated
   const profile = ((await db.userProfile.get('me').catch(() => null)) as any) || {};
   const effective = withProfilePreferences(wants, profile);
   if (!effective.availableDays?.length) {
-    const profileDays = Array.isArray(profile.availableDays)
-      ? profile.availableDays
-      : profile.schedule?.availableDays;
-    if (Array.isArray(profileDays) && profileDays.length) {
-      effective.availableDays = profileDays.map(Number);
+    const profileDays = resolveAvailableDays(profile);
+    if (profileDays.length) {
+      effective.availableDays = profileDays;
     }
   }
   const instructions = parseRoutineInstructions(effective.description || '');

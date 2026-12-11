@@ -56,7 +56,7 @@ import {
 } from '@/utils/appearance';
 import { todayKey } from '@/utils/dates';
 import { prettyExId } from '@/utils/format';
-import { resolveExperienceLevel } from '@/utils/profilePreferences';
+import { resolveAvailableDays, resolveExperienceLevel } from '@/utils/profilePreferences';
 import { normalizeSex } from '@/utils/sex';
 import { ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
@@ -498,12 +498,7 @@ export default function Perfil() {
                   : 'gym',
             availability: p.availabilityNotes || '',
             equipment: Array.isArray(p.equipment) ? p.equipment : [],
-            availableDays:
-              Array.isArray(p.availableDays) && p.availableDays.length
-                ? p.availableDays
-                : Array.isArray(p.schedule?.availableDays)
-                  ? p.schedule.availableDays
-                  : [],
+            availableDays: resolveAvailableDays(p),
           });
           setExcluded(p.excludedExercises || []);
           setForm({
@@ -672,6 +667,7 @@ export default function Perfil() {
       trainingModality: trainPrefs.modality,
       equipment: trainPrefs.equipment,
       availableDays: trainPrefs.availableDays,
+      availableDaysVersion: 2,
       availabilityNotes: trainPrefs.availability,
       schedule: {
         ...(profile.schedule || {}),
@@ -1199,7 +1195,7 @@ export default function Perfil() {
                         : [...p.availableDays, index].sort((a, b) => a - b),
                     }))
                   }
-                  className={`min-h-[42px] rounded-lg border text-xs font-medium ${trainPrefs.availableDays.includes(index) ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container/50 border-outline-variant text-on-surface-variant'}`}
+                  className={`min-h-[44px] rounded-lg border text-xs font-medium ${trainPrefs.availableDays.includes(index) ? 'bg-primary/20 border-primary text-primary' : 'bg-surface-container/50 border-outline-variant text-on-surface-variant'}`}
                 >
                   {day}
                 </button>
@@ -1645,7 +1641,7 @@ export default function Perfil() {
       <div role="group" aria-label="Acciones" className="grid grid-cols-3 gap-2 pt-2">
         {(() => {
           const ctaClass =
-            'min-h-[48px] w-full rounded-lg border border-outline-variant bg-surface-container px-2 font-label-caps text-[10px] font-bold uppercase tracking-widest text-on-surface truncate transition-colors hover:border-primary disabled:opacity-50';
+            'min-h-[48px] w-full rounded-lg border border-outline-variant bg-surface-container px-2 font-label-caps text-[10px] font-bold uppercase tracking-normal sm:tracking-widest text-on-surface truncate transition-colors hover:border-primary disabled:opacity-50';
           return (
             <>
               <button

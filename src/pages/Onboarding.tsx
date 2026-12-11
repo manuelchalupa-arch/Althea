@@ -36,7 +36,8 @@ const NIVELES: { label: string; value: ExperienceLevel; detail: string }[] = [
   { label: 'Intermedio', value: 'intermediate', detail: '6 meses a 3 años' },
   { label: 'Avanzado', value: 'advanced', detail: 'Más de 3 años de entreno estructurado' },
 ];
-const DIAS_LABELS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+// Canónico en toda la app: 0=Domingo..6=Sábado (igual que weekMap/calendario).
+const DIAS_LABELS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
 const EQUIPAMIENTO: { label: string; value: string }[] = [
   { label: 'Barra', value: 'barra' },
   { label: 'Mancuernas', value: 'mancuernas' },
@@ -402,6 +403,7 @@ export default function Onboarding() {
         nivel === 'beginner' ? 'principiante' : nivel === 'advanced' ? 'avanzado' : 'intermedio',
       experienceLevel: nivel,
       availableDays: diasDisponibles,
+      availableDaysVersion: 2,
       equipment: equipamiento,
       sessionDurationMin: duracionSesion,
       trainingTime: horarioEntreno,

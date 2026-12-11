@@ -1,16 +1,27 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { RefreshCw, MessageSquare } from 'lucide-react'
-import GlobalSearchLauncher from '@/components/search/GlobalSearchLauncher'
-import { ThemeToggle } from './ThemeToggle'
-import { AltheaAvatar } from './AltheaAvatar'
-import { accentSectionForPath as navSectionForPath } from '@/components/navigation/sections'
+import { accentSectionForPath as navSectionForPath } from '@/components/navigation/sections';
+import GlobalSearchLauncher from '@/components/search/GlobalSearchLauncher';
+import { MessageSquare, RefreshCw } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { AltheaAvatar } from './AltheaAvatar';
+import { ThemeToggle } from './ThemeToggle';
 
 export type TempleSection =
-  | 'inicio' | 'entrenar' | 'nutricion' | 'progreso' | 'mas'
-  | 'biblioteca' | 'rutina' | 'calendario' | 'recuperacion' | 'perfil' | 'coach'
-  | 'crossfit' | 'actividad' | 'default'
+  | 'inicio'
+  | 'entrenar'
+  | 'nutricion'
+  | 'progreso'
+  | 'mas'
+  | 'biblioteca'
+  | 'rutina'
+  | 'calendario'
+  | 'recuperacion'
+  | 'perfil'
+  | 'coach'
+  | 'crossfit'
+  | 'actividad'
+  | 'default';
 
-export type SigilKind = 'laurel' | 'athlete' | 'torso' | 'bust' | 'column' | 'arch' | 'disc'
+export type SigilKind = 'laurel' | 'athlete' | 'torso' | 'bust' | 'column' | 'arch' | 'disc';
 
 const SECTION_SIGIL: Record<TempleSection, SigilKind> = {
   inicio: 'laurel',
@@ -27,36 +38,63 @@ const SECTION_SIGIL: Record<TempleSection, SigilKind> = {
   crossfit: 'disc',
   actividad: 'athlete',
   default: 'column',
-}
+};
 
 export function sigilForSection(s: TempleSection): SigilKind {
-  return SECTION_SIGIL[s] ?? 'column'
+  return SECTION_SIGIL[s] ?? 'column';
 }
 
 export function sectionForPath(pathname: string): TempleSection {
-  if (pathname === '/') {return 'inicio'}
-  if (pathname.startsWith('/entrenar')) {return 'entrenar'}
-  if (pathname.startsWith('/nutricion')) {return 'nutricion'}
-  if (pathname.startsWith('/progreso')) {return 'progreso'}
-  if (pathname.startsWith('/mas')) {return 'mas'}
-  if (pathname.startsWith('/biblioteca')) {return 'biblioteca'}
-  if (pathname.startsWith('/rutina')) {return 'rutina'}
-  if (pathname.startsWith('/calendario')) {return 'calendario'}
-  if (pathname.startsWith('/recuperacion')) {return 'recuperacion'}
-  if (pathname.startsWith('/perfil')) {return 'perfil'}
-  if (pathname.startsWith('/coach')) {return 'coach'}
-  if (pathname.startsWith('/crossfit')) {return 'crossfit'}
-  if (pathname.startsWith('/actividad')) {return 'actividad'}
-  return 'default'
+  if (pathname === '/') {
+    return 'inicio';
+  }
+  if (pathname.startsWith('/social')) {
+    return 'inicio';
+  }
+  if (pathname.startsWith('/entrenar')) {
+    return 'entrenar';
+  }
+  if (pathname.startsWith('/nutricion')) {
+    return 'nutricion';
+  }
+  if (pathname.startsWith('/progreso')) {
+    return 'progreso';
+  }
+  if (pathname.startsWith('/mas')) {
+    return 'mas';
+  }
+  if (pathname.startsWith('/biblioteca')) {
+    return 'biblioteca';
+  }
+  if (pathname.startsWith('/rutina')) {
+    return 'rutina';
+  }
+  if (pathname.startsWith('/calendario')) {
+    return 'calendario';
+  }
+  if (pathname.startsWith('/recuperacion')) {
+    return 'recuperacion';
+  }
+  if (pathname.startsWith('/perfil')) {
+    return 'perfil';
+  }
+  if (pathname.startsWith('/coach')) {
+    return 'coach';
+  }
+  if (pathname.startsWith('/crossfit')) {
+    return 'crossfit';
+  }
+  if (pathname.startsWith('/actividad')) {
+    return 'actividad';
+  }
+  return 'default';
 }
 
 export function TempleBackdrop() {
-  const { pathname } = useLocation()
-  const section = sectionForPath(pathname)
+  const { pathname } = useLocation();
+  const section = sectionForPath(pathname);
   // Fondo sólido (sin vectores decorativos): el tema define el color vía CSS.
-  return (
-    <div aria-hidden="true" className="temple-backdrop" data-section={section} />
-  )
+  return <div aria-hidden="true" className="temple-backdrop" data-section={section} />;
 }
 
 export const SECTION_TITLES: Record<TempleSection, string> = {
@@ -74,12 +112,12 @@ export const SECTION_TITLES: Record<TempleSection, string> = {
   crossfit: 'CrossFit',
   actividad: 'Actividad deportiva',
   default: 'Althea',
-}
+};
 
 export function AppHeader({ onRequestUpdate }: { onRequestUpdate: () => void }) {
-  const loc = useLocation()
-  const nav = useNavigate()
-  const section = sectionForPath(loc.pathname)
+  const loc = useLocation();
+  const nav = useNavigate();
+  const section = sectionForPath(loc.pathname);
   return (
     <header
       data-section={navSectionForPath(loc.pathname)}
@@ -90,7 +128,11 @@ export function AppHeader({ onRequestUpdate }: { onRequestUpdate: () => void }) 
         <span className="font-headline block text-[26px] sm:text-[30px] md:text-[34px] font-semibold tracking-[0.12em] sm:tracking-[0.16em] md:tracking-[0.2em] leading-none text-[rgb(var(--althea-accent-rgb))]">
           ALTHEA
         </span>
-        {section !== 'default' && <span className="label-olymp hidden md:block truncate text-on-surface-variant">{SECTION_TITLES[section]}</span>}
+        {section !== 'default' && (
+          <span className="label-olymp hidden md:block truncate text-on-surface-variant">
+            {SECTION_TITLES[section]}
+          </span>
+        )}
       </div>
       {/* Centro: spacer de layout (antes ocupaba un buscador sin functionality) */}
       <div className="hidden md:flex flex-1 max-w-[420px]">
@@ -111,7 +153,12 @@ export function AppHeader({ onRequestUpdate }: { onRequestUpdate: () => void }) 
           <AltheaAvatar context="avatar" size={36} alt="Perfil" />
         </button>
         {loc.pathname === '/' && (
-          <Link to="/feedback" aria-label="Abrir Feedback" title="Feedback" className="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 sm:w-auto sm:px-3 rounded-full border border-outline-variant bg-surface text-on-surface text-xs font-semibold tracking-wide hover:bg-surface-container-high">
+          <Link
+            to="/feedback"
+            aria-label="Abrir Feedback"
+            title="Feedback"
+            className="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 sm:w-auto sm:px-3 rounded-full border border-outline-variant bg-surface text-on-surface text-xs font-semibold tracking-wide hover:bg-surface-container-high"
+          >
             <MessageSquare className="w-4 h-4 sm:hidden" aria-hidden="true" />
             <span className="hidden sm:inline">Feedback</span>
           </Link>
@@ -128,5 +175,5 @@ export function AppHeader({ onRequestUpdate }: { onRequestUpdate: () => void }) 
         </button>
       </div>
     </header>
-  )
+  );
 }

@@ -267,6 +267,24 @@ export async function listWeekResults(
     );
 }
 
+/** Ausencias propias de la semana; el atleta solo puede leer las suyas. */
+export async function listMyAbsences(
+  groupId: string,
+  weekStart: string
+): Promise<CfGroupAttendance[]> {
+  const user = requireUser();
+  const base = collection(firestore(), attendancePath(groupId));
+  const snap = await getDocs(
+    query(
+      base,
+      where('weekStart', '==', weekStart),
+      where('athleteId', '==', user.uid),
+      where('absent', '==', true)
+    )
+  );
+  return snap.docs.map(item => attendanceFromDoc(item.data() as Record<string, unknown>));
+}
+
 async function requireGroupStaff(groupId: string): Promise<void> {
   const staff = await getStaffContext(groupId);
   if (!staff?.isStaff) {

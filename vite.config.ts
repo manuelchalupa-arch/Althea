@@ -112,6 +112,10 @@ export default defineConfig({
           if (id.includes('node_modules/lucide-react')) {
             return 'vendor-icons';
           }
+          // Exportación de tarjetas: chunk propio, cargado solo al compartir.
+          if (id.includes('node_modules/html2canvas')) {
+            return 'vendor-share-card';
+          }
           // Other node_modules
           if (id.includes('node_modules')) {
             return 'vendor-other';

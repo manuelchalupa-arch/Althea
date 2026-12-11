@@ -11,6 +11,7 @@ import type {
   CfWod,
 } from '@/services/crossfit/types';
 import type { CycleVersion } from '@/services/planning/cycleVersions';
+import type { SocialRankingSnapshot } from '@/services/social/types';
 import type { CustomExercise } from '@/services/training/customExercises';
 import type {
   ExerciseObservation,
@@ -205,6 +206,9 @@ export class TrainDB extends Dexie {
   cfResults!: Table<CfResult>;
   cfMarks!: Table<CfMark>;
   cfTimerState!: Table<CfTimerState>;
+  // v31: último ranking leído por grupo. Solo caché de lectura; la fuente de
+  // verdad son Firestore y el estado local del atleta.
+  socialCache!: Table<SocialRankingSnapshot>;
   constructor() {
     super('trainPWA');
     this.version(1).stores({
@@ -412,6 +416,11 @@ export class TrainDB extends Dexie {
           /* noop */
         }
       });
+    // v31: caché de rankings sociales. Solo lectura offline; nunca es fuente
+    // de verdad ni se exporta en copias de seguridad.
+    this.version(31).stores({
+      socialCache: 'id, groupId, updatedAt',
+    });
   }
 }
 export const db = new TrainDB();
