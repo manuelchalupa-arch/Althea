@@ -227,6 +227,32 @@ async function tableExists(table: string): Promise<boolean> {
   }
 }
 
+function routineStamp(r: any): number {
+  return stampOf(r);
+}
+
+/** Merge por rutina (`id`); LWW por `updatedAt`; nunca quita remoto sin tombstone. */
+export function mergeRoutines(localList: any[], remoteList: any[], deletedIds: Set<string>): any[] {
+  const byId = new Map<string, any>();
+  for (const r of remoteList) {
+    const id = String(r?.id ?? '');
+    if (id && !deletedIds.has(id)) {
+      byId.set(id, r);
+    }
+  }
+  for (const r of localList) {
+    const id = String(r?.id ?? '');
+    if (!id || deletedIds.has(id)) {
+      continue;
+    }
+    const cur = byId.get(id);
+    if (!cur || routineStamp(r) >= routineStamp(cur)) {
+      byId.set(id, r);
+    }
+  }
+  return [...byId.values()];
+}
+
 export interface SyncResult {
   uploaded: number;
   downloaded: number;
@@ -259,6 +285,9 @@ export async function syncDeletes(
   try {
     const dels = await pendingDeletes(uid);
     for (const d of dels) {
+      if (d.table === 'routineMeta') {
+        continue;
+      } // meta/routines, no tabla routineMeta remota
       try {
         await deleteDoc(doc(fsdb, 'users', uid, d.table, d.docId));
         recordFirestoreOp({ kind: 'delete', table: d.table, docId: d.docId, uid });
@@ -341,20 +370,19 @@ export async function syncAll(
     }
   }
 
-  // Rutinas (viven en routineStore) <-> meta/routines. Antes solo se subían:
-  // tras un wipe o cambio de cuenta NUNCA volvían (pérdida de datos).
+  // Rutinas (viven en routineStore) <-> meta/routines. Merge por rutina, sin
+  // pisar lo remoto ni remoto+local por accidente; solo un borrado explicito
+  // (tombstone table='routineMeta', docId=routineId) quita una rutina.
   try {
-    onProgress?.('Sincronizando rutinas…');
+    onProgress?.('Sincronizando rutinas.');
     const { getAllRoutines, getActiveRoutineId, saveAllRoutines } =
       await import('@/services/storage/routineStore');
     const ref = doc(fsdb, 'users', uid, 'meta', 'routines');
-    // --- download: solo si el local quedó vacío (restore post-wipe/cambio de
-    // cuenta). Nunca se pisa una rutina local existente: así una eliminación
-    // local no resucita y una subida no se pierde. ---
+    let remoteList: any[] = [];
+    let remoteActive: string | null = null;
+    let remoteReadOk = true;
     try {
       const snap = await getDocs(collection(fsdb, 'users', uid, 'meta'));
-      let remoteList: any[] = [];
-      let remoteActive: string | null = null;
       snap.forEach(d => {
         if (d.id !== 'routines') {
           return;
@@ -367,35 +395,48 @@ export async function syncAll(
           remoteActive = data.activeId;
         }
       });
-      if (remoteList.length > 0 && (await getAllRoutines()).length === 0) {
-        const ids = new Set(remoteList.map((r: any) => r.id));
-        const activeId = remoteActive && ids.has(remoteActive) ? remoteActive : remoteList[0].id;
-        await saveAllRoutines(remoteList, activeId);
-        downloaded += remoteList.length;
-        tables.push('meta/routines');
-      }
     } catch {
-      /* sin conexión o sin permiso */ downloadFailed.push('meta/routines');
+      remoteReadOk = false;
+      downloadFailed.push('meta/routines');
     }
-    // --- upload: local -> nube ---
+
     const list = await getAllRoutines();
-    if (list.length > 0) {
-      const activeId = await getActiveRoutineId();
+    const localActive = await getActiveRoutineId();
+    const routineDeletions = (await pendingDeletes(uid)).filter(d => d.table === 'routineMeta');
+    const deletedIds = new Set(routineDeletions.map(d => d.docId));
+    const localIds = new Set(list.map((r: any) => r.id));
+    const remoteIds = new Set(remoteList.map((r: any) => r.id));
+    const merged = mergeRoutines(list, remoteList, deletedIds);
+    const mergedIds = new Set(merged.map((r: any) => r.id));
+    const activeId =
+      localActive && mergedIds.has(localActive)
+        ? localActive
+        : remoteActive && mergedIds.has(remoteActive)
+          ? remoteActive
+          : (merged[0] as any)?.id || null;
+
+    if (remoteReadOk && (list.length > 0 || remoteList.length > 0 || routineDeletions.length > 0)) {
       try {
-        await setDoc(ref, { list, activeId, updatedAt: new Date().toISOString() }, { merge: true });
+        await saveAllRoutines(merged, activeId);
+        await setDoc(
+          ref,
+          { list: merged, activeId, updatedAt: new Date().toISOString() },
+          { merge: true }
+        );
         recordFirestoreOp({ kind: 'write', table: 'meta/routines', uid });
         uploaded += 1;
         tables.push('meta/routines');
-      } catch {
-        /* no tragar silencio: reportar para no marcar sync completa */ uploadFailed.push(
-          'meta/routines'
+        downloaded += merged.filter((r: any) => remoteIds.has(r.id) && !localIds.has(r.id)).length;
+        // Tombstones de rutina se limpian SOLO tras confirmar el remote list final.
+        await clearProcessedDeletes(
+          routineDeletions.map(d => d.id).filter((id): id is number => id !== undefined)
         );
+      } catch {
+        uploadFailed.push('meta/routines');
       }
     }
   } catch {
-    /* error inesperado en rutinas: reportar, no marcar sync completa */ uploadFailed.push(
-      'meta/routines'
-    );
+    uploadFailed.push('meta/routines');
   }
 
   // --- borrados: local -> nube (deleteDoc, nunca resucitan en la descarga) ---
@@ -405,6 +446,9 @@ export async function syncAll(
   try {
     const dels = await pendingDeletes(uid);
     for (const d of dels) {
+      if (d.table === 'routineMeta') {
+        continue;
+      } // procesado arriba en meta/routines
       try {
         await deleteDoc(doc(fsdb, 'users', uid, d.table, d.docId));
         deleted += 1;
@@ -730,6 +774,9 @@ export async function restoreUserData(uid: string): Promise<{
       if (remoteList.length) {
         hasRemote = true;
       }
+      const routineDeletions = (await pendingDeletes(uid)).filter(d => d.table === 'routineMeta');
+      const deletedIds = new Set(routineDeletions.map(d => d.docId));
+      remoteList = remoteList.filter((r: any) => !deletedIds.has(r.id));
       const { getAllRoutines, saveAllRoutines } = await import('@/services/storage/routineStore');
       if (remoteList.length && (await getAllRoutines()).length === 0) {
         const ids = new Set(remoteList.map((r: any) => r.id));

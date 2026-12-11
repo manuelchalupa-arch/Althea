@@ -238,6 +238,12 @@ export async function setActiveRoutineId(id: string): Promise<void> {
 
 export async function deleteRoutine(id: string): Promise<void> {
   await db.routineStore.delete(id);
+  try {
+    const { recordDelete } = await import('@/services/firebase/sync');
+    await recordDelete('routineMeta', id);
+  } catch {
+    /* sin UID / sync no disponible: no puede propagar borrado remoto */
+  }
 }
 
 // ─── Migration from localStorage ───
