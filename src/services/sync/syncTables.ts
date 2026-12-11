@@ -100,7 +100,7 @@ const APPEND_ONLY = new Set([
   'activitySessions',
 ]);
 
-function idFieldFor(table: string): string {
+export function idFieldFor(table: string): string {
   switch (table) {
     case 'setRecords':
       return 'setRecordId';

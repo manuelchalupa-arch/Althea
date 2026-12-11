@@ -1,7 +1,7 @@
 import { recordFirestoreOp } from '@/services/firebase/firestoreOps';
 import { db } from '@/services/storage/db';
 import { pendingCount, type RemoteAdapter } from '@/services/sync/opQueue';
-import { SYNC_TABLES } from '@/services/sync/syncTables';
+import { idFieldFor, SYNC_TABLES } from '@/services/sync/syncTables';
 import {
   collection,
   deleteDoc,
@@ -149,8 +149,16 @@ function stampOf(r: any): number {
 }
 
 function docIdOf(table: string, row: any, i: number): string {
-  const id = row?.id || row?.sessionId || row?.setRecordId || row?.sessionExerciseId;
-  return String(id ?? `${table}-${i}`);
+  // Id propio de CADA tabla (ver idFieldFor); `sessionId` no es id único:
+  // varias filas comparten sesión y pisarían el mismo documento remoto.
+  const stable = row?.[idFieldFor(table)] ?? row?.id;
+  if (stable !== undefined && stable !== null && stable !== '') {
+    return String(stable);
+  }
+  if (table === 'trainingSessions' && row?.sessionId) {
+    return String(row.sessionId);
+  }
+  return `${table}-${i}`;
 }
 
 // Id estable de documento remoto (compartido con el motor de cola).
@@ -655,9 +663,7 @@ export type RestoreStatus = 'restored' | 'new-account' | 'offline' | 'incomplete
 // P0-E ? Restauraci?n verificable. new-account SOLO tras consulta satisfactoria
 // al servidor que confirma que la identidad no tiene datos remotos. Error remoto
 // NUNCA significa cuenta vac?a. No borra datos locales. No libera gate en incompleto.
-export async function restoreUserData(
-  uid: string
-): Promise<{
+export async function restoreUserData(uid: string): Promise<{
   status: RestoreStatus;
   downloaded: number;
   error?: string;
