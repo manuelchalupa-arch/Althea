@@ -2593,6 +2593,9 @@ export default function Entrenar() {
       setAbandonComment('');
       setFinishError('');
     } catch (e: unknown) {
+      if (typeof window === 'undefined') {
+        return;
+      }
       setFinishError(e instanceof Error ? e.message : 'No se pudo abandonar la sesión.');
     }
   };
@@ -2624,6 +2627,9 @@ export default function Entrenar() {
       setResumeBanner(null);
       setFinishError('');
     } catch (e: unknown) {
+      if (typeof window === 'undefined') {
+        return;
+      }
       setFinishError(e instanceof Error ? e.message : 'No se pudo cancelar la sesión.');
     }
   };
