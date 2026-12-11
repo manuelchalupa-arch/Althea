@@ -755,7 +755,7 @@ export async function restoreUserData(uid: string): Promise<{
       }
     }
 
-    // rutinas (meta/routines): descarga-only si no hay local (no pisa ni reenvía)
+    // rutinas (meta/routines): merge remote+local; no pisa ni reenvía; no resucita tombstones
     try {
       const rSnap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
       let remoteList: any[] = [];
@@ -777,13 +777,27 @@ export async function restoreUserData(uid: string): Promise<{
       const routineDeletions = (await pendingDeletes(uid)).filter(d => d.table === 'routineMeta');
       const deletedIds = new Set(routineDeletions.map(d => d.docId));
       remoteList = remoteList.filter((r: any) => !deletedIds.has(r.id));
-      const { getAllRoutines, saveAllRoutines } = await import('@/services/storage/routineStore');
-      if (remoteList.length && (await getAllRoutines()).length === 0) {
-        const ids = new Set(remoteList.map((r: any) => r.id));
-        const activeId = remoteActive && ids.has(remoteActive) ? remoteActive : remoteList[0].id;
-        await saveAllRoutines(remoteList, activeId);
-        downloaded += remoteList.length;
-        downloadedTables.push('meta/routines');
+      const { getActiveRoutineId, getAllRoutines, saveAllRoutines } =
+        await import('@/services/storage/routineStore');
+      const localList = await getAllRoutines();
+      const localIds = new Set(localList.map((r: any) => r.id));
+      const remoteIds = new Set(remoteList.map((r: any) => r.id));
+      const merged = mergeRoutines(localList, remoteList, deletedIds);
+      const mergedIds = new Set(merged.map((r: any) => r.id));
+      const localActive = await getActiveRoutineId();
+      const activeId =
+        localActive && mergedIds.has(localActive)
+          ? localActive
+          : remoteActive && mergedIds.has(remoteActive)
+            ? remoteActive
+            : (merged[0] as any)?.id || null;
+      if (merged.length > 0 || remoteList.length > 0 || localList.length > 0) {
+        await saveAllRoutines(merged, activeId);
+        const added = merged.filter((r: any) => remoteIds.has(r.id) && !localIds.has(r.id)).length;
+        if (added) {
+          downloaded += added;
+          downloadedTables.push('meta/routines');
+        }
       }
     } catch {
       /* no bloquear restauración de tablas; no borrar local */
