@@ -237,7 +237,7 @@ test.describe('FASE 2 — Sesión en curso y finalización (390px)', () => {
 
     // La fixture tiene dos series: al confirmar la primera debe comenzar
     // el descanso entre series antes de permitir cambiar de ejercicio.
-    const restDialog = page.getByRole('region', { name: 'Descanso entre series' });
+    const restDialog = page.getByRole('region', { name: 'Microdescanso' });
     await expect(restDialog).toBeVisible({ timeout: 15000 });
 
     // El panel es inline (la tabla queda visible/editable): el avance lo

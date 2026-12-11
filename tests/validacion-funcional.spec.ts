@@ -68,7 +68,7 @@ async function confirmSet(page: Page, n: number) {
 async function confirmRestKind(
   page: Page,
   n: number,
-  kind: 'Descanso superserie' | 'Descanso de bloque'
+  kind: 'Macrodescanso de superserie' | 'Macrodescanso de bloque'
 ) {
   await page.locator(`button[aria-label="Confirmar serie ${n}"]`).first().click();
   await expect(page.getByText(kind, { exact: true })).toBeVisible({ timeout: 20000 });
@@ -279,7 +279,7 @@ test.describe('Validación funcional A–F (390×844)', () => {
 
     // ── Registrar → descanso con ajuste ±15s ──
     await confirm1.click();
-    const overlay = page.locator('[role="region"][aria-label="Descanso entre series"]');
+    const overlay = page.locator('[role="region"][aria-label="Microdescanso"]');
     await expect(overlay).toBeVisible({ timeout: 20000 });
     const timer = overlay.locator('[role="timer"]');
     const parse = (t: string | null) => {
@@ -683,13 +683,13 @@ test.describe('Validación funcional A–F (390×844)', () => {
     // ── Ronda 1: A1 → ss → B1 → block (fin de ronda) ──
     // La alternancia del bloque es por SERIE: cada «Registrar» salta al
     // siguiente ejercicio con series pendientes dentro del bloque.
-    await confirmRestKind(page, 1, 'Descanso superserie');
+    await confirmRestKind(page, 1, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 2 DE 2/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 1, 'Descanso de bloque');
+    await confirmRestKind(page, 1, 'Macrodescanso de bloque');
     await expect(page.getByText(/EJERCICIO 1 DE 2/)).toBeVisible({ timeout: 20000 });
 
     // ── Ronda 2: A2 → ss → B2 cierra el bloque (sin descanso) → cola de dolor ──
-    await confirmRestKind(page, 2, 'Descanso superserie');
+    await confirmRestKind(page, 2, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 2 DE 2/)).toBeVisible({ timeout: 20000 });
     await page.locator('button[aria-label="Confirmar serie 2"]').first().click();
     const pain = page.locator('[data-testid="pain-prompt"]');
@@ -772,21 +772,21 @@ test.describe('Validación funcional A–F (390×844)', () => {
 
     // ── Ronda 1: A1→B1→C1 con descanso superserie; D1 cierra con descanso de bloque ──
     // La alternancia del bloque es por SERIE (no por ejercicio completo).
-    await confirmRestKind(page, 1, 'Descanso superserie');
+    await confirmRestKind(page, 1, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 2 DE 4/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 1, 'Descanso superserie');
+    await confirmRestKind(page, 1, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 3 DE 4/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 1, 'Descanso superserie');
+    await confirmRestKind(page, 1, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 4 DE 4/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 1, 'Descanso de bloque');
+    await confirmRestKind(page, 1, 'Macrodescanso de bloque');
     await expect(page.getByText(/EJERCICIO 1 DE 4/)).toBeVisible({ timeout: 20000 });
 
     // ── Ronda 2: A2→B2→C2→D2 completa el bloque → cola de dolor A→B→C→D ──
-    await confirmRestKind(page, 2, 'Descanso superserie');
+    await confirmRestKind(page, 2, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 2 DE 4/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 2, 'Descanso superserie');
+    await confirmRestKind(page, 2, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 3 DE 4/)).toBeVisible({ timeout: 20000 });
-    await confirmRestKind(page, 2, 'Descanso superserie');
+    await confirmRestKind(page, 2, 'Macrodescanso de superserie');
     await expect(page.getByText(/EJERCICIO 4 DE 4/)).toBeVisible({ timeout: 20000 });
     await page.locator('button[aria-label="Confirmar serie 2"]').first().click();
     const pain = page.locator('[data-testid="pain-prompt"]');
