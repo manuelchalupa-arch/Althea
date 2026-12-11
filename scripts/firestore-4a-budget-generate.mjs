@@ -4,6 +4,7 @@
  * no se modifican; el padding se inyecta en la copia y se regenera en cada run.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { instrumentAllowClauses } from './firestore-4a-budget-scan.mjs'
 
 const source = 'firestore.rules'
 const target = 'tests/fixtures/firestore.rules.4a-budget'
@@ -33,10 +34,7 @@ ${checks};
     }`
 
 let out = src.replace(anchor, instrumentation)
-out = out.replace(
-  /(^[ \t]*allow\b[^:\n]*:\s*if\s*)([^;]*;)/gm,
-  (_match, head, body) => `${head}budgetPads() && (${body.trim().replace(/;$/, '')});`,
-)
+out = instrumentAllowClauses(out)
 
 if (!out.includes('budgetPads() &&')) { throw new Error('No se pudo instrumentar ninguna regla') }
 writeFileSync(target, out)
