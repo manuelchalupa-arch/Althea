@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 const SPLASH_VIDEO_URL = '/videos/althea-splash-mobile.mp4';
 export const MOBILE_SPLASH_BREAKPOINT = 768;
+/** Evento: la app ya tiene algo que mostrar (p. ej. recuperación) y el splash
+ *  decorativo debe retirarse antes de que termine el video. */
+export const SPLASH_SKIP_EVENT = 'althea:splash-skip';
 const SAFETY_TIMEOUT_MS = 15000;
 const MAX_BUFFER_MS = 1000;
 
@@ -14,15 +17,29 @@ const SPLASH_SHOWN_THIS_DOCUMENT = '__ALTHEA_SPLASH_SHOWN_THIS_DOCUMENT__';
 const SPLASH_SHOWN_SESSION = 'althea:splash-shown:v1';
 
 export function isMobileSplashConsumedThisDocument(): boolean {
-  if (typeof window === 'undefined') { return false; }
-  if ((window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] === true) { return true; }
-  try { return sessionStorage.getItem(SPLASH_SHOWN_SESSION) === '1'; } catch { return false; }
+  if (typeof window === 'undefined') {
+    return false;
+  }
+  if ((window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] === true) {
+    return true;
+  }
+  try {
+    return sessionStorage.getItem(SPLASH_SHOWN_SESSION) === '1';
+  } catch {
+    return false;
+  }
 }
 
 function consumeMobileSplashThisDocument(): void {
-  if (typeof window === 'undefined') { return; }
+  if (typeof window === 'undefined') {
+    return;
+  }
   (window as unknown as Record<string, unknown>)[SPLASH_SHOWN_THIS_DOCUMENT] = true;
-  try { sessionStorage.setItem(SPLASH_SHOWN_SESSION, '1'); } catch { /* noop */ }
+  try {
+    sessionStorage.setItem(SPLASH_SHOWN_SESSION, '1');
+  } catch {
+    /* noop */
+  }
 }
 
 export function SplashScreen({ onComplete }: { onComplete: () => void }) {
@@ -33,7 +50,6 @@ export function SplashScreen({ onComplete }: { onComplete: () => void }) {
   const startedRef = useRef(false);
   const playStartedRef = useRef(false);
   const [visible, setVisible] = useState(false);
-
   const clearTimers = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
@@ -89,6 +105,21 @@ export function SplashScreen({ onComplete }: { onComplete: () => void }) {
       window.removeEventListener('resize', update);
     };
   }, [clearTimers, stopVideo, finishSplash]);
+
+  // Salida temprana: si la app necesita mostrar recuperación o estado de
+  // conexión antes de que termine el video, el splash se retira (el contenido
+  // real queda visible debajo). La reproducción se limpia en su propio efecto
+  // porque depende de `visible`.
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    const skip = () => finishSplash();
+    window.addEventListener(SPLASH_SKIP_EVENT, skip);
+    return () => {
+      window.removeEventListener(SPLASH_SKIP_EVENT, skip);
+    };
+  }, [visible, finishSplash]);
 
   // Reproducción: corre SOLO cuando el overlay ya está en el DOM,
   // por eso depende de `visible` y no de banderas previas al render.

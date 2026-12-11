@@ -10,6 +10,7 @@ import { AppRecoveryScreen } from '@/components/AppRecoveryScreen';
 import {
   isMobileSplashConsumedThisDocument,
   MOBILE_SPLASH_BREAKPOINT,
+  SPLASH_SKIP_EVENT,
   SplashScreen,
 } from '@/components/SplashScreen';
 import { MeanderFrieze } from '@/components/brand/MeanderFrieze';
@@ -161,6 +162,19 @@ function Layout() {
   const [configResolved, setConfigResolved] = useState(false);
   // Incrementa cuando termina un restore, para re-evaluar el gate de onboarding.
   const [gateTick, setGateTick] = useState(0);
+
+  // El splash es decorativo: si la recuperación de la cuenta se demora, se
+  // retira para mostrar el estado real (conexión + reintento) en su lugar.
+  // Solo afecta la capa visual; no toca auth, sync ni datos.
+  useEffect(() => {
+    if (appRecovery !== 'restoring' && appRecovery !== 'recovery-required') {
+      return;
+    }
+    const id = window.setTimeout(() => {
+      window.dispatchEvent(new Event(SPLASH_SKIP_EVENT));
+    }, 1200);
+    return () => window.clearTimeout(id);
+  }, [appRecovery]);
 
   // Initialize Firebase config at top level
   useEffect(() => {
@@ -532,7 +546,12 @@ function Layout() {
     );
   }
   if (!authChecked) {
-    return <div className="p-8 text-center">Cargando…</div>;
+    return (
+      <AppRecoveryScreen
+        state="checking-auth"
+        online={typeof navigator === 'undefined' ? true : navigator.onLine}
+      />
+    );
   }
   if (needsLogin && loc.pathname !== '/login') {
     // Conserva la ruta actual (por ejemplo una invitación) después de entrar.
