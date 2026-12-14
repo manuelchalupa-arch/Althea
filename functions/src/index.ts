@@ -3,6 +3,9 @@ import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
+import { removeProgressPresence } from './progress';
+
+export { publishProgress } from './progress';
 
 initializeApp(); // Functions Emulator: integración con Auth/Firestore automática. ADC en producción.
 const db = getFirestore();
@@ -206,6 +209,7 @@ async function runDeletion(uid: string): Promise<void> {
   // 2) Firestore: borrado recursivo + personales independientes + desvincular grupos (propaga; no catch)
   await setPhase(uid, 'deleting_firestore');
   await db.recursiveDelete(db.doc(`users/${uid}`)); // recursivo real; propaga
+  await removeProgressPresence(uid); // quita su banda del agregado anónimo
   await deletePersonalTopLevel(uid);
   await unlinkFromSharedGroups(uid);
 

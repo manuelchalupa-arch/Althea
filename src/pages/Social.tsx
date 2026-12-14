@@ -26,6 +26,8 @@ import {
   socialGroupsAvailable,
 } from '@/services/social/groups';
 import type { MetricTotals } from '@/services/social/metrics';
+import { loadProgressIndex } from '@/services/social/progressData';
+import type { ProgressIndexResult } from '@/services/social/progressIndex';
 import { shareOrDownloadCard } from '@/services/social/shareCard';
 import type { CfRankEntry, RankingResult, SocialEntry, SocialGroup } from '@/services/social/types';
 import { db } from '@/services/storage/db';
@@ -34,6 +36,20 @@ import { useEffect, useRef, useState } from 'react';
 
 type GymGroupView = SocialGroup & { kind: 'gym' };
 type CfGroupView = CfGroup & { kind: 'crossfit' };
+
+const PILLAR_LABELS: Record<keyof ProgressIndexResult['pillars'], string> = {
+  strength: 'Fuerza',
+  reps: 'Reps con peso',
+  isometrics: 'Isométricos',
+  consistency: 'Constancia',
+  hydration: 'Hidratación',
+};
+
+function pillarSummary(progress: ProgressIndexResult): string {
+  return progress.activePillars
+    .map(pillar => `${PILLAR_LABELS[pillar]} ${Math.round(progress.pillars[pillar] ?? 0)}`)
+    .join(' · ');
+}
 
 export default function Social() {
   const [energy, setEnergy] = useState<EnergyState | null>(null);
@@ -56,6 +72,7 @@ export default function Social() {
   const [selected, setSelected] = useState<GymGroupView | CfGroupView | null>(null);
   const [gymRanking, setGymRanking] = useState<RankingResult<SocialEntry> | null>(null);
   const [cfRanking, setCfRanking] = useState<RankingResult<CfRankEntry> | null>(null);
+  const [progressView, setProgressView] = useState<ProgressIndexResult | null>(null);
   const [rankingLoading, setRankingLoading] = useState(false);
   const [duelA, setDuelA] = useState('');
   const [duelB, setDuelB] = useState('');
@@ -146,8 +163,16 @@ export default function Social() {
     setSelected({ ...group, kind: 'gym' });
     setGymRanking(null);
     setCfRanking(null);
+    setProgressView(null);
     setRankingLoading(true);
     setGroupMsg('');
+    let progress: ProgressIndexResult | null = null;
+    try {
+      progress = await loadProgressIndex();
+      setProgressView(progress);
+    } catch {
+      /* sin IP local: la entrada se publica como calibrando */
+    }
     if (metrics && energy) {
       try {
         await publishEntry(group.id, {
@@ -158,6 +183,7 @@ export default function Social() {
           energyPoints: energy.points,
           perfectDays: energy.perfectDaysTotal,
           e1rmBest: metrics.e1rmBest,
+          progressIndex: progress?.ip ?? null,
         });
       } catch {
         setGroupMsg('Sin conexión: se muestra el último ranking guardado.');
@@ -176,6 +202,7 @@ export default function Social() {
     setSelected({ ...group, kind: 'crossfit' });
     setGymRanking(null);
     setCfRanking(null);
+    setProgressView(null);
     setDuelA('');
     setDuelB('');
     setShiftFilter('');
@@ -593,12 +620,13 @@ export default function Social() {
                     <div className="min-w-0 flex-1">
                       <p className="font-body-md text-sm text-on-surface truncate">{row.name}</p>
                       <p className="font-body-sm text-[11px] text-outline">
-                        {row.sessions} sesiones · {row.avgDensity} kg/min · {row.energyPoints}/3
-                        energía
+                        {row.weekVolumeKg.toLocaleString('es-AR')} kg · {row.sessions} sesiones
                       </p>
                     </div>
                     <span className="font-body-md text-sm font-semibold text-secondary whitespace-nowrap">
-                      {row.weekVolumeKg.toLocaleString('es-AR')} kg
+                      {row.progressIndex !== null && row.progressIndex !== undefined
+                        ? `IP ${row.progressIndex}`
+                        : 'Calibrando'}
                     </span>
                   </li>
                 ))}
@@ -609,6 +637,34 @@ export default function Social() {
                   </p>
                 )}
               </ol>
+            )}
+
+            {selected?.kind === 'gym' && progressView && (
+              <div className="mt-3 rounded-xl border border-outline-variant/40 bg-surface-container/30 p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-label-caps text-[10px] uppercase tracking-wider text-outline">
+                    Tu Índice de Progreso
+                  </p>
+                  <span className="font-body-md text-sm font-semibold text-secondary">
+                    {progressView.ip !== null ? `IP ${progressView.ip}` : 'Calibrando'}
+                  </span>
+                </div>
+                <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
+                  {progressView.weightMode === 'relative'
+                    ? `Peso ${progressView.weightBaseKg ?? '—'} → ${progressView.weightCurrentKg ?? '—'} kg: fuerza relativa.`
+                    : 'Sin peso registrado: el IP usa valores absolutos.'}
+                </p>
+                {progressView.activePillars.length > 0 && (
+                  <p className="font-body-sm text-[11px] text-on-surface mt-1">
+                    {pillarSummary(progressView)}
+                  </p>
+                )}
+                {!progressView.calibrated && (
+                  <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
+                    Base: {progressView.sessionsBase} de 6 sesiones en los primeros 14 días.
+                  </p>
+                )}
+              </div>
             )}
 
             {cfRanking && (

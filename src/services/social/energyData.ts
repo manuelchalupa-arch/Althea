@@ -5,6 +5,7 @@
  */
 import { db } from '@/services/storage/db';
 import type { PostWorkoutSurvey } from '@/services/training/domain';
+import { isTrainedStatus, loadTrainedDates } from '@/services/training/programDays';
 import { getCycleFromProfile, getTrainingDayForDate } from '@/utils/cycle';
 import { dayKeyOffset, todayKey, weekStartKey } from '@/utils/dates';
 import { computeEnergy, ENERGY_WINDOW_DAYS, type EnergyDayInput, type EnergyState } from './energy';
@@ -15,8 +16,6 @@ import {
   type MetricTotals,
   type SessionMetrics,
 } from './metrics';
-
-const TRAINED_STATUSES = new Set(['COMPLETED', 'PARTIAL']);
 
 export interface SocialMetricsBundle {
   sessions: MetricSessionInput[];
@@ -39,64 +38,31 @@ export async function loadEnergyState(): Promise<EnergyState> {
   const cycleStart =
     typeof cycle.startDate === 'string' && cycle.startDate > start ? cycle.startDate : start;
 
-  const [
-    trainingSessions,
-    cfResults,
-    activitySessions,
-    recoveryChecks,
-    hydrationLogs,
-    bottleLogs,
-    measurements,
-  ] = await Promise.all([
-    db.trainingSessions
-      .where('calendarDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.cfResults
-      .where('date')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.activitySessions
-      .where('calendarDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.recoveryChecks
-      .where('localDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.hydrationLogs
-      .where('localDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.hydrationBottleLogs
-      .where('localDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-    db.bodyMeasurements
-      .where('localDate')
-      .aboveOrEqual(start)
-      .toArray()
-      .catch(() => []),
-  ]);
-
-  const trainedDates = new Set<string>();
-  for (const session of trainingSessions) {
-    if (TRAINED_STATUSES.has(String(session.sessionStatus))) {
-      trainedDates.add(String(session.calendarDate));
-    }
-  }
-  for (const result of cfResults) {
-    trainedDates.add(String(result.date));
-  }
-  for (const session of activitySessions) {
-    trainedDates.add(String(session.calendarDate));
-  }
+  const [trainedDates, recoveryChecks, hydrationLogs, bottleLogs, measurements] = await Promise.all(
+    [
+      loadTrainedDates(start),
+      db.recoveryChecks
+        .where('localDate')
+        .aboveOrEqual(start)
+        .toArray()
+        .catch(() => []),
+      db.hydrationLogs
+        .where('localDate')
+        .aboveOrEqual(start)
+        .toArray()
+        .catch(() => []),
+      db.hydrationBottleLogs
+        .where('localDate')
+        .aboveOrEqual(start)
+        .toArray()
+        .catch(() => []),
+      db.bodyMeasurements
+        .where('localDate')
+        .aboveOrEqual(start)
+        .toArray()
+        .catch(() => []),
+    ]
+  );
 
   const restDates = inWindow(
     recoveryChecks.map(check => String(check.localDate)),
@@ -162,7 +128,7 @@ export async function loadMetrics(): Promise<SocialMetricsBundle> {
   ]);
 
   const trainedSessions = sessionsRaw.filter(session =>
-    TRAINED_STATUSES.has(String(session.sessionStatus))
+    isTrainedStatus(String(session.sessionStatus))
   );
   const setRecords = trainedSessions.length
     ? await db.setRecords

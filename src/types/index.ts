@@ -215,6 +215,10 @@ export interface UserProfile {
     methodId?: string;
     methodJustification?: string;
   };
+  /** Pausas declaradas de la racha (congelan la racha, nunca el IP). */
+  streakPauses?: Array<{ start: string; end: string; createdAt: string }>;
+  /** Envío voluntario del IP al percentil global (solo el número). */
+  percentileOptIn?: boolean;
   // Perfil onboarding Coach IA
   displayName?: string;
   email?: string;

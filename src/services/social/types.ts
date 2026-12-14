@@ -13,6 +13,8 @@ export interface SocialEntry {
   energyPoints: number;
   perfectDays: number;
   e1rmBest: number;
+  /** Índice de Progreso 0-100 (mejora propia ajustada por peso). Null = calibrando. */
+  progressIndex?: number | null;
   updatedAt: string;
 }
 

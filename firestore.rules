@@ -541,7 +541,8 @@ service cloud.firestore {
         && request.resource.data.uid == uid
         && request.resource.data.keys().hasOnly([
           'uid', 'name', 'initials', 'weekStart', 'sessions', 'weekVolumeKg',
-          'avgDensity', 'energyPoints', 'perfectDays', 'e1rmBest', 'updatedAt'
+          'avgDensity', 'energyPoints', 'perfectDays', 'e1rmBest', 'progressIndex',
+          'updatedAt'
         ]);
       allow delete: if request.auth.uid == uid || isSocialOwner(groupId);
     }

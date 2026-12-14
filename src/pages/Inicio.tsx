@@ -1,23 +1,22 @@
-import { getCanonicalCycle } from '@/services/planning/cycleVersions';
+import { resolveDisplayCycle } from '@/services/planning/displayCycle';
 import { db, ensureSeeded } from '@/services/storage/db';
 import { formatAgendaDate, getCycleFromProfile, getTrainingDayForDate } from '@/utils/cycle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import SemanticIcon from '../components/ui/SemanticIcon';
 
-import { AltheaPanel } from '@/components/althea';
+import { AltheaButton, AltheaPanel } from '@/components/althea';
+import { AltheaDatePicker } from '@/components/althea/AltheaDatePicker';
 import BrandIcon from '@/components/brand/BrandIcon';
-import GymPaymentCard from '@/components/gym/GymPaymentCard';
+import { gymExpiry, readGymPayment, saveGymPayment } from '@/components/gym/GymPaymentCard';
+import { Racha } from '@/components/home/Racha';
 import ScienceTip from '@/components/home/ScienceTip';
 import { WaterBottle } from '@/components/recovery/WaterBottle';
-import { EnergyCard } from '@/components/social/EnergyCard';
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useVisibleSections } from '@/hooks/useVisibleSections';
 import type { TrainingMethodId } from '@/services/ai/trainingMethods';
 import { getMethod } from '@/services/ai/trainingMethodsDB';
-import type { EnergyState } from '@/services/social/energy';
-import { loadEnergyState } from '@/services/social/energyData';
 import type { DiaryEntry } from '@/services/storage/diaryStore';
 import {
   getChangedData,
@@ -425,26 +424,9 @@ export default function Inicio() {
   }, [cycle, weekKeys, overrideDay]);
 
   const [activasHoy, setActivasHoy] = useState<number | null>(null);
-  const [energyState, setEnergyState] = useState<EnergyState | null>(null);
-  const [energyLoading, setEnergyLoading] = useState(true);
-  useEffect(() => {
-    let alive = true;
-    loadEnergyState()
-      .then(state => {
-        if (alive) {
-          setEnergyState(state);
-        }
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (alive) {
-          setEnergyLoading(false);
-        }
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // La fecha de pago se comparte con GymPaymentCard vía la misma clave.
+  const [gymPayment, setGymPayment] = useState<string | null>(readGymPayment);
+  const [gymEditing, setGymEditing] = useState(false);
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -545,33 +527,9 @@ export default function Inicio() {
     migrateSessionOverridesFromLocalStorage().catch(() => {});
     const sync = async () => {
       const p = await db.userProfile.get('me');
-      const canonical = await getCanonicalCycle(p!);
-      // La rutina activa manda sobre la disponibilidad declarada en el
-      // onboarding: sus descansos se respetan y los días vacíos no se rellenan.
-      const { getActiveRoutineId, getActiveRoutine } =
-        await import('@/services/storage/routineStore');
-      const activeId = await getActiveRoutineId().catch(() => null);
-      const active = activeId
-        ? ((await db.routineStore.get(activeId)) as any)
-        : await getActiveRoutine().catch(() => null);
-      const hasDays =
-        !!active &&
-        Object.values(active.dayExercises || {}).some(
-          (arr: any) => Array.isArray(arr) && arr.length > 0
-        );
-      // Un día del weekMap sin ejercicios en la rutina es descanso, no se rellena.
-      const activeWeekMap = (active?.cycle?.weekMap || []).map((n: number | null) =>
-        n !== null && active.dayExercises?.[n]?.length ? n : null
-      );
-      const c: CycleConfig =
-        hasDays && active?.cycle
-          ? {
-              ...canonical,
-              weekMap: activeWeekMap,
-              trainingDays: active.cycle.trainingDays,
-              methodId: active.cycle.methodId ?? canonical.methodId,
-            }
-          : canonical;
+      // Misma resolución que la racha y el IP: rutina activa manda; un día sin
+      // ejercicios es descanso y no se rellena.
+      const c = await resolveDisplayCycle(p ?? null);
       if (!mountedRef.current) {
         return;
       }
@@ -888,6 +846,30 @@ export default function Inicio() {
       ? Math.round(((gymKcalHoy ?? 0) + (activasHoy ?? 0)) * 10) / 10
       : null;
 
+  const gymExp = gymPayment ? gymExpiry(gymPayment) : null;
+  const gymTone =
+    gymExp?.status === 'expired'
+      ? 'border-error/45 bg-error/10 text-error'
+      : gymExp?.status === 'soon'
+        ? 'border-[var(--althea-warning)]/40 bg-[var(--althea-warning-soft)] text-[var(--althea-warning)]'
+        : 'border-outline-variant/50 bg-surface-container text-on-surface';
+  const gymDueLabel = gymExp
+    ? parseLocalDateKey(gymExp.due).toLocaleDateString('es-AR', { day: 'numeric', month: 'short' })
+    : '';
+  const gymCountdown = !gymExp
+    ? 'Sin fecha de pago'
+    : gymExp.daysLeft < 0
+      ? `Venció hace ${Math.abs(gymExp.daysLeft)} ${Math.abs(gymExp.daysLeft) === 1 ? 'día' : 'días'}`
+      : gymExp.daysLeft === 0
+        ? 'Vence hoy'
+        : `Vence en ${gymExp.daysLeft} ${gymExp.daysLeft === 1 ? 'día' : 'días'}`;
+  const saveGymPaymentDate = (value: string) => {
+    const next = isDateKey(value) ? value : null;
+    saveGymPayment(next);
+    setGymPayment(next);
+    setGymEditing(false);
+  };
+
   // ── Layout único (desktop + mobile). Los 3 elementos principales
   // (hidratación, macros, mapa muscular) van en la primera fila del grid,
   // visible sin scroll en condiciones normales. En móvil se apilan en una
@@ -1049,8 +1031,6 @@ export default function Inicio() {
           </div>
         </AltheaPanel>
 
-        <EnergyCard state={energyState} loading={energyLoading} />
-
         {/* Resumen transversal de datos personales — accesos rápidos a los módulos. */}
         <section
           data-testid="inicio-dashboard-summaries"
@@ -1161,34 +1141,41 @@ export default function Inicio() {
           </div>
         </div>
 
-        {/* Cuota del gimnasio — tira compacta: pago, vencimiento (+1 mes real) y aviso a 5 días */}
-        <GymPaymentCard />
-
         {/* ─── FILA 1 — MÁXIMA PRIORIDAD: hidratación + gasto calórico ───
              Nutrición queda en segundo plano (MacroSummary vive en /nutricion). */}
         <section className="dashboard-top-grid grid grid-cols-1 gap-6 sm:grid-cols-2">
-          {/* Hidratación — tarjeta grande y destacada */}
-          <div className="domain-hydration border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-secondary-container/40 border border-secondary/40 flex items-center justify-center shrink-0">
-                  <SemanticIcon name="water_drop" size={20} className="text-secondary" />
+          <div className="flex min-w-0 flex-col gap-6">
+            {/* Hidratación — tarjeta grande y destacada */}
+            <div className="domain-hydration border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-10 h-10 rounded-xl bg-secondary-container/40 border border-secondary/40 flex items-center justify-center shrink-0">
+                    <SemanticIcon name="water_drop" size={20} className="text-secondary" />
+                  </div>
+                  <span className="font-label-caps text-[10px] uppercase text-on-surface font-semibold truncate">
+                    Hidratación
+                  </span>
                 </div>
-                <span className="font-label-caps text-[10px] uppercase text-on-surface font-semibold truncate">
-                  Hidratación
-                </span>
+                {isVisible('nutrition') && (
+                  <Link
+                    to="/nutricion"
+                    className="shrink-0 inline-flex items-center min-h-[44px] text-[10px] text-on-surface-variant font-label-caps hover:text-primary transition-colors"
+                  >
+                    Nutrición →
+                  </Link>
+                )}
               </div>
-              {isVisible('nutrition') && (
-                <Link
-                  to="/nutricion"
-                  className="shrink-0 inline-flex items-center min-h-[44px] text-[10px] text-on-surface-variant font-label-caps hover:text-primary transition-colors"
-                >
-                  Nutrición →
-                </Link>
-              )}
+              {/* Solo visual: el registro y la configuración viven en Nutrición. */}
+              <WaterBottle size="sm" allowQuickAdd />
             </div>
-            {/* Solo visual: el registro y la configuración viven en Nutrición. */}
-            <WaterBottle size="sm" allowQuickAdd />
+
+            {/* Racha individual — tarjeta propia justo debajo de la botella y antes del gasto calórico. */}
+            <div
+              data-testid="inicio-racha-card"
+              className="border border-outline-variant/40 rounded-2xl p-4 sm:p-5 min-w-0 shadow-al-sm bg-surface-container"
+            >
+              <Racha />
+            </div>
           </div>
 
           {isVisible('training') && (
@@ -1307,38 +1294,73 @@ export default function Inicio() {
             </div>
           )}
 
-          {/* Actividad libre — acceso rápido al registro de movimiento no fuerza.
-              En día de descanso ocupa las 3 columnas (no dejamos hueco). */}
-          <div
-            className={`space-y-6 ${isRest && !todayCompleted ? 'lg:col-span-3' : 'lg:col-span-1'}`}
-          >
-            {/* Actividad libre */}
-            <div className="domain-training border border-outline-variant/40 rounded-2xl p-4 sm:p-5 space-y-2 min-w-0 shadow-al-sm bg-surface-container">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-teal-700/20 border border-teal-700/30 flex items-center justify-center shrink-0">
-                    <SemanticIcon name="directions_run" size={20} className="text-teal-600" />
-                  </div>
-                  <span className="font-label-caps text-[10px] uppercase text-on-surface font-semibold">
-                    Actividad libre
+          {/* Cuota de gimnasio + Actividad libre: dos bloques iguales lado a lado. */}
+          <div className="lg:col-span-1 border border-outline-variant/40 rounded-2xl p-4 sm:p-5 min-w-0 shadow-al-sm bg-surface-container">
+            <div className="grid grid-cols-2 items-stretch gap-3">
+              <div className="flex min-w-0 flex-col gap-2">
+                <AltheaButton
+                  icon="fitness_center"
+                  onClick={() => setGymEditing(editing => !editing)}
+                  aria-expanded={gymEditing}
+                  className="w-full !min-h-[52px] rounded-xl bg-primary text-on-primary font-label-caps !text-[11px] uppercase font-bold"
+                >
+                  Cuota gimnasio
+                </AltheaButton>
+
+                <button
+                  type="button"
+                  data-testid="gym-quota-expiry"
+                  data-status={gymExp?.status ?? 'none'}
+                  onClick={() => setGymEditing(editing => !editing)}
+                  aria-expanded={gymEditing}
+                  aria-label={`Editar fecha de pago. ${gymCountdown}`}
+                  className={`flex min-h-[68px] flex-1 flex-col justify-center rounded-xl border px-3 py-2 text-left transition-colors ${gymTone}`}
+                >
+                  <span className="text-[9px] uppercase tracking-wider opacity-75">
+                    Vencimiento
                   </span>
-                </div>
-                <span className="shrink-0 font-label-caps text-[10px] text-on-surface-variant uppercase">
-                  Registro rápido
-                </span>
+                  <span className="text-[13px] font-semibold leading-tight">{gymCountdown}</span>
+                  <span className="text-[10px] leading-tight opacity-80">
+                    {gymExp
+                      ? gymExp.status === 'expired'
+                        ? 'Renová la cuota'
+                        : `Vence el ${gymDueLabel}`
+                      : 'Tocá para configurar'}
+                  </span>
+                </button>
               </div>
-              <p className="text-[11px] text-on-surface-variant">
-                Caminatas, deportes o movimiento fuera de la fuerza.
-              </p>
-              <Link
-                to="/actividad"
-                aria-label="Registrar actividad libre"
-                data-testid="inicio-activity-btn"
-                className="w-full min-h-[48px] rounded-xl bg-teal-700 text-white hover:bg-teal-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 text-[12px] font-semibold tracking-wide uppercase flex items-center justify-center gap-2"
+
+              <AltheaButton
+                variant="secondary"
+                onClick={() => void window.open('/actividad', '_blank')}
+                className="h-full w-full flex-col gap-2 rounded-xl bg-surface-container text-on-surface font-label-caps !text-[11px] uppercase"
               >
-                Actividad libre
-              </Link>
+                <SemanticIcon name="directions_run" size={26} ariaHidden />
+                <span>Actividad libre</span>
+              </AltheaButton>
             </div>
+
+            {gymEditing && (
+              <div className="mt-3 space-y-2 rounded-xl border border-outline-variant/50 bg-surface-container-high/40 p-3">
+                <p className="font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant">
+                  Fecha de pago del gimnasio
+                </p>
+                <AltheaDatePicker
+                  testId="gym-quota-input"
+                  ariaLabel="Fecha de pago del gimnasio"
+                  value={gymPayment ?? ''}
+                  onChange={saveGymPaymentDate}
+                  className="w-full"
+                />
+                <button
+                  type="button"
+                  onClick={() => setGymEditing(false)}
+                  className="min-h-[36px] text-[11px] text-on-surface-variant underline"
+                >
+                  Cancelar
+                </button>
+              </div>
+            )}
           </div>
         </section>
       </main>

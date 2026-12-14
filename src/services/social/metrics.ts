@@ -59,7 +59,7 @@ export function rpeFactor(rpe?: number): number {
   return Math.min(1.25, Math.max(0.75, 1 + (value - 5) * 0.05));
 }
 
-function epley(weightKg: number, reps: number): number {
+export function epley(weightKg: number, reps: number): number {
   if (weightKg <= 0 || reps <= 0 || reps > 30) {
     return 0;
   }

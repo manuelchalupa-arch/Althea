@@ -3,12 +3,21 @@ Object.defineProperty(exports, '__esModule', { value: true });
 exports.retryPendingAccountDeletions =
   exports.requestAccountDeletion =
   exports.PERSONAL_TABLES =
+  exports.publishProgress =
     void 0;
 const app_1 = require('firebase-admin/app');
 const auth_1 = require('firebase-admin/auth');
 const firestore_1 = require('firebase-admin/firestore');
 const https_1 = require('firebase-functions/v2/https');
 const scheduler_1 = require('firebase-functions/v2/scheduler');
+const progress_1 = require('./progress');
+var progress_2 = require('./progress');
+Object.defineProperty(exports, 'publishProgress', {
+  enumerable: true,
+  get: function () {
+    return progress_2.publishProgress;
+  },
+});
 (0, app_1.initializeApp)(); // Functions Emulator: integración con Auth/Firestore automática. ADC en producción.
 const db = (0, firestore_1.getFirestore)();
 const auth = (0, auth_1.getAuth)();
@@ -197,6 +206,7 @@ async function runDeletion(uid) {
   // 2) Firestore: borrado recursivo + personales independientes + desvincular grupos (propaga; no catch)
   await setPhase(uid, 'deleting_firestore');
   await db.recursiveDelete(db.doc(`users/${uid}`)); // recursivo real; propaga
+  await (0, progress_1.removeProgressPresence)(uid); // quita su banda del agregado anónimo
   await deletePersonalTopLevel(uid);
   await unlinkFromSharedGroups(uid);
   // 3) Auth: eliminar; auth/user-not-found = fase ya hecha; verificar (propaga; NO catch silencioso)

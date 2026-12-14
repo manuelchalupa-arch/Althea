@@ -20,6 +20,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { withCache } from './cache';
+import { parseGymEntry, sortGymEntries } from './gymRanking';
 import type { RankingResult, SocialEntry, SocialGroup } from './types';
 
 const GROUPS = 'socialGroups';
@@ -100,24 +101,6 @@ function groupFromDoc(id: string, data: Record<string, unknown>): SocialGroup {
     memberNames,
     inviteCode: typeof data.inviteCode === 'string' ? data.inviteCode : '',
     createdAt: typeof data.createdAt === 'string' ? data.createdAt : '',
-    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
-  };
-}
-
-function entryFromDoc(data: Record<string, unknown>): SocialEntry {
-  const number = (value: unknown) =>
-    typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return {
-    uid: typeof data.uid === 'string' ? data.uid : '',
-    name: typeof data.name === 'string' ? data.name : 'Atleta',
-    initials: typeof data.initials === 'string' ? data.initials : 'AL',
-    weekStart: typeof data.weekStart === 'string' ? data.weekStart : '',
-    sessions: number(data.sessions),
-    weekVolumeKg: number(data.weekVolumeKg),
-    avgDensity: number(data.avgDensity),
-    energyPoints: number(data.energyPoints),
-    perfectDays: number(data.perfectDays),
-    e1rmBest: number(data.e1rmBest),
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
   };
 }
@@ -242,11 +225,8 @@ export async function loadGymRanking(groupId: string): Promise<RankingResult<Soc
   requireUser();
   return withCache<SocialEntry>(groupId, 'gym', async () => {
     const snap = await getDocs(collection(firestore(), GROUPS, groupId, ENTRIES));
-    return snap.docs
-      .map(item => entryFromDoc(item.data() as Record<string, unknown>))
-      .sort(
-        (a, b) =>
-          b.weekVolumeKg - a.weekVolumeKg || b.sessions - a.sessions || a.name.localeCompare(b.name)
-      );
+    return sortGymEntries(
+      snap.docs.map(item => parseGymEntry(item.data() as Record<string, unknown>))
+    );
   });
 }
