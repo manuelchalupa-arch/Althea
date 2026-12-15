@@ -21,7 +21,7 @@ export function GroupPodium({
       <AltheaCardHeader
         title="Podio de la semana"
         subtitle="IP promedio de cada grupo"
-        icon="emoji_events"
+        icon="leaderboard"
       />
       {loading && (
         <p className="font-body-sm text-sm text-on-surface-variant mt-3">Cargando podio…</p>
