@@ -345,6 +345,15 @@ describe('021 — paridad y migración sin pérdida', () => {
     const status = await autoRestore(UID, false);
 
     expect(status).toBe('restored');
+    // El bootstrap corre en segundo plano cuando el restore está throttled.
+    for (let i = 0; i < 100; i++) {
+      const m = fakeStore.get(`users/${UID}/meta/backupManifest`) as
+        { schemaVersion?: number; status?: string } | undefined;
+      if (m?.schemaVersion === SCHEMA_VERSION && m?.status === 'complete') {
+        break;
+      }
+      await new Promise(r => setTimeout(r, 20));
+    }
     expect(fakeStore.has(`users/${UID}/customFoods/cf-1`)).toBe(true);
     expect(fakeStore.has(`users/${UID}/hydrationBottleLogs/hl-local`)).toBe(true);
     expect(fakeStore.has(`users/${UID}/hydrationBottles/bottle-1`)).toBe(true);

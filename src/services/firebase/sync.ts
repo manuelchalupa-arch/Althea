@@ -570,7 +570,6 @@ export async function autoRestore(uid: string, force = false): Promise<RestoreSt
       last = Number(localStorage.getItem(AUTO_RESTORE_PREFIX + uid) || 0);
     } catch {}
     const throttled = !force && Date.now() - last < AUTO_RESTORE_MS;
-    let ranRestore = false;
     let restoreStatus: RestoreStatus = 'restored';
     if (!throttled) {
       // P0-E + §2: único flujo de restauración; restoreUserData solo descarga.
@@ -581,7 +580,6 @@ export async function autoRestore(uid: string, force = false): Promise<RestoreSt
       if (r.status === 'offline') {
         return 'offline';
       }
-      ranRestore = true;
       restoreStatus = r.status;
       if (r.status !== 'new-account') {
         // sincronización incremental separada de la restauración (no reenvío de restauración)
@@ -596,18 +594,23 @@ export async function autoRestore(uid: string, force = false): Promise<RestoreSt
         localStorage.setItem(AUTO_RESTORE_PREFIX + uid, String(Date.now()));
       } catch {}
     }
-    // Bootstrap idempotente e independiente del throttle: sube datos locales
-    // preexistentes que antes no se sincronizaban (p. ej. origen Netlify) y
-    // refresca el manifiesto una sola vez tras cambiar SCHEMA_VERSION.
-    try {
-      const { bootstrapUserBackup } = await import('@/services/firebase/bootstrapUserBackup');
-      await bootstrapUserBackup(uid);
-    } catch {
-      /* best-effort: lo local y la cola quedan intactos */
-    }
-    if (!ranRestore) {
+    // Bootstrap idempotente: sube datos locales preexistentes que antes no se
+    // sincronizaban (p. ej. origen Netlify) y refresca el manifiesto una sola
+    // vez tras cambiar SCHEMA_VERSION.
+    const runBootstrap = async () => {
+      try {
+        const { bootstrapUserBackup } = await import('@/services/firebase/bootstrapUserBackup');
+        await bootstrapUserBackup(uid);
+      } catch {
+        /* best-effort: lo local y la cola quedan intactos */
+      }
+    };
+    if (throttled) {
+      // El restore ya está al día: no bloquear la entrada si Firestore no responde.
+      void runBootstrap();
       return 'restored';
     }
+    await runBootstrap();
     if (restoreStatus === 'new-account') {
       return 'new-account';
     }
