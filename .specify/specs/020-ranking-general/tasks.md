@@ -12,5 +12,6 @@
 - [x] T010 Eliminar `groupPodium.ts`, `groupPodium.test.ts` y `GroupPodium.tsx`; el podio de grupos de 019 queda obsoleto.
 - [x] T011 `docs/RACHA_RANKING_IP.md`: IP desde la primera sesión, ranking general, podios y privacidad.
 - [x] T012 Marcar la spec 019 como reemplazada por 020.
-- [ ] T013 Verificación: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, `npm run check:release`.
-- [ ] T014 Desplegar reglas en `althea-stg` y `althea-4b1d0`; verificar el bundle publicado con "Ranking general".
+- [x] T013 Verificación: `npx tsc --noEmit`, `npm run lint`, `npm test`, `npm run build`, `npm run check:release`.
+- [x] T014 Desplegar reglas en `althea-stg` y `althea-4b1d0`; verificar el bundle publicado con "Ranking general".
+- [ ] T015 Bloqueado: desplegar la Function del percentil cuando Blaze esté activo (hoy `althea-4b1d0` sigue en Spark).
