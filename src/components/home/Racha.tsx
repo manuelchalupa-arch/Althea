@@ -11,6 +11,7 @@ import {
 } from '@/services/social/percentile';
 import { loadProgressIndex } from '@/services/social/progressData';
 import type { ProgressIndexResult } from '@/services/social/progressIndex';
+import { publishPublicRanking } from '@/services/social/publicRanking';
 import { db } from '@/services/storage/db';
 import { MAX_CHIPS, VALID_DAYS_PER_CHIP, type StreakTodayStatus } from '@/services/streak/streak';
 import {
@@ -242,7 +243,7 @@ function PercentileSection({
       {optIn === true && (
         <p className="text-[11px] text-on-surface leading-snug mt-1">
           {progress && progress.ip === null
-            ? 'Se activa cuando termines tu calibración (6 sesiones o 14 días).'
+            ? 'Se activa cuando tengas tu primer IP.'
             : percentile?.percentile !== null && percentile?.percentile !== undefined
               ? `Mejor que el ${percentile.percentile} % de la app.`
               : 'Se calcula al conectar.'}
@@ -287,11 +288,14 @@ export function Racha() {
       setError('No se pudo leer la racha local.');
       return;
     }
+    const index = await loadProgressIndex().catch(() => null);
+    setProgress(index);
+    if (index?.ip !== null && index?.ip !== undefined) {
+      void publishPublicRanking(index.ip).catch(() => undefined);
+    }
     if (optIn !== true) {
       return;
     }
-    const index = await loadProgressIndex().catch(() => null);
-    setProgress(index);
     setPercentile(await loadPercentile(index?.ip ?? null, true));
   }, [optIn]);
 

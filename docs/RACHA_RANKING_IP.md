@@ -1,6 +1,6 @@
 # Racha individual, pausa y Índice de Progreso (IP)
 
-**Feature**: 018-racha-ranking-progreso · **Última actualización**: 2026-12-12
+**Feature**: 018-racha-ranking-progreso · 020-ranking-general · **Última actualización**: 2026-12-14
 
 ## Racha individual
 
@@ -27,9 +27,11 @@
 
 Compara la ventana actual de **28 días** contra la línea base propia:
 
-- **Base**: primeras **6 sesiones** dentro de los primeros **14 días**.
-- **Actual**: sesiones de los últimos 28 días que no pertenecen a la base.
-- Sin 6 sesiones ni 14 días transcurridos, el IP queda **calibrando** (`null`).
+- **Base**: la **primera sesión** de entrenamiento.
+- **Actual**: sesiones de los últimos 28 días que no son la base.
+- Con **una sola sesión** el IP es **50 (base)**, aunque la constancia dé 100.
+- Desde la **segunda sesión** el IP se mueve con el crecimiento y la constancia.
+- Sin ninguna sesión el IP queda en **`null`** (sin sesiones).
 
 ### Pilares y pesos
 
@@ -55,16 +57,20 @@ Compara la ventana actual de **28 días** contra la línea base propia:
 ### Ranking del grupo
 
 - Se ordena por **IP** de mayor a menor; el volumen es un dato secundario.
-- Las entradas antiguas sin IP se leen como `null` (“Calibrando”) y quedan al final.
+- Las entradas antiguas sin IP se leen como `null` («Sin IP») y quedan al final.
 - Desempate: sesiones, luego nombre.
+- Arriba del ranking completo se muestra el **podio del grupo**: los 3 integrantes con mejor IP.
 
-### Podio entre grupos (019)
+### Ranking general y podio de la app (020)
 
-- Cada grupo publica un resumen semanal en `socialGroupStats/{groupId}` al abrirse: **IP promedio** de sus integrantes calibrados, cuántos tienen IP y cuántos integrantes hay.
-- Cualquier persona autenticada lee los resúmenes; solo un integrante escribe el de su grupo.
-- El podio muestra los **3 grupos con mejor IP promedio** de la semana ISO actual. Filtra grupos con menos de 2 integrantes o menos de 2 con IP.
-- Solo nombre de grupo, IP promedio y cantidad con IP. Sin integrantes ni identidades.
-- Sin conexión se muestra el último podio guardado con su fecha. No usa Cloud Functions.
+- Cada persona publica su **ficha pública** en `publicRanking/{uid}`: nombre, iniciales, IP y fecha. Nada más.
+- Se publica al abrir Inicio (si hay IP) y al abrir Comunidad. No requiere acción manual.
+- Cualquier persona autenticada lee el ranking; solo la propia persona escribe su ficha.
+- El ranking general muestra el **top 50 por IP** y el **puesto propio** («#12 de 87»), calculado con dos conteos del servidor, sin traer todos los documentos.
+- Arriba del listado se muestra el **podio general**: los 3 primeros.
+- Empates: comparten puesto; el orden visual desempata por nombre.
+- Sin conexión se muestra el último ranking guardado con su fecha. No usa Cloud Functions.
+- La **racha es privada**: nunca se publica en el ranking ni en el grupo.
 
 ## Percentil global (opt-in)
 
@@ -78,4 +84,5 @@ Compara la ventana actual de **28 días** contra la línea base propia:
 
 - Todos los campos son aditivos: `progressIndex`, `streakPauses`, `percentileOptIn`.
 - No se borran documentos, sesiones, rutinas ni perfiles existentes.
+- El ranking general solo expone nombre, iniciales e IP; nunca email, foto, peso, sesiones ni racha.
 - El cálculo del IP es de solo lectura sobre `trainingSessions`, `setRecords`, `bodyMeasurements` y agua.

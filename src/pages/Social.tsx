@@ -1,6 +1,8 @@
 import { AltheaBadge, AltheaButton, AltheaCard, AltheaCardHeader } from '@/components/althea';
+import { Avatar } from '@/components/social/Avatar';
 import { EnergyCard } from '@/components/social/EnergyCard';
-import { GroupPodium } from '@/components/social/GroupPodium';
+import { Podium } from '@/components/social/Podium';
+import { PublicRankingCard } from '@/components/social/PublicRanking';
 import { ShareCard, type ShareFormat } from '@/components/social/ShareCard';
 import SemanticIcon from '@/components/ui/SemanticIcon';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -16,11 +18,6 @@ import { publishAndLoadCfRanking } from '@/services/social/crossfitRanking';
 import type { EnergyState } from '@/services/social/energy';
 import { loadEnergyState, loadMetrics } from '@/services/social/energyData';
 import {
-  loadGroupPodium,
-  publishGroupSummary,
-  type GroupPodiumRow,
-} from '@/services/social/groupPodium';
-import {
   createGroup,
   displayNameOf,
   initialsOf,
@@ -34,6 +31,11 @@ import {
 import type { MetricTotals } from '@/services/social/metrics';
 import { loadProgressIndex } from '@/services/social/progressData';
 import type { ProgressIndexResult } from '@/services/social/progressIndex';
+import {
+  loadPublicRanking,
+  publishPublicRanking,
+  type PublicRankingResult,
+} from '@/services/social/publicRanking';
 import { shareOrDownloadCard } from '@/services/social/shareCard';
 import type { CfRankEntry, RankingResult, SocialEntry, SocialGroup } from '@/services/social/types';
 import { db } from '@/services/storage/db';
@@ -69,10 +71,9 @@ export default function Social() {
   const [cfGroups, setCfGroups] = useState<CfGroup[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(false);
   const [groupMsg, setGroupMsg] = useState('');
-  const [podiumRows, setPodiumRows] = useState<GroupPodiumRow[]>([]);
-  const [podiumLoading, setPodiumLoading] = useState(false);
-  const [podiumOffline, setPodiumOffline] = useState(false);
-  const [podiumUpdatedAt, setPodiumUpdatedAt] = useState('');
+  const [publicRanking, setPublicRanking] = useState<PublicRankingResult | null>(null);
+  const [publicLoading, setPublicLoading] = useState(false);
+  const [myIp, setMyIp] = useState<number | null>(null);
   const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -165,23 +166,31 @@ export default function Social() {
     }
   }
 
-  async function refreshPodium() {
-    setPodiumLoading(true);
+  async function refreshPublicRanking() {
+    setPublicLoading(true);
     try {
-      const result = await loadGroupPodium();
-      setPodiumRows(result.rows);
-      setPodiumOffline(result.offline);
-      setPodiumUpdatedAt(result.updatedAt);
+      let ip: number | null = null;
+      try {
+        const progress = await loadProgressIndex();
+        ip = progress.ip;
+        setMyIp(ip);
+        if (ip !== null) {
+          await publishPublicRanking(ip).catch(() => undefined);
+        }
+      } catch {
+        /* sin IP local: el ranking se lee igual */
+      }
+      setPublicRanking(await loadPublicRanking(ip));
     } catch {
-      /* sin caché: queda el podio que ya se veía */
+      /* sin caché: queda el ranking que ya se veía */
     } finally {
-      setPodiumLoading(false);
+      setPublicLoading(false);
     }
   }
 
   useEffect(() => {
     void refreshGroups();
-    void refreshPodium();
+    void refreshPublicRanking();
   }, []);
 
   async function openGymGroup(group: SocialGroup) {
@@ -196,7 +205,10 @@ export default function Social() {
       progress = await loadProgressIndex();
       setProgressView(progress);
     } catch {
-      /* sin IP local: la entrada se publica como calibrando */
+      /* sin IP local: la entrada se publica sin IP */
+    }
+    if (progress && progress.ip !== null) {
+      void publishPublicRanking(progress.ip).catch(() => undefined);
     }
     if (metrics && energy) {
       try {
@@ -217,10 +229,6 @@ export default function Social() {
     try {
       const ranking = await loadGymRanking(group.id);
       setGymRanking(ranking);
-      // El resumen del grupo alimenta el podio entre grupos; sin red se reintenta al volver.
-      void publishGroupSummary(group, ranking.rows)
-        .then(() => refreshPodium())
-        .catch(() => undefined);
     } catch {
       setGroupMsg('No hay un ranking guardado todavía para este grupo.');
     } finally {
@@ -353,8 +361,8 @@ export default function Social() {
         </p>
         <h1 className="font-headline text-2xl text-on-surface">Tu impulso, en compañía</h1>
         <p className="font-body-sm text-sm text-on-surface-variant max-w-2xl leading-relaxed">
-          Energía personal, logros para compartir y rankings privados dentro de tus grupos. Sin feed
-          y sin rankings globales.
+          Energía personal, logros y el ranking general de la comunidad. Solo nombre, iniciales e
+          IP: tu racha y tus datos de salud siguen privados.
         </p>
       </header>
 
@@ -441,12 +449,13 @@ export default function Social() {
         </div>
       </AltheaCard>
 
-      <GroupPodium
-        rows={podiumRows}
-        loading={podiumLoading}
-        offline={podiumOffline}
-        updatedAt={podiumUpdatedAt}
-        myGroupIds={gymGroups.map(group => group.id)}
+      <PublicRankingCard
+        result={publicRanking}
+        loading={publicLoading}
+        myUid={currentUser()?.uid ?? null}
+        myIp={myIp}
+        myName={name}
+        myInitials={initials}
       />
 
       <AltheaCard padding="md" level={1}>
@@ -575,7 +584,7 @@ export default function Social() {
                 <p className="font-headline text-lg text-on-surface">{selected.name}</p>
                 <p className="font-body-sm text-[11px] text-outline">
                   {selected.kind === 'gym'
-                    ? 'Ranking de gym por volumen semanal'
+                    ? 'Ranking del grupo por Índice de Progreso'
                     : 'Ranking del box por asistencia y WOD'}
                 </p>
               </div>
@@ -642,6 +651,24 @@ export default function Social() {
               </div>
             )}
 
+            {selected.kind === 'gym' && gymRanking && (
+              <div className="mt-3">
+                <p className="font-label-caps text-[10px] uppercase tracking-wider text-outline mb-2">
+                  Podio del grupo
+                </p>
+                <Podium
+                  entries={gymRanking.rows.map(row => ({
+                    id: row.uid,
+                    name: row.name,
+                    initials: row.initials,
+                    ip: row.progressIndex ?? null,
+                    mine: row.uid === currentUser()?.uid,
+                  }))}
+                  empty="Nadie tiene IP todavía en este grupo."
+                />
+              </div>
+            )}
+
             {gymRanking && (
               <ol className="space-y-1.5 mt-3">
                 {gymRanking.rows.map((row, index) => (
@@ -664,7 +691,7 @@ export default function Social() {
                     <span className="font-body-md text-sm font-semibold text-secondary whitespace-nowrap">
                       {row.progressIndex !== null && row.progressIndex !== undefined
                         ? `IP ${row.progressIndex}`
-                        : 'Calibrando'}
+                        : 'Sin IP'}
                     </span>
                   </li>
                 ))}
@@ -684,7 +711,7 @@ export default function Social() {
                     Tu Índice de Progreso
                   </p>
                   <span className="font-body-md text-sm font-semibold text-secondary">
-                    {progressView.ip !== null ? `IP ${progressView.ip}` : 'Calibrando'}
+                    {progressView.ip !== null ? `IP ${progressView.ip}` : 'Sin sesiones'}
                   </span>
                 </div>
                 <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
@@ -697,9 +724,9 @@ export default function Social() {
                     {pillarSummary(progressView)}
                   </p>
                 )}
-                {!progressView.calibrated && (
+                {progressView.ip !== null && progressView.sessionsCurrent === 0 && (
                   <p className="font-body-sm text-[11px] text-on-surface-variant mt-1">
-                    Base: {progressView.sessionsBase} de 6 sesiones en los primeros 14 días.
+                    IP base 50: se mueve desde tu segunda sesión.
                   </p>
                 )}
               </div>
@@ -893,13 +920,5 @@ function Metric({ label, value }: { label: string; value: string }) {
       <p className="font-label-caps text-[9px] uppercase tracking-wider text-outline">{label}</p>
       <p className="font-body-md text-sm font-semibold text-on-surface mt-0.5">{value}</p>
     </div>
-  );
-}
-
-function Avatar({ initials }: { initials: string }) {
-  return (
-    <span className="w-8 h-8 rounded-full bg-on-surface text-surface flex items-center justify-center text-[11px] tracking-wider shrink-0">
-      {initials}
-    </span>
   );
 }

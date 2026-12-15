@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BASE_IP,
   computeProgressIndex,
   PILLAR_WEIGHTS,
   selectProgressSessions,
@@ -23,13 +24,16 @@ function session(id: string, date: string, sets = [set(10, 100)]): ProgressSessi
   return { sessionId: id, date, sets };
 }
 
-/** Seis sesiones dentro de los primeros 14 días: calibración completa. */
-function baseline(weightKg = 100, month = '11', firstDay = 20): ProgressSessionInput[] {
-  return [0, 1, 2, 3, 4, 5].map(index =>
-    session(`base-${index}`, `2026-${month}-${String(firstDay + index).padStart(2, '0')}`, [
-      set(10, weightKg),
-    ])
-  );
+function emptySession(id: string, date: string): ProgressSessionInput {
+  return { sessionId: id, date, sets: [] };
+}
+
+/** La primera sesión es la base; la segunda ya mueve el IP. */
+function twoSessions(baseWeightKg = 100, nowWeightKg = 100): ProgressSessionInput[] {
+  return [
+    session('base', '2026-11-20', [set(10, baseWeightKg)]),
+    session('now', '2026-12-10', [set(10, nowWeightKg)]),
+  ];
 }
 
 function weight(date: string, weightKg: number) {
@@ -44,42 +48,87 @@ describe('PILLAR_WEIGHTS', () => {
 });
 
 describe('selectProgressSessions', () => {
-  it('la base son las primeras 6 sesiones de los primeros 14 días', () => {
-    const sessions = Array.from({ length: 9 }, (_, index) =>
-      session(`s${index}`, `2026-11-${String(10 + index).padStart(2, '0')}`)
+  it('la base es la primera sesión y el resto forma la ventana actual', () => {
+    const selection = selectProgressSessions(
+      [session('b', '2026-12-10'), session('a', '2026-12-08')],
+      TODAY
     );
-    const selection = selectProgressSessions(sessions, TODAY);
-    expect(selection.baseline).toHaveLength(6);
+    expect(selection.baseline.map(item => item.sessionId)).toEqual(['a']);
+    expect(selection.current.map(item => item.sessionId)).toEqual(['b']);
     expect(selection.calibrated).toBe(true);
   });
 
-  it('sin 6 sesiones ni 14 días no calibra', () => {
+  it('sin sesiones no hay base ni IP', () => {
+    const selection = selectProgressSessions([], TODAY);
+    expect(selection.baseline).toHaveLength(0);
+    expect(selection.calibrated).toBe(false);
+  });
+
+  it('las sesiones futuras no cuentan', () => {
+    const selection = selectProgressSessions([session('future', '2026-12-20')], TODAY);
+    expect(selection.baseline).toHaveLength(0);
+    expect(selection.calibrated).toBe(false);
+  });
+
+  it('la primera sesión fuera de la ventana sigue siendo la base', () => {
     const selection = selectProgressSessions(
-      [session('a', '2026-12-08'), session('b', '2026-12-10')],
+      [session('old', '2026-10-01'), session('new', '2026-12-10')],
       TODAY
     );
-    expect(selection.calibrated).toBe(false);
+    expect(selection.baseline.map(item => item.sessionId)).toEqual(['old']);
+    expect(selection.current.map(item => item.sessionId)).toEqual(['new']);
   });
 });
 
 describe('computeProgressIndex', () => {
-  it('sin calibración devuelve IP nulo aunque haya pilares', () => {
+  it('sin sesiones el IP es nulo aunque haya constancia', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: [session('s1', '2026-12-08'), session('s2', '2026-12-10')],
+      sessions: [],
       measurements: [],
-      plannedDates: [],
-      trainedDates: ['2026-12-08', '2026-12-10'],
+      plannedDates: ['2026-12-08', '2026-12-09', '2026-12-10'],
+      trainedDates: ['2026-12-10'],
       hydrationDays: [],
     });
     expect(result.calibrated).toBe(false);
     expect(result.ip).toBeNull();
+    expect(result.pillars.consistency).toBe(33.3);
+  });
+
+  it('la primera sesión muestra el IP base 50 aunque la constancia sea 100', () => {
+    const result = computeProgressIndex({
+      today: TODAY,
+      sessions: [session('s1', '2026-12-10')],
+      measurements: [],
+      plannedDates: ['2026-12-10'],
+      trainedDates: ['2026-12-10'],
+      hydrationDays: [],
+    });
+    expect(result.calibrated).toBe(true);
+    expect(result.sessionsBase).toBe(1);
+    expect(result.sessionsCurrent).toBe(0);
+    expect(result.ip).toBe(BASE_IP);
+  });
+
+  it('la segunda sesión mueve el IP con el crecimiento', () => {
+    const result = computeProgressIndex({
+      today: TODAY,
+      sessions: twoSessions(100, 120),
+      measurements: [],
+      plannedDates: [],
+      trainedDates: [],
+      hydrationDays: [],
+    });
+    expect(result.sessionsBase).toBe(1);
+    expect(result.sessionsCurrent).toBe(1);
+    expect(result.pillars.strength).toBe(70);
+    expect(result.ip).toBe(70);
   });
 
   it('solo con fuerza activa el IP es ese pilar, sin pesos inventados', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(), session('now', '2026-12-10', [set(10, 130)])],
+      sessions: twoSessions(100, 130),
       measurements: [],
       plannedDates: [],
       trainedDates: [],
@@ -94,7 +143,7 @@ describe('computeProgressIndex', () => {
   it('sin peso registrado usa valores absolutos y lo marca', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(), session('now', '2026-12-10', [set(10, 100)])],
+      sessions: twoSessions(),
       measurements: [],
       plannedDates: [],
       trainedDates: [],
@@ -109,7 +158,10 @@ describe('computeProgressIndex', () => {
   it('bajar de peso manteniendo la fuerza sube la fuerza relativa', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(100, '10', 1), session('now', '2026-12-10', [set(10, 100)])],
+      sessions: [
+        session('base', '2026-10-01', [set(10, 100)]),
+        session('now', '2026-12-10', [set(10, 100)]),
+      ],
       measurements: [weight('2026-10-01', 80), weight('2026-12-10', 70)],
       plannedDates: [],
       trainedDates: [],
@@ -122,7 +174,10 @@ describe('computeProgressIndex', () => {
   it('subir peso y fuerza en la misma proporción queda neutro', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(100, '10', 1), session('now', '2026-12-10', [set(10, 110)])],
+      sessions: [
+        session('base', '2026-10-01', [set(10, 100)]),
+        session('now', '2026-12-10', [set(10, 110)]),
+      ],
       measurements: [weight('2026-10-01', 80), weight('2026-12-10', 88)],
       plannedDates: [],
       trainedDates: [],
@@ -134,7 +189,7 @@ describe('computeProgressIndex', () => {
   it('aplica tope de +50 % y piso de −50 %', () => {
     const up = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(), session('now', '2026-12-10', [set(10, 300)])],
+      sessions: twoSessions(100, 300),
       measurements: [],
       plannedDates: [],
       trainedDates: [],
@@ -144,7 +199,7 @@ describe('computeProgressIndex', () => {
 
     const down = computeProgressIndex({
       today: TODAY,
-      sessions: [...baseline(), session('now', '2026-12-10', [set(10, 40)])],
+      sessions: twoSessions(100, 40),
       measurements: [],
       plannedDates: [],
       trainedDates: [],
@@ -156,7 +211,7 @@ describe('computeProgressIndex', () => {
   it('la constancia solo cuenta días planificados y renormaliza su peso', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: baseline(),
+      sessions: [emptySession('a', '2026-11-20'), emptySession('b', '2026-12-10')],
       measurements: [],
       plannedDates: ['2026-12-08', '2026-12-09', '2026-12-10'],
       trainedDates: ['2026-12-10'],
@@ -171,7 +226,7 @@ describe('computeProgressIndex', () => {
   it('la hidratación es proporcional a la meta y el pilar ausente se excluye', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: baseline(),
+      sessions: [emptySession('a', '2026-11-20'), emptySession('b', '2026-12-10')],
       measurements: [],
       plannedDates: [],
       trainedDates: [],
@@ -188,7 +243,7 @@ describe('computeProgressIndex', () => {
   it('los pilares son solo fuerza, reps, isométricos, constancia e hidratación', () => {
     const result = computeProgressIndex({
       today: TODAY,
-      sessions: baseline(),
+      sessions: twoSessions(),
       measurements: [],
       plannedDates: [],
       trainedDates: [],

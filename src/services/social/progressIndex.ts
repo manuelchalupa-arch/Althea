@@ -1,15 +1,15 @@
 /**
- * Motor puro del Índice de Progreso (IP). Compara la ventana actual de 28 días
- * contra la base propia (primeras 6 sesiones dentro de los primeros 14 días),
- * normaliza la fuerza, las reps y los isométricos por peso corporal y mapea el
- * cambio a 0-100 con tope ±50 %. No usa red, Dexie ni nutrición.
+ * Motor puro del Índice de Progreso (IP). La base es la primera sesión: con
+ * una sola sesión el IP es 50 y desde la segunda se mueve con el crecimiento
+ * de la ventana de 28 días. Normaliza fuerza, reps e isométricos por peso
+ * corporal y mapea el cambio a 0-100 con tope ±50 %. No usa red ni Dexie.
  */
-import { dayKeyOffset, daysBetween } from '@/utils/dates';
+import { dayKeyOffset } from '@/utils/dates';
 import { epley } from './metrics';
 
 export const PROGRESS_WINDOW_DAYS = 28;
-export const BASELINE_MAX_SESSIONS = 6;
-export const BASELINE_MAX_DAYS = 14;
+export const BASELINE_MAX_SESSIONS = 1;
+export const BASE_IP = 50;
 export const GROWTH_CAP_PCT = 50;
 
 export const PILLAR_WEIGHTS = {
@@ -110,8 +110,8 @@ export function emptyProgressIndex(): ProgressIndexResult {
 }
 
 /**
- * Base = sesiones dentro de los primeros 14 días, con tope de 6. Actual = las
- * sesiones de la ventana de 28 días que no pertenecen a la base.
+ * Base = la primera sesión. Actual = las sesiones de la ventana de 28 días que
+ * no son la base; con la segunda sesión el IP ya se mueve.
  */
 export function selectProgressSessions<T extends ProgressSessionRef>(
   sessions: T[],
@@ -124,17 +124,8 @@ export function selectProgressSessions<T extends ProgressSessionRef>(
     return { baseline: [], current: [], calibrated: false, firstDate: null };
   }
   const firstDate = ordered[0].date;
-  const limitDate = dayKeyOffset(firstDate, BASELINE_MAX_DAYS - 1);
-  const baseline: T[] = [];
-  for (const session of ordered) {
-    if (session.date > limitDate || baseline.length >= BASELINE_MAX_SESSIONS) {
-      break;
-    }
-    baseline.push(session);
-  }
-  const calibrated =
-    ordered.length >= BASELINE_MAX_SESSIONS ||
-    daysBetween(firstDate, today) + 1 >= BASELINE_MAX_DAYS;
+  const baseline = ordered.slice(0, BASELINE_MAX_SESSIONS);
+  const calibrated = ordered.length > 0;
   const baselineIds = new Set(baseline.map(session => session.sessionId));
   const currentStart = dayKeyOffset(today, -(PROGRESS_WINDOW_DAYS - 1));
   const current = ordered.filter(
@@ -352,9 +343,11 @@ export function computeProgressIndex(input: ProgressInput): ProgressIndexResult 
     pillar => pillars[pillar] !== null
   );
   const totalWeight = activePillars.reduce((sum, pillar) => sum + PILLAR_WEIGHTS[pillar], 0);
-  const ip =
-    selection.calibrated && totalWeight > 0
-      ? clamp(
+  const ip = !selection.baseline.length
+    ? null
+    : !selection.current.length || totalWeight === 0
+      ? BASE_IP
+      : clamp(
           Math.round(
             activePillars.reduce(
               (sum, pillar) => sum + (pillars[pillar] as number) * PILLAR_WEIGHTS[pillar],
@@ -363,8 +356,7 @@ export function computeProgressIndex(input: ProgressInput): ProgressIndexResult 
           ),
           0,
           100
-        )
-      : null;
+        );
 
   return {
     ip,

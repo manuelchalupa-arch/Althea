@@ -88,7 +88,7 @@ describe('loadProgressIndex', () => {
     const result = await loadProgressIndex();
 
     expect(result.calibrated).toBe(true);
-    expect(result.sessionsBase).toBe(6);
+    expect(result.sessionsBase).toBe(1);
     expect(result.sessionsCurrent).toBe(1);
     expect(result.weightMode).toBe('relative');
     expect(result.pillars.strength).toBe(50);

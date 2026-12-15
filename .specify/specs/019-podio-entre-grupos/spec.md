@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-14
 
-**Status**: Aprobada (definición: IP)
+**Status**: Reemplazada por `020-ranking-general` (el podio de grupos contra grupos quedó obsoleto; se conserva como historial)
 
 **Input**: "Por dentro del grupo los participantes compiten entre ellos; el ranking general se visualiza siempre. Entre grupos lo que se visualiza es el podio: los más comprometidos al entrenamiento y con mayor crecimiento."
 
