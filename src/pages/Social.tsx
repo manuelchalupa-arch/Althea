@@ -1,5 +1,6 @@
 import { AltheaBadge, AltheaButton, AltheaCard, AltheaCardHeader } from '@/components/althea';
 import { EnergyCard } from '@/components/social/EnergyCard';
+import { GroupPodium } from '@/components/social/GroupPodium';
 import { ShareCard, type ShareFormat } from '@/components/social/ShareCard';
 import SemanticIcon from '@/components/ui/SemanticIcon';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -14,6 +15,11 @@ import { buildAchievements } from '@/services/social/achievements';
 import { publishAndLoadCfRanking } from '@/services/social/crossfitRanking';
 import type { EnergyState } from '@/services/social/energy';
 import { loadEnergyState, loadMetrics } from '@/services/social/energyData';
+import {
+  loadGroupPodium,
+  publishGroupSummary,
+  type GroupPodiumRow,
+} from '@/services/social/groupPodium';
 import {
   createGroup,
   displayNameOf,
@@ -63,6 +69,10 @@ export default function Social() {
   const [cfGroups, setCfGroups] = useState<CfGroup[]>([]);
   const [groupsLoading, setGroupsLoading] = useState(false);
   const [groupMsg, setGroupMsg] = useState('');
+  const [podiumRows, setPodiumRows] = useState<GroupPodiumRow[]>([]);
+  const [podiumLoading, setPodiumLoading] = useState(false);
+  const [podiumOffline, setPodiumOffline] = useState(false);
+  const [podiumUpdatedAt, setPodiumUpdatedAt] = useState('');
   const [newName, setNewName] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -155,8 +165,23 @@ export default function Social() {
     }
   }
 
+  async function refreshPodium() {
+    setPodiumLoading(true);
+    try {
+      const result = await loadGroupPodium();
+      setPodiumRows(result.rows);
+      setPodiumOffline(result.offline);
+      setPodiumUpdatedAt(result.updatedAt);
+    } catch {
+      /* sin caché: queda el podio que ya se veía */
+    } finally {
+      setPodiumLoading(false);
+    }
+  }
+
   useEffect(() => {
     void refreshGroups();
+    void refreshPodium();
   }, []);
 
   async function openGymGroup(group: SocialGroup) {
@@ -190,7 +215,12 @@ export default function Social() {
       }
     }
     try {
-      setGymRanking(await loadGymRanking(group.id));
+      const ranking = await loadGymRanking(group.id);
+      setGymRanking(ranking);
+      // El resumen del grupo alimenta el podio entre grupos; sin red se reintenta al volver.
+      void publishGroupSummary(group, ranking.rows)
+        .then(() => refreshPodium())
+        .catch(() => undefined);
     } catch {
       setGroupMsg('No hay un ranking guardado todavía para este grupo.');
     } finally {
@@ -410,6 +440,14 @@ export default function Social() {
           ))}
         </div>
       </AltheaCard>
+
+      <GroupPodium
+        rows={podiumRows}
+        loading={podiumLoading}
+        offline={podiumOffline}
+        updatedAt={podiumUpdatedAt}
+        myGroupIds={gymGroups.map(group => group.id)}
+      />
 
       <AltheaCard padding="md" level={1}>
         <AltheaCardHeader

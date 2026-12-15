@@ -58,6 +58,14 @@ Compara la ventana actual de **28 días** contra la línea base propia:
 - Las entradas antiguas sin IP se leen como `null` (“Calibrando”) y quedan al final.
 - Desempate: sesiones, luego nombre.
 
+### Podio entre grupos (019)
+
+- Cada grupo publica un resumen semanal en `socialGroupStats/{groupId}` al abrirse: **IP promedio** de sus integrantes calibrados, cuántos tienen IP y cuántos integrantes hay.
+- Cualquier persona autenticada lee los resúmenes; solo un integrante escribe el de su grupo.
+- El podio muestra los **3 grupos con mejor IP promedio** de la semana ISO actual. Filtra grupos con menos de 2 integrantes o menos de 2 con IP.
+- Solo nombre de grupo, IP promedio y cantidad con IP. Sin integrantes ni identidades.
+- Sin conexión se muestra el último podio guardado con su fecha. No usa Cloud Functions.
+
 ## Percentil global (opt-in)
 
 - Es voluntario y se puede desactivar en cualquier momento.

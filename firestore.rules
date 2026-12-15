@@ -521,6 +521,29 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /socialGroupStats/{groupId} {
+      // Podio entre grupos: agregado semanal, sin integrantes ni identidades.
+      allow get, list: if signedIn();
+      allow create, update: if isSocialMember(groupId)
+        && request.resource.data.keys().hasOnly([
+          'groupId', 'name', 'weekStart', 'avgIp', 'ipCount', 'memberCount', 'updatedAt'
+        ])
+        && request.resource.data.groupId == groupId
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 40
+        && request.resource.data.weekStart is string
+        && request.resource.data.avgIp is number
+        && request.resource.data.avgIp >= 0
+        && request.resource.data.avgIp <= 100
+        && request.resource.data.ipCount is int
+        && request.resource.data.ipCount >= 0
+        && request.resource.data.memberCount is int
+        && request.resource.data.memberCount >= 0
+        && request.resource.data.updatedAt is string;
+      allow delete: if false;
+    }
+
     match /socialInvites/{code} {
       // El código ES la capacidad: se lee por id exacto, nunca se lista.
       allow get: if signedIn();
