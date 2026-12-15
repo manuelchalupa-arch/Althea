@@ -48,6 +48,7 @@ const ADD_ONLY = new Set([
   'nutritionDiary',
   'nutritionAdherence',
   'hydrationLogs',
+  'hydrationBottleLogs',
   'bodyMeasurements',
   'chatMessages',
   'chatConversations',
@@ -568,35 +569,50 @@ export async function autoRestore(uid: string, force = false): Promise<RestoreSt
     try {
       last = Number(localStorage.getItem(AUTO_RESTORE_PREFIX + uid) || 0);
     } catch {}
-    if (!force && Date.now() - last < AUTO_RESTORE_MS) {
-      return 'restored';
-    }
-    // P0-E + ?2: ?nico flujo de restauraci?n; restoreUserData solo descarga.
-    const r = await restoreUserData(uid);
-    if (r.status === 'failed') {
-      return 'failed';
-    }
-    if (r.status === 'offline') {
-      return 'offline';
-    }
-    if (r.status === 'new-account') {
+    const throttled = !force && Date.now() - last < AUTO_RESTORE_MS;
+    let ranRestore = false;
+    let restoreStatus: RestoreStatus = 'restored';
+    if (!throttled) {
+      // P0-E + §2: único flujo de restauración; restoreUserData solo descarga.
+      const r = await restoreUserData(uid);
+      if (r.status === 'failed') {
+        return 'failed';
+      }
+      if (r.status === 'offline') {
+        return 'offline';
+      }
+      ranRestore = true;
+      restoreStatus = r.status;
+      if (r.status !== 'new-account') {
+        // sincronización incremental separada de la restauración (no reenvío de restauración)
+        try {
+          const { processQueue } = await import('@/services/sync/engine');
+          await processQueue(uid, firestoreRemote(uid));
+        } catch {
+          /* lo pendiente se conserva; no silenciar arriba */
+        }
+      }
       try {
         localStorage.setItem(AUTO_RESTORE_PREFIX + uid, String(Date.now()));
       } catch {}
+    }
+    // Bootstrap idempotente e independiente del throttle: sube datos locales
+    // preexistentes que antes no se sincronizaban (p. ej. origen Netlify) y
+    // refresca el manifiesto una sola vez tras cambiar SCHEMA_VERSION.
+    try {
+      const { bootstrapUserBackup } = await import('@/services/firebase/bootstrapUserBackup');
+      await bootstrapUserBackup(uid);
+    } catch {
+      /* best-effort: lo local y la cola quedan intactos */
+    }
+    if (!ranRestore) {
+      return 'restored';
+    }
+    if (restoreStatus === 'new-account') {
       return 'new-account';
     }
-    // sincronizaci?n incremental separada de la restauraci?n (no reenv?o de restauraci?n)
-    try {
-      const { processQueue } = await import('@/services/sync/engine');
-      await processQueue(uid, firestoreRemote(uid));
-    } catch {
-      /* lo pendiente se conserva; no silenciar arriba */
-    }
-    try {
-      localStorage.setItem(AUTO_RESTORE_PREFIX + uid, String(Date.now()));
-    } catch {}
     const incomplete = (await pendingCount(uid)) > 0;
-    return r.status === 'restored' ? (incomplete ? 'incomplete' : 'restored') : 'restored';
+    return restoreStatus === 'restored' ? (incomplete ? 'incomplete' : 'restored') : 'restored';
   } catch {
     // sin conexión/permisos/error remoto: NO silenciar; lo local intacto; no cuenta nueva
     return 'failed';

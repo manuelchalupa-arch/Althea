@@ -76,12 +76,13 @@ describe('FASE 8 — Offline-first y sync idempotente', () => {
     });
     await addHydration(250);
     await flushEnqueue();
-    expect(await pendingCount()).toBe(3);
+    expect(await pendingCount()).toBe(4);
     await db.close();
     await db.open();
-    expect(await pendingCount()).toBe(3);
+    expect(await pendingCount()).toBe(4);
     const ops = await pendingOps(UID);
     expect(ops.map(o => o.table).sort()).toEqual([
+      'hydrationBottleLogs',
       'hydrationLogs',
       'nutritionDiary',
       'recoveryChecks',
@@ -143,13 +144,14 @@ describe('FASE 8 — Offline-first y sync idempotente', () => {
     await addHydration(250);
     await flushEnqueue();
     const fail = await processQueue(UID, remote);
-    expect(fail.failed.length).toBe(1);
-    expect(await pendingCount()).toBe(1);
+    expect(fail.failed.length).toBe(2);
+    expect(await pendingCount()).toBe(2);
     remote.failAll = false;
     const retry = await processQueue(UID, remote);
     expect(retry.failed).toHaveLength(0);
     expect(await pendingCount()).toBe(0);
     expect(remote.count('hydrationLogs')).toBe(1);
+    expect(remote.count('hydrationBottleLogs')).toBe(1);
   });
 
   it('sync parcial: un fallo no bloquea el resto', async () => {
@@ -166,9 +168,11 @@ describe('FASE 8 — Offline-first y sync idempotente', () => {
     const remote = new FakeRemote();
     remote.failTables.add('hydrationLogs');
     const summary = await processQueue(UID, remote);
-    expect(summary.done.length).toBe(1);
+    expect(summary.done.length).toBe(2);
     expect(summary.failed.length).toBe(1);
     expect(remote.count('recoveryChecks')).toBe(1);
+    expect(remote.count('hydrationBottleLogs')).toBe(1);
+    expect(remote.count('hydrationLogs')).toBe(0);
     expect(await pendingCount()).toBe(1);
   });
 

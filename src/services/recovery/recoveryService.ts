@@ -15,9 +15,6 @@ export async function addHydration(amountMl: number): Promise<HydrationLog> {
   // canónica y `hydrationLogs` queda como reflejo para los lectores legacy.
   const { addHydrationMl } = await import('@/services/recovery/hydrationBottles');
   const log = await addHydrationMl(amountMl);
-  import('@/services/sync/opQueue')
-    .then(({ enqueueForCurrentUser }) => enqueueForCurrentUser('hydrationLogs', log.id))
-    .catch(() => {});
   return {
     id: log.id,
     localDate: log.localDate,

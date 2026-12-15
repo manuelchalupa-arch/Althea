@@ -91,9 +91,12 @@ export function validateBottles(bottles: BottleConfig[]): string | null {
 export async function getBottleConfigs(): Promise<BottleConfig[]> {
   const rows = await db.hydrationBottles.toArray().catch(() => []);
   if (rows.length === 0) {
-    // seed defaults en Dexie (fuente de verdad)
-    const now = new Date().toISOString();
-    const toPut = DEFAULT_BOTTLES.map(b => ({ ...b, updatedAt: now }));
+    // seed defaults en Dexie (fuente de verdad). Fecha fija antigua: una
+    // configuración real remota debe ganar por LWW al sincronizar.
+    const toPut = DEFAULT_BOTTLES.map(b => ({
+      ...b,
+      updatedAt: '1970-01-01T00:00:00.000Z',
+    }));
     await db.hydrationBottles.bulkPut(toPut as any);
     return toPut.map(toConfig);
   }
@@ -123,6 +126,11 @@ export async function saveBottleConfigs(configs: BottleConfig[]): Promise<void> 
   }));
   await db.hydrationBottles.bulkPut(rows as any);
   // limpiar configs huérfanas si se envió menos de 3? No borrar, mantener 3 slots siempre
+  import('@/services/sync/opQueue')
+    .then(({ enqueueForCurrentUser }) =>
+      Promise.all(rows.map(r => enqueueForCurrentUser('hydrationBottles', r.id)))
+    )
+    .catch(() => {});
 }
 
 export async function updateBottleConfig(
@@ -184,6 +192,14 @@ async function writeHydrationLog(
     time: log.time,
     isDemo: false,
   } as any);
+  import('@/services/sync/opQueue')
+    .then(({ enqueueForCurrentUser }) =>
+      Promise.all([
+        enqueueForCurrentUser('hydrationBottleLogs', log.id),
+        enqueueForCurrentUser('hydrationLogs', log.id),
+      ])
+    )
+    .catch(() => {});
   return log;
 }
 

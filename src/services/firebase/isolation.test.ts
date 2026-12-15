@@ -21,6 +21,10 @@ vi.mock('./config', () => ({
   firebaseDb: vi.fn(() => ({})),
 }));
 
+vi.mock('./bootstrapUserBackup', () => ({
+  bootstrapUserBackup: vi.fn().mockResolvedValue({ ok: true }),
+}));
+
 import { db } from '@/services/storage/db';
 import { autoRestore, firestoreRemote, localUserDataEmpty } from './sync';
 
@@ -73,6 +77,8 @@ describe('restore automático por cuenta (autoRestore)', () => {
     const { getDocsFromServer } = await import('firebase/firestore');
     await autoRestore('uid-B');
     expect((getDocsFromServer as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0);
+    const { bootstrapUserBackup } = await import('./bootstrapUserBackup');
+    expect(bootstrapUserBackup).toHaveBeenCalledWith('uid-B');
   });
 
   it('force: el login con datos vacíos salta el throttle y baja el perfil igual', async () => {

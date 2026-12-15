@@ -7,7 +7,7 @@ import { collection, doc, getDoc, getDocsFromServer, setDoc } from 'firebase/fir
 // (límites Firestore): el manifiesto tiene contadores; el detalle por tabla va
 // en documentos independientes. Generación para reanudar respaldo interrumpido.
 
-export const SCHEMA_VERSION = 30;
+export const SCHEMA_VERSION = 31;
 
 export type BackupStatus = 'initializing' | 'uploading' | 'complete' | 'incomplete' | 'failed';
 
