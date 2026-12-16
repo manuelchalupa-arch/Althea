@@ -14,7 +14,7 @@ Hoy:
 
 - `https://altheafit.pages.dev/` sirve el bundle actual; `https://altheafit.netlify.app/` sirve un bundle antiguo (v0.21.0).
 - Ambos usan el mismo proyecto Firebase (`althea-4b1d0`).
-- Netlify no puede auto-desplegar por límite de créditos de la cuenta; sí acepta despliegues manuales de `dist`.
+- Netlify no puede auto-desplegar ni desplegar manualmente `dist` por límite de créditos de la cuenta (`403 Account credit usage exceeded`); el despliegue queda pendiente de que el propietario agregue créditos o se renueve el período (`2026-12-29`).
 - La sincronización actual deja fuera tres tablas locales: `hydrationBottleLogs`, `hydrationBottles` y `customFoods`.
 - Las escrituras de botellas y alimentos personalizados no siempre encolan operaciones.
 - Abrir `pages.dev` no puede leer IndexedDB de `netlify.app` (orígenes distintos): los datos locales del origen Netlify deben subirse primero desde el Netlify actualizado.

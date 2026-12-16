@@ -18,7 +18,7 @@
 - `writeHydrationLog` escribe `hydrationBottleLogs` + espejo `hydrationLogs` y encola ambas con el mismo id.
 - Los defaults de botellas se siembran con `updatedAt` fijo antiguo (`1970-01-01T00:00:00.000Z`) para no ganar por LWW a una configuración real remota.
 - `SCHEMA_VERSION` del manifiesto pasa de 30 a 31. `bootstrapUserBackup` solo hace trabajo si no hay manifiesto, está incompleto/marcado `dirty` o tiene esquema distinto; luego vuelve a ser no-op.
-- `autoRestore` llama `bootstrapUserBackup(uid)` best-effort después del restore/cola y antes de cualquier retorno temprano por throttle; si `restoreUserData` falla/está offline, no ejecuta bootstrap. `new-account` también pasa por bootstrap para subir datos locales preexistentes.
+- `autoRestore` llama `bootstrapUserBackup(uid)` best-effort después del restore/cola y antes de cualquier retorno temprano por throttle (en segundo plano cuando el restore está throttled para no bloquear el arranque); si `restoreUserData` falla/está offline, no ejecuta bootstrap. `new-account` también pasa por bootstrap para subir datos locales preexistentes.
 - `syncAll` ya descarga y aplica política antes de subir con `setDoc(..., { merge: true })` por id; union de rutinas en `meta/routines` con `mergeRoutines`.
 
 ## Migración de usuarios
@@ -37,7 +37,7 @@ Los datos viven solo en el navegador del origen. Exportar JSON en `altheafit.net
 ## Despliegue
 
 - Cloudflare Pages: push a `main` → CI construye, testea y publica `dist`.
-- Netlify: el auto-deploy de GitHub está bloqueado por créditos (`Skipped due to account credit usage exceeded`). Desplegar manualmente el mismo `dist` con la API/CLI de Netlify (`--no-build --dir dist`), usando el token local sin imprimirlo ni commitearlo.
+- Netlify: el auto-deploy de GitHub está bloqueado por créditos (`Skipped due to account credit usage exceeded`) y el despliegue manual por API/CLI también responde `403 Account credit usage exceeded - new deploys are blocked until credits are added`. El sitio sigue en el bundle viejo; cuando el propietario desbloquee créditos (o se renueve el período el 2026-12-29), desplegar el mismo `dist` con `--no-build --dir dist`, usando el token local sin imprimirlo ni commitearlo. No redirigir Netlify a `pages.dev` ni usar snippets mientras el service worker viejo precachee `index.html`.
 - Verificar que ambos dominios sirven el mismo `index.html`, entry bundle y assets; ejecutar `npm run verify:deploy -- <url>`.
 
 ## Archivos
