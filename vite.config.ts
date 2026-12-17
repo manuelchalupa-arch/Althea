@@ -36,6 +36,9 @@ export default defineConfig({
           '**/althea-coach-480.png',
         ],
         maximumFileSizeToCacheInBytes: 30 * 1024 * 1024,
+        // Script que solo en el host Netlify hace que un SW nuevo tome control y
+        // recargue: sin esto, el SW viejo seguiría sirviendo el bundle viejo.
+        importScripts: ['/origin-update.js'],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,

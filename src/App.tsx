@@ -294,6 +294,24 @@ function Layout() {
                       return;
                     }
                     const localData = !(await localUserDataEmpty().catch(() => true));
+                    // Origen Netlify: subir todo lo local, verificar contra el
+                    // servidor y recién entonces mover a pages.dev. Si falla,
+                    // no redirige: la app sigue funcionando en Netlify.
+                    try {
+                      const { isNetlifyOrigin, migrateOriginToPages } =
+                        await import('@/services/firebase/originMigration');
+                      if (isNetlifyOrigin()) {
+                        if (alive) {
+                          setAppRecovery('restoring');
+                        }
+                        await migrateOriginToPages(u.uid);
+                        if (!alive) {
+                          return;
+                        }
+                      }
+                    } catch {
+                      /* noop */
+                    }
                     if (status === 'restored' || status === 'new-account') {
                       setAppRecovery('ready');
                       if (alive) {
@@ -457,6 +475,15 @@ function Layout() {
         // Local vacío o cuenta borrada en otro dispositivo: forzar restore/check.
         const force = await localUserDataEmpty();
         await autoRestore(u.uid, force);
+        try {
+          const { isNetlifyOrigin, migrateOriginToPages } =
+            await import('@/services/firebase/originMigration');
+          if (isNetlifyOrigin()) {
+            await migrateOriginToPages(u.uid);
+          }
+        } catch {
+          /* noop */
+        }
       } catch {
         /* noop: lo pendiente se conserva */
       }
