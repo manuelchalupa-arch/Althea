@@ -7,10 +7,7 @@ import {
   AltheaProgress,
   AltheaSection,
 } from '@/components/althea';
-import { HydrationBottle, HydrationQuickAdd } from '@/components/nutrition/HydrationBottle';
-import { MacroPlate } from '@/components/nutrition/MacroPlate';
 import NutritionGoalsPanel from '@/components/nutrition/NutritionGoalsPanel';
-import { BottleConfigEditor } from '@/components/recovery/BottleConfigEditor';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import {
   getAdherenceTrend,
@@ -36,19 +33,10 @@ import {
 } from '@/services/nutrition/macroService';
 import { loadNutritionPlan, macroGoalsFromPlan } from '@/services/nutrition/nutritionPlanStore';
 import { getActiveVersion, PROFILE_SCOPE } from '@/services/planning/cycleVersions';
-import {
-  addHydrationMl,
-  completeBottle,
-  getBottleConfigs,
-  getBottleDailySummary,
-  getCalculatedHydrationGoal,
-  type BottleConfig,
-} from '@/services/recovery/hydrationBottles';
 import { loadCustomFoods } from '@/services/storage/customFoodStore';
 import { db } from '@/services/storage/db';
 import {
   addDiaryEntry,
-  diaryEntryTime,
   getDiaryEntries,
   migrateAdherenceFromLocalStorage,
   migrateDiaryFromLocalStorage,
@@ -61,7 +49,7 @@ import type { BodyMeasurement, UserProfile } from '@/types';
 import type { CycleConfig } from '@/utils/cycle';
 import { todayKey, weekdayOfKey } from '@/utils/dates';
 import { calcIMC, calcTDEE, calcTMB } from '@/utils/nutrition';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import SemanticIcon from '../components/ui/SemanticIcon';
 
@@ -77,7 +65,6 @@ const DIRECT_MACRO_MEAL = 'Carga directa';
 type DirectMacroKey = 'proteins' | 'carbs' | 'fats';
 const DIRECT_MACRO_KEYS: DirectMacroKey[] = ['proteins', 'carbs', 'fats'];
 const directMacroId = (key: DirectMacroKey, date: string) => `macro-${key}-${date}`;
-const isDirectMacroEntry = (e: DiaryEntry) => e.mealType === DIRECT_MACRO_MEAL;
 const MACRO_KCAL_PER_GRAM: Record<DirectMacroKey, number> = { proteins: 4, carbs: 4, fats: 9 };
 
 const DIRECT_MACRO_FIELDS: { key: DirectMacroKey; label: string; color: string }[] = [
@@ -100,14 +87,6 @@ export default function Nutricion() {
   );
   const [status, setStatus] = useState<PageStatus>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
-
-  // Hidratación: consumo real, objetivo y botellas configuradas
-  const [hydrationTotalMl, setHydrationTotalMl] = useState(0);
-  const [hydrationGoalMl, setHydrationGoalMl] = useState(0);
-  const [bottleConfigs, setBottleConfigs] = useState<BottleConfig[]>([]);
-  const [hydrationBusy, setHydrationBusy] = useState(false);
-  const [hydrationError, setHydrationError] = useState<string | null>(null);
-  const [splashTrigger, setSplashTrigger] = useState(0);
 
   // Carga directa de macros (gramos): una entrada por macro y día.
   const [macroDraft, setMacroDraft] = useState<Record<DirectMacroKey, string>>({
@@ -224,71 +203,11 @@ export default function Nutricion() {
     loadData(activeDate);
   }, [loadData, activeDate]);
 
-  // --- Hidratación: cargar consumo real, objetivo y botellas ---
-  const loadHydration = useCallback(async (date: string) => {
-    const [summary, goal, configs] = await Promise.all([
-      getBottleDailySummary(date),
-      getCalculatedHydrationGoal().catch(() => 0),
-      getBottleConfigs().catch(() => [] as BottleConfig[]),
-    ]);
-    setHydrationTotalMl(summary.totalMl);
-    setHydrationGoalMl(goal);
-    setBottleConfigs(configs);
-  }, []);
-
-  useEffect(() => {
-    if (status === 'ready') {
-      loadHydration(activeDate).catch(() => {
-        /* noop */
-      });
-    }
-  }, [status, activeDate, loadHydration]);
-
-  // Recargar hidratación cuando BottleConfigEditor guarda cambios
-  useEffect(() => {
-    const onConfigChange = () => {
-      loadHydration(activeDate).catch(() => {
-        /* noop */
-      });
-    };
-    window.addEventListener('bottleConfigChange', onConfigChange);
-    return () => window.removeEventListener('bottleConfigChange', onConfigChange);
-  }, [activeDate, loadHydration]);
-
-  const handleAddBottle = async (bottle: { id: string; name?: string; capacityMl: number }) => {
-    setSplashTrigger(k => k + 1);
-    setHydrationBusy(true);
-    setHydrationError(null);
-    try {
-      await completeBottle(bottle.id, activeDate);
-      await loadHydration(activeDate);
-    } catch (e) {
-      setHydrationError(e instanceof Error ? e.message : 'No se pudo registrar el agua');
-    } finally {
-      setHydrationBusy(false);
-    }
-  };
-
-  const handleAddMl = async (ml: number) => {
-    setHydrationBusy(true);
-    setHydrationError(null);
-    try {
-      await addHydrationMl(ml, activeDate);
-      await loadHydration(activeDate);
-    } catch (e) {
-      setHydrationError(e instanceof Error ? e.message : 'No se pudieron guardar los ml');
-    } finally {
-      setHydrationBusy(false);
-    }
-  };
-
   // --- Totales del día: solo las comidas del día local actual ---
   const dayEntries = useMemo(
     () => filterEntriesByDay(diaryEntries, activeDate),
     [diaryEntries, activeDate]
   );
-  // Los registros de carga directa suman a los totales, pero no son comidas.
-  const mealEntries = useMemo(() => dayEntries.filter(e => !isDirectMacroEntry(e)), [dayEntries]);
   const totals = useMemo<MacroTotals>(() => computeTotals(dayEntries), [dayEntries]);
 
   const calPct = goals.calories > 0 ? Math.min(100, (totals.calories / goals.calories) * 100) : 0;
@@ -402,25 +321,22 @@ export default function Nutricion() {
   });
 
   // Compartido por móvil y escritorio (misma lógica, un solo markup).
+  // Compacto: una fila de tres campos, sin cabecera de sección ni ayuda.
   const directMacroCard = (
-    <AltheaSection
-      title="Carga directa de macros"
-      subtitle="Gramos independientes de cada macro"
-      icon="edit_note"
+    <div
+      className="rounded-xl border border-outline-variant/40 bg-surface-container p-2.5 space-y-1.5"
+      data-testid="direct-macro"
     >
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5">
         {DIRECT_MACRO_FIELDS.map(f => (
-          <label
-            key={f.key}
-            className="rounded-lg border border-outline-variant/40 bg-surface-container p-2.5"
-          >
+          <label key={f.key} className="block min-w-0">
             <span
-              className="font-label-caps text-[10px] uppercase tracking-wider block font-semibold"
+              className="font-label-caps text-[9px] uppercase tracking-wider block font-semibold truncate"
               style={{ color: f.color }}
             >
               {f.label}
             </span>
-            <span className="flex items-center gap-1.5 mt-1">
+            <span className="flex items-center gap-1 mt-0.5">
               <input
                 type="number"
                 inputMode="decimal"
@@ -446,14 +362,11 @@ export default function Nutricion() {
         ))}
       </div>
       {macroNotice && (
-        <p role="alert" className="font-body-sm text-xs text-error mt-2">
+        <p role="alert" className="font-body-sm text-xs text-error">
           {macroNotice}
         </p>
       )}
-      <p className="font-body-sm text-[11px] text-on-surface-variant mt-2">
-        Se guarda al salir del campo. 0 o vacío borra ese macro del día.
-      </p>
-    </AltheaSection>
+    </div>
   );
 
   const macroSuggestionList =
@@ -659,134 +572,13 @@ export default function Nutricion() {
           </div>
         </section>
 
-        {/* Hidratación */}
-        <section
-          className="domain-hydration rounded-2xl border border-outline-variant/40 bg-surface-container p-5 sm:p-6 shadow-al-sm"
-          aria-label="Hidratación del día"
-        >
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-12 h-12 rounded-xl bg-accent/10 border border-accent/40 flex items-center justify-center shrink-0">
-              <SemanticIcon name="water_drop" size={24} className="text-accent" />
-            </div>
-            <h2 className="font-label-caps text-[11px] uppercase text-on-surface font-semibold">
-              Hidratación de hoy
-            </h2>
-          </div>
-          <div className="flex justify-center">
-            <HydrationBottle
-              current={hydrationTotalMl}
-              goal={hydrationGoalMl}
-              width={140}
-              splashTrigger={splashTrigger}
-            />
-          </div>
-          <div className="mt-3">
-            <HydrationQuickAdd
-              bottles={bottleConfigs
-                .filter(c => c.active)
-                .map(c => ({ id: c.id, name: c.name, capacityMl: c.capacityMl }))}
-              onAddBottle={handleAddBottle}
-              onAddMl={handleAddMl}
-              disabled={hydrationBusy}
-            />
-            {hydrationError && (
-              <p role="alert" className="font-body-sm text-xs text-error mt-1">
-                {hydrationError}
-              </p>
-            )}
-          </div>
-          <div className="mt-3">
-            <BottleConfigEditor />
-          </div>
-        </section>
+        {/* Hidratación: fuera de acá. Vive en Inicio (registro + edición de botellas). */}
 
         {directMacroCard}
 
-        {/* Comidas del día */}
-        <AltheaSection
-          title="Comidas del día"
-          subtitle="Registros de hoy"
-          icon="restaurant_menu"
-          action={
-            <span className="font-mono text-[10px] text-on-surface-variant">
-              {mealEntries.length} · {Math.round(totals.calories).toLocaleString('es-AR')} kcal
-            </span>
-          }
-        >
-          {mealEntries.length === 0 ? (
-            <AltheaEmpty
-              icon="lunch_dining"
-              title="Sin comidas registradas"
-              description="Cargá los macros del día arriba."
-            />
-          ) : (
-            <div className="space-y-1.5" data-testid="day-meals">
-              {mealEntries.map(e => (
-                <div
-                  key={e.id}
-                  className="rounded-lg border border-outline-variant/40 bg-surface-container px-2.5 py-2"
-                  data-testid="meal-row"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-sm text-on-surface font-semibold truncate">
-                          {e.name}
-                        </span>
-                        {e.mealType && (
-                          <span className="font-label-caps text-[9px] uppercase text-primary border border-primary/30 rounded px-1.5 py-0.5">
-                            {e.mealType}
-                          </span>
-                        )}
-                        <span className="font-mono text-[10px] text-on-surface-variant">
-                          {diaryEntryTime(e)}
-                        </span>
-                      </div>
-                      <div className="flex items-baseline gap-x-2 font-mono text-[11px] text-on-surface-variant mt-0.5 min-w-0">
-                        <span className="shrink-0">
-                          <span data-testid="meal-kcal">
-                            {Math.round(Number(e.macros?.calories || 0))} kcal
-                          </span>
-                          {' · '}
-                          {Math.round(Number(e.macros?.proteins || 0))}P{' · '}
-                          {Math.round(Number(e.macros?.carbs || 0))}C{' · '}
-                          {Math.round(Number(e.macros?.fats || 0))}G
-                        </span>
-                        {e.ingredients && e.ingredients.length > 0 && (
-                          <span
-                            className="truncate min-w-0 flex-1 text-on-surface-variant/70"
-                            title={e.ingredients.map(i => `${i.label} ${i.grams}g`).join(' · ')}
-                          >
-                            {e.ingredients.map(i => `${i.label} ${i.grams}g`).join(' · ')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        onClick={() => removeEntry(e.id)}
-                        aria-label={`Eliminar ${e.name}`}
-                        className="w-11 h-11 rounded-lg border border-outline-variant/40 text-on-surface-variant flex items-center justify-center"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </AltheaSection>
-
-        {/* Plato de macros + contexto */}
-        <AltheaCard level={2} className="domain-nutrition flex flex-col items-center py-5">
-          <MacroPlate totals={totals} goals={goals} size={230} />
-          <p className="font-body-sm text-[11px] text-on-surface-variant mt-3 text-center px-2">
-            {goalsPersonalized
-              ? 'Progreso sobre tu objetivo del día.'
-              : 'Metas de referencia: cargá peso y altura en Perfil.'}
-          </p>
-          <div className="grid grid-cols-2 gap-2 w-full mt-3" data-testid="nutricion-context">
+        {/* Contexto corporativo (TDEE/TMB/IMC/peso). */}
+        <AltheaCard level={2} className="domain-nutrition">
+          <div className="grid grid-cols-2 gap-2 w-full" data-testid="nutricion-context">
             {[
               {
                 label: 'TDEE diario',
@@ -1106,6 +898,7 @@ export default function Nutricion() {
               {remainingCalories > 0
                 ? `Faltan ${remainingCalories.toLocaleString('es-AR')} kcal`
                 : 'Meta diaria alcanzada'}
+              {!goalsPersonalized && ' · metas de referencia'}
             </span>
           </p>
           <AltheaProgress
@@ -1120,98 +913,18 @@ export default function Nutricion() {
 
       {directMacroCard}
 
-      {/* 4 — COMIDAS DEL DÍA */}
-      <AltheaSection
-        title="Comidas del día"
-        subtitle="Tus registros reales de hoy"
-        icon="restaurant_menu"
-        action={
-          <span className="font-mono text-[10px] text-on-surface-variant">
-            {mealEntries.length} · {Math.round(totals.calories).toLocaleString('es-AR')} kcal
-          </span>
-        }
-      >
-        {mealEntries.length === 0 ? (
-          <AltheaEmpty
-            icon="lunch_dining"
-            title="Todavía no registraste comidas hoy"
-            description="Cargá los macros del día arriba."
-          />
-        ) : (
-          <div className="space-y-1.5" data-testid="day-meals">
-            {mealEntries.map(e => (
-              <div key={e.id} className="althea-level-2 px-3 py-2" data-testid="meal-row">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="font-body-md text-sm text-on-surface font-semibold truncate">
-                        {e.name}
-                      </span>
-                      {e.mealType && (
-                        <span className="font-label-caps text-[9px] uppercase text-primary border border-primary/30 rounded px-1.5 py-0.5">
-                          {e.mealType}
-                        </span>
-                      )}
-                      <span className="font-mono text-[10px] text-on-surface-variant">
-                        {diaryEntryTime(e)}
-                      </span>
-                    </div>
-                    <div className="flex items-baseline gap-x-2 font-mono text-[11px] text-on-surface-variant mt-0.5 min-w-0">
-                      <span className="shrink-0">
-                        <span data-testid="meal-kcal">
-                          {Math.round(Number(e.macros?.calories || 0))} kcal
-                        </span>
-                        {' · '}
-                        {Math.round(Number(e.macros?.proteins || 0))}P{' · '}
-                        {Math.round(Number(e.macros?.carbs || 0))}C{' · '}
-                        {Math.round(Number(e.macros?.fats || 0))}G
-                      </span>
-                      {e.ingredients && e.ingredients.length > 0 && (
-                        <span
-                          className="truncate min-w-0 flex-1 text-on-surface-variant/70"
-                          title={e.ingredients.map(i => `${i.label} ${i.grams}g`).join(' · ')}
-                        >
-                          {e.ingredients.map(i => `${i.label} ${i.grams}g`).join(' · ')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      onClick={() => removeEntry(e.id)}
-                      aria-label={`Eliminar ${e.name}`}
-                      className="w-11 h-11 rounded-lg border border-outline-variant/40 text-on-surface-variant hover:text-error hover:border-error flex items-center justify-center transition-colors"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </AltheaSection>
+      {/* Comidas del día: fuera de acá (la lectura por comida se evalúa en el
+          recetario). Los registros guardados siguen sumando en los totales. */}
 
-      {/* F — Dos columnas desktop (1 en mobile): MACRO RING a la izquierda,
-          BOTELLA DE HIDRATACIÓN a la derecha. En mobile quedan apiladas. */}
+      {/* F — Dos columnas desktop (1 en mobile): contexto a la izquierda; la
+          celda derecha queda vacía, reservada para el recetario de comidas. */}
       <div
         className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start"
         data-testid="nutricion-top-grid"
       >
-        {/* Columna izquierda: plato de macros + contexto */}
-        <AltheaCard
-          level={2}
-          className="domain-nutrition flex flex-col items-center py-8"
-          data-testid="macro-ring-card"
-        >
-          <MacroPlate totals={totals} goals={goals} size={340} />
-          <p className="font-body-sm text-[11px] text-on-surface-variant mt-3 text-center">
-            {goalsPersonalized
-              ? 'Progreso sobre tu objetivo del día.'
-              : 'Metas de referencia: cargá peso y altura en Perfil.'}
-          </p>
+        <AltheaCard level={2} className="domain-nutrition">
           <div
-            className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full mt-4"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full"
             data-testid="nutricion-context"
           >
             {[
@@ -1247,42 +960,7 @@ export default function Nutricion() {
             ))}
           </div>
         </AltheaCard>
-        {/* Columna derecha: botella de hidratación */}
-        <section className="marble-panel domain-hydration p-4" aria-label="Hidratación del día">
-          <div className="flex items-center gap-2 shrink-0 mb-2">
-            <SemanticIcon name="water_drop" size={18} className="text-secondary text-[18px]" />
-            <h2 className="font-label-caps text-[11px] uppercase text-on-surface font-semibold">
-              Hidratación de hoy
-            </h2>
-          </div>
-          <div className="flex justify-center">
-            <HydrationBottle
-              current={hydrationTotalMl}
-              goal={hydrationGoalMl}
-              width={120}
-              splashTrigger={splashTrigger}
-            />
-          </div>
-          <div className="mt-3">
-            <HydrationQuickAdd
-              bottles={bottleConfigs
-                .filter(c => c.active)
-                .map(c => ({ id: c.id, name: c.name, capacityMl: c.capacityMl }))}
-              onAddBottle={handleAddBottle}
-              onAddMl={handleAddMl}
-              disabled={hydrationBusy}
-            />
-            {hydrationError && (
-              <p role="alert" className="font-body-sm text-xs text-error mt-1">
-                {hydrationError}
-              </p>
-            )}
-          </div>
-          {/* (G) Las botellas se configuran acá mismo: nombre, capacidad y activa */}
-          <div className="mt-3">
-            <BottleConfigEditor />
-          </div>
-        </section>
+        {/* Celda derecha vacía: espacio reservado al recetario de comidas. */}
       </div>
 
       <AltheaSection

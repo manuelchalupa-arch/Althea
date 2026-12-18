@@ -11,6 +11,7 @@ import BrandIcon from '@/components/brand/BrandIcon';
 import { gymExpiry, readGymPayment, saveGymPayment } from '@/components/gym/GymPaymentCard';
 import { Racha } from '@/components/home/Racha';
 import ScienceTip from '@/components/home/ScienceTip';
+import { BottleConfigEditor } from '@/components/recovery/BottleConfigEditor';
 import { WaterBottle } from '@/components/recovery/WaterBottle';
 import { useActiveTrainingSession } from '@/hooks/useActiveTrainingSession';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
@@ -1165,8 +1166,10 @@ export default function Inicio() {
                   </Link>
                 )}
               </div>
-              {/* Solo visual: el registro y la configuración viven en Nutrición. */}
               <WaterBottle size="sm" allowQuickAdd />
+              {/* Registro + configuración de botellas: todo acá (Nutrición ya no
+                  muestra hidratación). WaterBottle recarga con bottleConfigChange. */}
+              <BottleConfigEditor />
             </div>
 
             {/* Racha individual — tarjeta propia justo debajo de la botella y antes del gasto calórico. */}
