@@ -1,5 +1,11 @@
 import { recordFirestoreOp } from '@/services/firebase/firestoreOps';
 import { db } from '@/services/storage/db';
+import {
+  getActiveRoutineId,
+  getAllRoutineRows,
+  mergeRoutineRows,
+  saveAllRoutines,
+} from '@/services/storage/routineStore';
 import { pendingCount, type RemoteAdapter } from '@/services/sync/opQueue';
 import { idFieldFor, SYNC_TABLES } from '@/services/sync/syncTables';
 import {
@@ -8,6 +14,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getDocsFromServer,
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
@@ -228,31 +235,8 @@ async function tableExists(table: string): Promise<boolean> {
   }
 }
 
-function routineStamp(r: any): number {
-  return stampOf(r);
-}
-
 /** Merge por rutina (`id`); LWW por `updatedAt`; nunca quita remoto sin tombstone. */
-export function mergeRoutines(localList: any[], remoteList: any[], deletedIds: Set<string>): any[] {
-  const byId = new Map<string, any>();
-  for (const r of remoteList) {
-    const id = String(r?.id ?? '');
-    if (id && !deletedIds.has(id)) {
-      byId.set(id, r);
-    }
-  }
-  for (const r of localList) {
-    const id = String(r?.id ?? '');
-    if (!id || deletedIds.has(id)) {
-      continue;
-    }
-    const cur = byId.get(id);
-    if (!cur || routineStamp(r) >= routineStamp(cur)) {
-      byId.set(id, r);
-    }
-  }
-  return [...byId.values()];
-}
+export { mergeRoutineRows as mergeRoutines };
 
 export interface SyncResult {
   uploaded: number;
@@ -376,14 +360,15 @@ export async function syncAll(
   // (tombstone table='routineMeta', docId=routineId) quita una rutina.
   try {
     onProgress?.('Sincronizando rutinas.');
-    const { getAllRoutines, getActiveRoutineId, saveAllRoutines } =
-      await import('@/services/storage/routineStore');
     const ref = doc(fsdb, 'users', uid, 'meta', 'routines');
     let remoteList: any[] = [];
     let remoteActive: string | null = null;
     let remoteReadOk = true;
     try {
-      const snap = await getDocs(collection(fsdb, 'users', uid, 'meta'));
+      // Lectura desde el servidor: `setDoc(..., {merge:true})` REEMPLAZA el
+      // campo array `list`. Si la lectura viniera de caché vieja, subir el
+      // merge pisaría una rutina agregada en otro dispositivo.
+      const snap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
       snap.forEach(d => {
         if (d.id !== 'routines') {
           return;
@@ -401,20 +386,22 @@ export async function syncAll(
       downloadFailed.push('meta/routines');
     }
 
-    const list = await getAllRoutines();
+    // Incluye versiones archivadas: son historial del usuario y también se respaldan.
+    const list = await getAllRoutineRows();
     const localActive = await getActiveRoutineId();
     const routineDeletions = (await pendingDeletes(uid)).filter(d => d.table === 'routineMeta');
     const deletedIds = new Set(routineDeletions.map(d => d.docId));
     const localIds = new Set(list.map((r: any) => r.id));
     const remoteIds = new Set(remoteList.map((r: any) => r.id));
-    const merged = mergeRoutines(list, remoteList, deletedIds);
+    const merged = mergeRoutineRows(list, remoteList, deletedIds);
     const mergedIds = new Set(merged.map((r: any) => r.id));
+    const visible = merged.filter((r: any) => !r.archived);
     const activeId =
       localActive && mergedIds.has(localActive)
         ? localActive
         : remoteActive && mergedIds.has(remoteActive)
           ? remoteActive
-          : (merged[0] as any)?.id || null;
+          : (visible[0] as any)?.id || null;
 
     if (remoteReadOk && (list.length > 0 || remoteList.length > 0 || routineDeletions.length > 0)) {
       try {
@@ -496,13 +483,18 @@ export async function syncAll(
 // plano: si ya hay datos, no se demora la entrada.
 export async function localUserDataEmpty(): Promise<boolean> {
   try {
-    const [profile, sessions, days, logs] = await Promise.all([
+    const [profile, sessions, days, logs, routineRows] = await Promise.all([
       db.userProfile.get('me').catch(() => null),
       db.trainingSessions.count().catch(() => 0),
       db.routineDays.count().catch(() => 0),
       db.setLogs.count().catch(() => 0),
+      // Las rutinas reales viven en routineStore (routineDays suele estar vacío).
+      db.routineStore
+        .toArray()
+        .then(rows => rows.filter((r: any) => r && 'dayExercises' in r).length)
+        .catch(() => 0),
     ]);
-    return !profile && sessions === 0 && days === 0 && logs === 0;
+    return !profile && sessions === 0 && days === 0 && logs === 0 && routineRows === 0;
   } catch {
     return false;
   }
@@ -580,8 +572,18 @@ export async function autoRestore(uid: string, force = false): Promise<RestoreSt
       if (r.status === 'offline') {
         return 'offline';
       }
-      restoreStatus = r.status;
-      if (r.status !== 'new-account') {
+      // Recupera lo local del MISMO uid guardado antes de un cambio de cuenta
+      // (rutinas/perfil/cola). Nunca aplica snapshots de otro uid.
+      let recovered: { routines: number; profile: boolean } | null = null;
+      try {
+        const { recoverAccountSnapshot } = await import('@/services/storage/accountSnapshot');
+        recovered = await recoverAccountSnapshot(uid);
+      } catch {
+        /* la copia local queda intacta para el próximo intento */
+      }
+      const recoveredLocal = !!recovered && (recovered.routines > 0 || recovered.profile);
+      restoreStatus = r.status === 'new-account' && recoveredLocal ? 'restored' : r.status;
+      if (restoreStatus !== 'new-account') {
         // sincronización incremental separada de la restauración (no reenvío de restauración)
         try {
           const { processQueue } = await import('@/services/sync/engine');
@@ -732,6 +734,8 @@ export async function restoreUserData(uid: string): Promise<{
   error?: string;
   backupComplete?: boolean;
   downloadedTables?: string[];
+  /** Error al aplicar rutinas localmente (se reporta; nunca se silencia). */
+  routinesError?: string;
 }> {
   if (!uid) {
     return { status: 'failed', downloaded: 0, error: 'UID obligatorio' };
@@ -774,42 +778,43 @@ export async function restoreUserData(uid: string): Promise<{
       }
     }
 
-    // rutinas (meta/routines): merge remote+local; no pisa ni reenvía; no resucita tombstones
+    // rutinas (meta/routines): merge remote+local; no pisa ni reenvía; no resucita tombstones.
+    // Reutiliza `metaSnap` (ya leído del servidor): un error de lectura remota
+    // falla toda la restauración (no se disfraza de "restored" ni de new-account).
+    let routinesError: string | undefined;
     try {
-      const rSnap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
       let remoteList: any[] = [];
       let remoteActive: string | null = null;
-      rSnap.forEach(d => {
-        if (d.id === 'routines') {
-          const data = d.data() as { list?: unknown; activeId?: unknown };
-          remoteList = (Array.isArray(data.list) ? data.list : []).filter(
-            (r: any) => typeof r?.id === 'string'
-          );
-          if (typeof data.activeId === 'string') {
-            remoteActive = data.activeId;
-          }
+      const routinesDoc = metaSnap.docs.find(d => d.id === 'routines');
+      if (routinesDoc) {
+        const data = routinesDoc.data() as { list?: unknown; activeId?: unknown };
+        remoteList = (Array.isArray(data.list) ? data.list : []).filter(
+          (r: any) => typeof r?.id === 'string'
+        );
+        if (typeof data.activeId === 'string') {
+          remoteActive = data.activeId;
         }
-      });
+      }
       if (remoteList.length) {
         hasRemote = true;
       }
       const routineDeletions = (await pendingDeletes(uid)).filter(d => d.table === 'routineMeta');
       const deletedIds = new Set(routineDeletions.map(d => d.docId));
       remoteList = remoteList.filter((r: any) => !deletedIds.has(r.id));
-      const { getActiveRoutineId, getAllRoutines, saveAllRoutines } =
-        await import('@/services/storage/routineStore');
-      const localList = await getAllRoutines();
+      // Incluye versiones archivadas: historial de rutinas del usuario.
+      const localList = await getAllRoutineRows();
       const localIds = new Set(localList.map((r: any) => r.id));
       const remoteIds = new Set(remoteList.map((r: any) => r.id));
-      const merged = mergeRoutines(localList, remoteList, deletedIds);
+      const merged = mergeRoutineRows(localList, remoteList, deletedIds);
       const mergedIds = new Set(merged.map((r: any) => r.id));
       const localActive = await getActiveRoutineId();
+      const visible = merged.filter((r: any) => !r.archived);
       const activeId =
         localActive && mergedIds.has(localActive)
           ? localActive
           : remoteActive && mergedIds.has(remoteActive)
             ? remoteActive
-            : (merged[0] as any)?.id || null;
+            : (visible[0] as any)?.id || null;
       if (merged.length > 0 || remoteList.length > 0 || localList.length > 0) {
         await saveAllRoutines(merged, activeId);
         const added = merged.filter((r: any) => remoteIds.has(r.id) && !localIds.has(r.id)).length;
@@ -818,8 +823,11 @@ export async function restoreUserData(uid: string): Promise<{
           downloadedTables.push('meta/routines');
         }
       }
-    } catch {
-      /* no bloquear restauración de tablas; no borrar local */
+    } catch (e) {
+      // No bloquea el resto de tablas ni borra local, pero se reporta y el
+      // manifiesto NO puede quedar como completo.
+      routinesError = e instanceof Error ? e.message : 'error al aplicar rutinas';
+      hasRemote = true;
     }
 
     // cuenta nueva SOLO si consulta satisfactoria + sin datos remotos + sin pendientes
@@ -829,7 +837,7 @@ export async function restoreUserData(uid: string): Promise<{
     } catch {
       pending = -1;
     }
-    if (!hasRemote && pending === 0) {
+    if (!routinesError && !hasRemote && pending === 0) {
       return { status: 'new-account', downloaded: 0 };
     }
 
@@ -841,7 +849,13 @@ export async function restoreUserData(uid: string): Promise<{
     } catch {
       backupComplete = false;
     }
-    return { status: 'restored', downloaded, downloadedTables, backupComplete };
+    return {
+      status: 'restored',
+      downloaded,
+      downloadedTables,
+      backupComplete: backupComplete && !routinesError,
+      routinesError,
+    };
   } catch (e) {
     return { status: 'failed', downloaded: 0, error: e instanceof Error ? e.message : 'error' };
   }

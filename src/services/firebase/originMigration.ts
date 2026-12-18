@@ -101,8 +101,8 @@ async function verifyAllLocal(uid: string): Promise<{ ok: boolean; missing: stri
 
   // Rutinas: viven en meta/routines (no en una tabla remota propia).
   try {
-    const { getAllRoutines } = await import('@/services/storage/routineStore');
-    const routines = await getAllRoutines();
+    const { getAllRoutineRows } = await import('@/services/storage/routineStore');
+    const routines = await getAllRoutineRows();
     if (routines.length) {
       const snap = await getDocsFromServer(collection(fsdb, 'users', uid, 'meta'));
       const docR = snap.docs.find(d => d.id === 'routines');

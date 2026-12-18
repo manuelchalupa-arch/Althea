@@ -256,10 +256,39 @@ function Layout() {
                   const { shouldWipeOnAccountSwitch, rememberAccountUid } =
                     await import('@/services/storage/accountWipe');
                   const lastUid = localStorage.getItem('althea:lastUid');
+                  const abortAccountSwitch = async () => {
+                    try {
+                      const { signOut } = await import('@/services/firebase/auth');
+                      await signOut();
+                    } catch {
+                      /* noop */
+                    }
+                    if (alive) {
+                      setNeedsLogin(true);
+                      setAuthChecked(true);
+                    }
+                  };
                   if (shouldWipeOnAccountSwitch(lastUid, u.uid)) {
+                    // Copia local de seguridad ANTES del wipe: si la restauración
+                    // del UID nuevo falla, lo local del UID anterior sigue recuperable.
+                    const { createAccountSnapshot } =
+                      await import('@/services/storage/accountSnapshot');
+                    const snapshot = lastUid ? await createAccountSnapshot(lastUid) : null;
+                    if (!snapshot) {
+                      // Sin copia no se borra nada: se cierra sesión para no perder datos.
+                      await abortAccountSwitch();
+                      return;
+                    }
                     const { clearUserDataOnAccountDelete } =
                       await import('@/services/storage/accountWipe');
-                    await clearUserDataOnAccountDelete().catch(() => {});
+                    const wipe = await clearUserDataOnAccountDelete(undefined, {
+                      preserveSnapshots: true,
+                    });
+                    if (!wipe.dexieDeleted) {
+                      // El wipe no se completó: no mezclar datos de dos UIDs.
+                      await abortAccountSwitch();
+                      return;
+                    }
                     rememberAccountUid(u.uid);
                     restoreFirst = true;
                   } else {

@@ -7,7 +7,7 @@ import { collection, doc, getDoc, getDocsFromServer, setDoc } from 'firebase/fir
 // (límites Firestore): el manifiesto tiene contadores; el detalle por tabla va
 // en documentos independientes. Generación para reanudar respaldo interrumpido.
 
-export const SCHEMA_VERSION = 31;
+export const SCHEMA_VERSION = 32;
 
 export type BackupStatus = 'initializing' | 'uploading' | 'complete' | 'incomplete' | 'failed';
 
@@ -25,6 +25,12 @@ export interface UserBackupManifest {
   lastSyncAt?: string;
   /** hay cambios pendientes no respaldados → no 'complete'. */
   dirty?: boolean;
+  /** Rutinas embebidas en `meta/routines` (no están en SYNC_TABLES). */
+  routinesCount?: number;
+  routinesIds?: string[];
+  routinesActiveId?: string | null;
+  routinesStatus?: 'uploaded' | 'failed' | 'pending';
+  routinesUpdatedAt?: string;
 }
 
 export interface BackupTableSummary {
@@ -91,7 +97,26 @@ export async function getTableSummary(
   }
 }
 
-/** Verifica manifiesto: complete + schema + sin dirty + todas las tablas 'uploaded'. */
+/** Resumen de completitud de rutinas (viven en `meta/routines`, fuera de SYNC_TABLES). */
+export async function setRoutinesSummary(
+  uid: string,
+  summary: {
+    count: number;
+    ids: string[];
+    activeId: string | null;
+    status: 'uploaded' | 'failed' | 'pending';
+  }
+): Promise<void> {
+  await setBackupManifest(uid, {
+    routinesCount: summary.count,
+    routinesIds: summary.ids,
+    routinesActiveId: summary.activeId,
+    routinesStatus: summary.status,
+    routinesUpdatedAt: new Date().toISOString(),
+  });
+}
+
+/** Verifica manifiesto: complete + schema + sin dirty + todas las tablas 'uploaded' + rutinas. */
 export async function verifyBackupComplete(
   uid: string
 ): Promise<{ complete: boolean; reason?: string }> {
@@ -122,6 +147,30 @@ export async function verifyBackupComplete(
     }
   } catch (e) {
     return { complete: false, reason: 'no se pudo verificar remoto' };
+  }
+  // Rutinas: el documento meta/routines debe contener todos los ids que el
+  // manifiesto declara (y el activeId vigente). Remoto con más rutinas es OK.
+  if (m.routinesStatus !== 'uploaded' || !Array.isArray(m.routinesIds)) {
+    return { complete: false, reason: `rutinas ${m.routinesStatus ?? 'sin verificar'}` };
+  }
+  try {
+    const meta = await getDocsFromServer(collection(firebaseDb(), 'users', uid, 'meta'));
+    const docR = meta.docs.find(d => d.id === 'routines');
+    const data = docR?.data() as { list?: unknown; activeId?: unknown } | undefined;
+    const list = (Array.isArray(data?.list) ? data.list : []).filter(
+      (r: any) => typeof r?.id === 'string'
+    );
+    const ids = new Set(list.map((r: any) => String(r.id)));
+    for (const id of m.routinesIds) {
+      if (!ids.has(String(id))) {
+        return { complete: false, reason: `rutina ${id} ausente` };
+      }
+    }
+    if (m.routinesActiveId && !ids.has(m.routinesActiveId)) {
+      return { complete: false, reason: 'rutina activa ausente' };
+    }
+  } catch {
+    return { complete: false, reason: 'no se pudo verificar rutinas' };
   }
   return { complete: true };
 }

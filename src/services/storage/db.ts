@@ -64,6 +64,24 @@ export type OnboardingDraft = {
   updatedAt: string;
 };
 
+/**
+ * Copia local de seguridad tomada justo antes de limpiar datos por cambio de
+ * cuenta. No es dato activo del usuario: solo se usa para recuperar el UID
+ * anterior si su restauración falla. Se conserva entre cambios de cuenta y se
+ * elimina al borrar la cuenta o hacer factory reset.
+ */
+export type AccountSnapshotRow = {
+  id?: number;
+  uid: string;
+  createdAt: string;
+  reason: 'account-switch';
+  /** false si alguna tabla no se pudo leer (se guardó el resto). */
+  complete: boolean;
+  tableErrors: string[];
+  tables: Record<string, unknown[]>;
+  localStorage: Record<string, string>;
+};
+
 export class TrainDB extends Dexie {
   exercises!: Table<Exercise>;
   routines!: Table<Routine>;
@@ -209,6 +227,8 @@ export class TrainDB extends Dexie {
   // v31: último ranking leído por grupo. Solo caché de lectura; la fuente de
   // verdad son Firestore y el estado local del atleta.
   socialCache!: Table<SocialRankingSnapshot>;
+  // v32: copia local de seguridad previa al cambio de cuenta (solo aditivo).
+  accountSnapshots!: Table<AccountSnapshotRow, number>;
   constructor() {
     super('trainPWA');
     this.version(1).stores({
@@ -420,6 +440,11 @@ export class TrainDB extends Dexie {
     // de verdad ni se exporta en copias de seguridad.
     this.version(31).stores({
       socialCache: 'id, groupId, updatedAt',
+    });
+    // v32: copia local de seguridad antes del cambio de cuenta. Solo aditivo;
+    // ninguna tabla existente cambia y el wipe de cambio de cuenta la preserva.
+    this.version(32).stores({
+      accountSnapshots: '++id, uid, createdAt',
     });
   }
 }

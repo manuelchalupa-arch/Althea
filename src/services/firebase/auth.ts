@@ -70,6 +70,10 @@ export function setOfflineMode(v: boolean) {
 export function toMessage(code: string, fallback: string): string {
   const map: Record<string, string> = {
     'auth/email-already-in-use': 'Ese correo ya está registrado. Iniciá sesión.',
+    'auth/account-exists-with-different-credential':
+      'Ese correo ya está registrado con otro método (Google o contraseña). Iniciá sesión con el método que usaste al crear la cuenta.',
+    'auth/credential-already-in-use':
+      'Ese correo ya está registrado con otro método (Google o contraseña). Iniciá sesión con el método que usaste al crear la cuenta.',
     'auth/invalid-email': 'Correo electrónico inválido.',
     'auth/weak-password': 'Contraseña muy débil (mínimo 6 caracteres).',
     'auth/user-not-found': 'No hay cuenta con ese correo.',

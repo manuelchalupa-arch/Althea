@@ -103,12 +103,14 @@ import {
   getBottleConfigs,
   saveBottleConfigs,
 } from '@/services/recovery/hydrationBottles';
+import { createAccountSnapshot } from '@/services/storage/accountSnapshot';
+import { clearUserDataOnAccountDelete } from '@/services/storage/accountWipe';
 import { createCustomFood, updateCustomFood } from '@/services/storage/customFoodStore';
 import { db } from '@/services/storage/db';
 import { processQueue } from '@/services/sync/engine';
 import { pendingOps, type RemoteAdapter } from '@/services/sync/opQueue';
 import { todayKey } from '@/utils/dates';
-import { SCHEMA_VERSION } from './backupManifest';
+import { SCHEMA_VERSION, verifyBackupComplete } from './backupManifest';
 import { bootstrapUserBackup } from './bootstrapUserBackup';
 import { applyDownloadPolicy, autoRestore, restoreUserData } from './sync';
 
@@ -279,9 +281,18 @@ describe('021 — paridad y migración sin pérdida', () => {
     const manifest = fakeStore.get(`users/${UID}/meta/backupManifest`) as {
       schemaVersion: number;
       status: string;
+      routinesCount?: number;
+      routinesIds?: string[];
+      routinesActiveId?: string | null;
+      routinesStatus?: string;
     };
     expect(manifest.schemaVersion).toBe(SCHEMA_VERSION);
     expect(manifest.status).toBe('complete');
+    expect(manifest.routinesCount).toBe(1);
+    expect(manifest.routinesIds).toEqual(['r1']);
+    expect(manifest.routinesActiveId).toBe('r1');
+    expect(manifest.routinesStatus).toBe('uploaded');
+    expect((await verifyBackupComplete(UID)).complete).toBe(true);
 
     // Datos locales intactos tras subir.
     expect((await db.setRecords.get('sr1'))?.actualWeight).toBe(75);
@@ -292,6 +303,7 @@ describe('021 — paridad y migración sin pérdida', () => {
     const restored = await restoreUserData(UID);
     expect(restored.status).toBe('restored');
     expect(restored.downloaded).toBeGreaterThan(0);
+    expect(restored.backupComplete).toBe(true);
 
     expect((await db.trainingSessions.get('ts1'))?.sessionStatus).toBe('COMPLETED');
     expect((await db.sessionExercises.get('se1'))?.exerciseId).toBe('press');
@@ -479,5 +491,71 @@ describe('021 — paridad y migración sin pérdida', () => {
     expect(legacyDocs.length).toBeGreaterThanOrEqual(2);
     expect([...uploads.keys()].some(k => k === `customFoods/${created.id}`)).toBe(true);
     expect([...uploads.keys()].some(k => k === 'hydrationBottles/bottle-1')).toBe(true);
+  });
+
+  it('respalda versiones archivadas de rutinas y las verifica en el manifiesto', async () => {
+    await seedNetlifyOriginData();
+    await db.routineStore.put({
+      id: 'r1-v1',
+      name: 'Push/Pull',
+      archived: true,
+      version: 1,
+      createdAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-09T10:00:00.000Z',
+      rotationDays: 30,
+      cycle: {},
+      dayExercises: { 1: [{ id: 'e0', exId: 'press', sets: 3, reps: 8, weight: 60 }] },
+    } as never);
+
+    const boot = await bootstrapUserBackup(UID);
+    expect(boot.ok, boot.reason).toBe(true);
+
+    const remote = fakeStore.get(`users/${UID}/meta/routines`) as { list: any[] };
+    expect(remote.list.some(r => r.id === 'r1-v1' && r.archived === true)).toBe(true);
+    const manifest = fakeStore.get(`users/${UID}/meta/backupManifest`) as {
+      routinesIds?: string[];
+      routinesCount?: number;
+    };
+    expect(manifest.routinesIds).toEqual(expect.arrayContaining(['r1', 'r1-v1']));
+    expect(manifest.routinesCount).toBeGreaterThanOrEqual(2);
+    expect((await verifyBackupComplete(UID)).complete).toBe(true);
+  });
+
+  it('el manifiesto NO está completo si falta una rutina declarada en meta/routines', async () => {
+    await seedNetlifyOriginData();
+    expect((await bootstrapUserBackup(UID)).ok).toBe(true);
+    const path = `users/${UID}/meta/routines`;
+    const remote = fakeStore.get(path) as { list: any[] };
+    fakeStore.set(path, { ...remote, list: remote.list.filter(r => r.id !== 'r1') });
+
+    const verify = await verifyBackupComplete(UID);
+    expect(verify.complete).toBe(false);
+    expect(verify.reason).toContain('rutina');
+  });
+
+  it('cambio de cuenta + retorno al mismo UID recupera la copia local y la vuelve a subir', async () => {
+    await seedNetlifyOriginData();
+    await createAccountSnapshot(UID);
+    const wipe = await clearUserDataOnAccountDelete(globalThis.localStorage, {
+      preserveSnapshots: true,
+    });
+    expect(wipe.dexieDeleted).toBe(true);
+    fakeStore.clear(); // la nube no tiene nada para este UID
+
+    const status = await autoRestore(UID, true);
+
+    expect(status).toBe('restored');
+    const routine = (await db.routineStore.get('r1')) as { dayExercises?: unknown } | undefined;
+    expect(routine?.dayExercises).toEqual({
+      1: [{ exId: 'press', name: 'Press banca', sets: 3, reps: 8, weight: 70 }],
+    });
+    const remote = fakeStore.get(`users/${UID}/meta/routines`) as {
+      list: Array<{ id: string }>;
+      activeId?: string;
+    };
+    expect(remote.list.some(r => r.id === 'r1')).toBe(true);
+    expect(remote.activeId).toBe('r1');
+    expect(fakeStore.has(`users/${UID}/userProfile/me`)).toBe(true);
+    expect((await verifyBackupComplete(UID)).complete).toBe(true);
   });
 });

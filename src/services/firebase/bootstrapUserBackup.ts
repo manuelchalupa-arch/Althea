@@ -2,12 +2,16 @@ import {
   SCHEMA_VERSION,
   getBackupManifest,
   setBackupManifest,
+  setRoutinesSummary,
   setTableSummary,
   verifyBackupComplete,
 } from '@/services/firebase/backupManifest';
+import { firebaseDb } from '@/services/firebase/config';
 import { recordFirestoreOp } from '@/services/firebase/firestoreOps';
 import { db } from '@/services/storage/db';
+import { getAllRoutineRows } from '@/services/storage/routineStore';
 import { SYNC_TABLES } from '@/services/sync/syncTables';
+import { collection, getDocsFromServer } from 'firebase/firestore';
 
 // P0-C — Respaldo inicial. `bootstrapUserBackup(uid)` corre una sincronización
 // completa SOLO cuando corresponde (sin manifiesto / incompleto / esquema
@@ -67,11 +71,41 @@ export async function bootstrapUserBackup(uid: string): Promise<{ ok: boolean; r
     }
   }
 
+  // Rutinas fuera de SYNC_TABLES: verificar contra el servidor que TODO id
+  // local (incluidas versiones archivadas) está en meta/routines.
+  let routinesOk = false;
+  try {
+    const metaSnap = await getDocsFromServer(collection(firebaseDb(), 'users', uid, 'meta'));
+    const docR = metaSnap.docs.find(d => d.id === 'routines');
+    const data = docR?.data() as { list?: unknown; activeId?: unknown } | undefined;
+    const remoteList = (Array.isArray(data?.list) ? data.list : []).filter(
+      (r: any) => typeof r?.id === 'string'
+    );
+    const remoteIds = new Set(remoteList.map((r: any) => String(r.id)));
+    const localRows = await getAllRoutineRows();
+    routinesOk = localRows.every(r => remoteIds.has(r.id));
+    await setRoutinesSummary(uid, {
+      count: remoteList.length,
+      ids: [...remoteIds].sort(),
+      activeId: typeof data?.activeId === 'string' ? data.activeId : null,
+      status: routinesOk ? 'uploaded' : 'failed',
+    });
+  } catch {
+    routinesOk = false;
+    await setRoutinesSummary(uid, {
+      count: 0,
+      ids: [],
+      activeId: null,
+      status: 'failed',
+    }).catch(() => {});
+  }
+
   const ok =
     (result.uploadFailed?.length ?? 0) === 0 &&
     (result.downloadFailed?.length ?? 0) === 0 &&
     (result.deleteFailed?.length ?? 0) === 0 &&
-    completedTables >= SYNC_TABLES.length;
+    completedTables >= SYNC_TABLES.length &&
+    routinesOk;
 
   await setBackupManifest(uid, {
     status: ok ? 'complete' : 'incomplete',

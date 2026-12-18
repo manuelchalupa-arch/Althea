@@ -74,9 +74,15 @@ const ACTIVE_ID_KEY = 'meta:activeId';
 
 // ─── Read ───
 
-export async function getAllRoutines(): Promise<RoutineData[]> {
+/** Todas las filas de rutina, incluidas versiones archivadas (sync/backup). */
+export async function getAllRoutineRows(): Promise<RoutineData[]> {
   const all = await db.routineStore.toArray();
-  return all.filter((r): r is RoutineData => 'dayExercises' in r && !(r as RoutineData).archived);
+  return all.filter((r): r is RoutineData => 'dayExercises' in r);
+}
+
+/** Rutinas visibles (sin versiones archivadas) para la UI. */
+export async function getAllRoutines(): Promise<RoutineData[]> {
+  return (await getAllRoutineRows()).filter(r => !r.archived);
 }
 
 // Versiones históricas archivadas de una rutina (solo lectura).
@@ -98,6 +104,42 @@ function routineContentOf(r: RoutineData): string {
     dayExercises: r.dayExercises,
     rotationDays: r.rotationDays,
   });
+}
+
+function routineStamp(r: any): number {
+  const t = r?.updatedAt || r?.createdAt || 0;
+  const n = typeof t === 'string' ? Date.parse(t) : Number(t) || 0;
+  return Number.isNaN(n) ? 0 : n;
+}
+
+/**
+ * Unión por rutina (`id`) sin pérdida: remoto + local se conservan; mismo id
+ * gana el `updatedAt` más nuevo (empate → local). Un tombstone explícito
+ * (`deletedIds`) impide resucitar. Incluye versiones archivadas.
+ */
+export function mergeRoutineRows(
+  localList: any[],
+  remoteList: any[],
+  deletedIds: Set<string>
+): any[] {
+  const byId = new Map<string, any>();
+  for (const r of remoteList) {
+    const id = String(r?.id ?? '');
+    if (id && !deletedIds.has(id)) {
+      byId.set(id, r);
+    }
+  }
+  for (const r of localList) {
+    const id = String(r?.id ?? '');
+    if (!id || deletedIds.has(id)) {
+      continue;
+    }
+    const cur = byId.get(id);
+    if (!cur || routineStamp(r) >= routineStamp(cur)) {
+      byId.set(id, r);
+    }
+  }
+  return [...byId.values()];
 }
 
 // Guarda con versionado: si la rutina ya fue utilizada en sesiones reales y
@@ -256,11 +298,12 @@ export async function migrateRoutinesFromLocalStorage(): Promise<void> {
   }
   _migrated = true;
 
-  // Check if Dexie already has routines
-  const count = await db.routineStore.count();
-  if (count > 1) {
+  // Si ya hay una rutina real en Dexie, el legacy NUNCA la pisa (aunque sea
+  // una sola y todavía no exista la entrada meta:activeId).
+  const existing = await db.routineStore.toArray();
+  if (existing.some(r => r && 'dayExercises' in r)) {
     return;
-  } // Already has data + meta entry
+  }
 
   try {
     const rawList = JSON.parse(localStorage.getItem('rutinas:list') || 'null');

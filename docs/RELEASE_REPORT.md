@@ -159,3 +159,40 @@ cd worker && npx wrangler rollback -c wrangler.production.toml   # worker
 - La migración E2E tardó ~71 s por múltiples `getDocsFromServer`/`syncAll`; funcional pero optimizable.
 - E2E de producción cubre una cuenta de prueba con datos sembrados (no usuarios reales ni el flujo anónimo export/import); los anónimos dependen de exportar/importar JSON.
 - Rollback: revertir commits de código; los documentos nuevos en Firestore son aditivos y el manifiesto 31 solo provoca un bootstrap extra en el build viejo, sin borrar datos. Deploy Netlify: `POST /sites/{siteId}/deploys/{deployId}/restore` al deploy anterior o republicar el `dist` previo por API.
+
+---
+
+## 8. Release 022 — Rutinas por UID, copia local y completitud de respaldo (2026-12-18)
+
+**Estado: implementado y verificado localmente. NO desplegado todavía (sin cambios en Netlify ni Pages).**
+
+| Artefacto          | Valor                                                                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Commits            | Pendiente de commit (working tree). Base: `d8e83df` docs(021)                                                                                                                                           |
+| Cambio de datos    | Aditivo y merge-only. Dexie v32 añade `accountSnapshots`; `SCHEMA_VERSION` 31→32 fuerza un bootstrap/reconciliación único por usuario en el próximo inicio. Sin borrados remotos ni reinicios de cuenta |
+| Verificación local | `tsc` OK · lint OK · suite completa 258 archivos/2119 tests OK · build OK · `check:release` OK (150 archivos, 0 claves)                                                                                 |
+
+### Qué cambia
+
+- **Copia local antes del cambio de cuenta** (`src/services/storage/accountSnapshot.ts`, Dexie v32): guarda rutinas (incluidas archivadas), perfil, cola pendiente, tombstones y claves de usuario del UID anterior. `clearUserDataOnAccountDelete` preserva snapshots en el cambio de cuenta y los elimina al borrar cuenta (solo el UID afectado) o en factory reset. `App.tsx` crea la copia antes del wipe; si la copia o el wipe de Dexie fallan, cierra sesión y no mezcla cuentas.
+- **Recuperación solo para el mismo UID** (`autoRestore`): antes de `processQueue`/bootstrap recupera el snapshot del UID actual (rutinas + `activeId`, perfil si falta, cola y tombstones). Un snapshot de otro UID nunca se aplica; una cuenta que era `new-account` pasa a `restored` si recuperó datos locales.
+- **Rutinas en el manifiesto**: campos `routinesCount`, `routinesIds`, `routinesActiveId`, `routinesStatus`, `routinesUpdatedAt`. `bootstrapUserBackup` verifica contra el servidor que todos los ids locales (visibles y archivados) están en `meta/routines`; `verifyBackupComplete` exige estado `uploaded`, todos los ids presentes y `activeId` válido.
+- **Sync sin pisar remoto**: `syncAll` lee `meta/routines` con `getDocsFromServer`; si la lectura falla no sube rutinas. El merge incluye versiones archivadas, respeta tombstones y conserva el `activeId` válido.
+- **Restore honesto**: `restoreUserData` reutiliza la lectura del servidor, reporta `routinesError` y deja `backupComplete=false` si falla la aplicación local; no devuelve `new-account` con error de rutinas. `localUserDataEmpty` cuenta rutinas reales.
+- **Login**: `auth/account-exists-with-different-credential` y `credential-already-in-use` muestran un mensaje que indica usar el método original.
+- **Migración legacy**: `rutinas:list` ya no pisa una rutina existente en `routineStore`.
+
+### Impacto y garantía de datos
+
+- Todo es add-only/merge-only: no se borran documentos remotos, no se recrean cuentas y no se toca ningún UID distinto al de la sesión.
+- El snapshot es local (IndexedDB) y solo se aplica al mismo UID; no se sube a Firestore ni se comparte entre cuentas.
+- El bump a schema 32 provoca una reconciliación única por usuario (lectura servidor + unión por id), idempotente; un build viejo ignora los campos nuevos del manifiesto.
+- Tests nuevos/actualizados cubren: crear/preservar/recuperar snapshot, no cruzar UID, tombstone, rutinas archivadas en manifiesto, falta de rutina → incompleto, recuperación end-to-end tras cambio de cuenta, `toMessage` y wipe selectivo.
+
+### Pendiente / riesgo residual
+
+- **No desplegado**: los bundles en producción siguen siendo los de 021 hasta publicar.
+- El panel de diagnóstico UI y el merge manual entre UIDs históricos (mismo correo, distinto UID) no se implementaron; la identidad sigue siendo el UID y el email no se usa para heredar datos.
+- El snapshot puede ocupar espacio local adicional; se limpia al borrar cuenta o factory reset.
+- La verificación es local (tests + build); falta E2E en producción de cambio de cuenta/retorno al mismo UID tras desplegar.
+- Rollback: revertir el commit; la tabla `accountSnapshots` y los campos nuevos del manifiesto son ignorados por versiones previas sin borrar datos.

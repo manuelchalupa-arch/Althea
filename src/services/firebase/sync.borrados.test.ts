@@ -24,6 +24,9 @@ vi.mock('firebase/firestore', () => ({
   getDocs: vi.fn(async () => ({
     forEach: (cb: (d: { data: () => Record<string, unknown> }) => void) => remoteRows.forEach(cb),
   })),
+  getDocsFromServer: vi.fn(async () => ({
+    forEach: (cb: (d: { data: () => Record<string, unknown> }) => void) => remoteRows.forEach(cb),
+  })),
   setDoc: vi.fn(async () => {}),
   writeBatch: vi.fn(() => ({ set: () => {}, commit: async () => {} })),
   deleteDoc: (ref: unknown) => deleteDoc(ref),
