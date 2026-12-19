@@ -4,15 +4,14 @@ import { addDiaryEntry } from '@/services/storage/diaryStore';
 import { addDaysToKey, todayKey } from '@/utils/dates';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it } from 'vitest';
 import Nutricion from './Nutricion';
 import fuenteNutricion from './Nutricion.tsx?raw';
 
-// Pantalla de Nutrición tras la limpieza 023: carga directa por macro (gramos),
-// sin lista de comidas, sin hidratación y sin plato circular. Todo funciona sin
-// proveedores externos.
+// Pantalla de Nutrición: consumo tomado del diario/recetario, sin carga manual
+// de macros en gramos, sin lista de comidas, sin hidratación y sin plato circular.
+// Todo funciona sin proveedores externos.
 
 const renderPage = () =>
   render(
@@ -46,21 +45,7 @@ const num = (testid: string) =>
 
 const texto = (testid: string) => screen.getByTestId(testid).textContent ?? '';
 
-/** Escribe gramos en el input del macro y guarda al salir del campo. */
-async function cargarMacro(
-  user: ReturnType<typeof userEvent.setup>,
-  label: string,
-  gramos: string
-) {
-  const input = await screen.findByLabelText(`${label} en gramos`);
-  await user.clear(input);
-  if (gramos !== '') {
-    await user.type(input, gramos);
-  }
-  await user.tab();
-}
-
-describe('Nutrición — carga directa de macros sin proveedores externos', () => {
+describe('Nutrición — consumo desde el diario sin proveedores externos', () => {
   beforeEach(async () => {
     // Se vacían las tablas en vez de cerrar Dexie: la pantalla deja consultas en
     // vuelo al desmontar y cerrarla aqui las convertia en rechazos sin manejar.
@@ -82,60 +67,38 @@ describe('Nutrición — carga directa de macros sin proveedores externos', () =
     expect(screen.queryByTestId('day-meals')).not.toBeInTheDocument();
   });
 
-  it('carga proteínas, carbohidratos y grasas por separado en gramos', async () => {
-    const user = userEvent.setup();
+  it('no ofrece carga manual de proteínas, carbohidratos ni grasas en gramos', async () => {
     renderPage();
     await screen.findByTestId('summary-table');
 
-    await cargarMacro(user, 'Proteínas', '150');
-    await waitFor(() => expect(texto('consumed-protein')).toContain('150 g'));
-
-    await cargarMacro(user, 'Carbohidratos', '200');
-    await cargarMacro(user, 'Grasas', '60');
-
-    await waitFor(() => {
-      expect(texto('consumed-carbs')).toContain('200 g');
-      expect(texto('consumed-fat')).toContain('60 g');
-    });
-
-    // 150*4 + 200*4 + 60*9 = 1940 kcal
-    await waitFor(() => expect(num('consumed-calories')).toBe(1940));
-    expect(await db.nutritionDiary.count()).toBe(3);
-    expect(await db.nutritionDiary.get(`macro-proteins-${todayKey()}`)).toBeTruthy();
+    expect(screen.queryByTestId('direct-macro')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Proteínas en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Carbohidratos en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Grasas en gramos')).not.toBeInTheDocument();
   });
 
-  it('la carga directa no se lista como comida real', async () => {
-    const user = userEvent.setup();
+  it('las entradas previas de carga directa se conservan y siguen sumando', async () => {
+    const id = `macro-proteins-${todayKey()}`;
+    await addDiaryEntry({
+      id,
+      date: todayKey(),
+      name: 'Carga directa · proteínas',
+      mealType: 'Carga directa',
+      servingLabel: '120 g',
+      amount: 120,
+      unit: 'g',
+      macros: { calories: 480, proteins: 120, carbs: 0, fats: 0 },
+      addedAt: new Date().toISOString(),
+    });
     renderPage();
     await screen.findByTestId('summary-table');
-    await cargarMacro(user, 'Proteínas', '120');
 
+    // Dato histórico intacto y contando en los totales del día.
+    expect(await db.nutritionDiary.get(id)).toBeTruthy();
     await waitFor(() => expect(texto('consumed-protein')).toContain('120 g'));
+    expect(num('consumed-calories')).toBe(480);
     // No hay lista de comidas en la pantalla.
     expect(screen.queryByTestId('day-meals')).not.toBeInTheDocument();
-  });
-
-  it('editar gramos actualiza la misma entrada y 0 la elimina', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await screen.findByTestId('summary-table');
-
-    await cargarMacro(user, 'Carbohidratos', '180');
-    await waitFor(() => expect(texto('consumed-carbs')).toContain('180 g'));
-    const id = `macro-carbs-${todayKey()}`;
-    const antes = await db.nutritionDiary.get(id);
-    expect(antes).toBeTruthy();
-
-    await cargarMacro(user, 'Carbohidratos', '250');
-    await waitFor(async () => {
-      const after = await db.nutritionDiary.get(id);
-      expect(after!.macros.carbs).toBe(250);
-    });
-    expect(await db.nutritionDiary.count()).toBe(1);
-
-    await cargarMacro(user, 'Carbohidratos', '0');
-    await waitFor(async () => expect(await db.nutritionDiary.get(id)).toBeUndefined());
-    expect(texto('consumed-carbs')).toContain('0 g');
   });
 
   it('una comida histórica sigue guardada y sigue sumando, sin UI de lista', async () => {
@@ -241,7 +204,7 @@ describe('Nutrición — carga directa de macros sin proveedores externos', () =
     const { getMacroGoals } = await import('@/services/nutrition/macroService');
     const goals = await getMacroGoals();
 
-    // Una carga directa que ya pasa el objetivo de grasas.
+    // Una entrada previa que ya pasa el objetivo de grasas.
     await addDiaryEntry({
       id: `macro-fats-${todayKey()}`,
       date: todayKey(),

@@ -50,18 +50,17 @@ describe('Nutrición — layout: objetivo, consumo y espacio reservado', () => {
     expect(document.querySelector('.althea-bottle')).toBeNull();
   }, 30000);
 
-  it('la carga directa sigue presente en formato compacto (3 campos)', async () => {
+  it('no existe carga manual de macros en gramos', async () => {
     render(
       <MemoryRouter>
         <Nutricion />
       </MemoryRouter>
     );
 
-    const card = await screen.findByTestId('direct-macro', undefined, { timeout: 10000 });
-    expect(within(card).getByLabelText('Proteínas en gramos')).toBeInTheDocument();
-    expect(within(card).getByLabelText('Carbohidratos en gramos')).toBeInTheDocument();
-    expect(within(card).getByLabelText('Grasas en gramos')).toBeInTheDocument();
-    // Compacto: sin cabecera de sección ni párrafo de ayuda.
-    expect(within(card).queryByText(/Se guarda al salir del campo/i)).not.toBeInTheDocument();
+    await screen.findByTestId('summary-table', undefined, { timeout: 10000 });
+    expect(screen.queryByTestId('direct-macro')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Proteínas en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Carbohidratos en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Grasas en gramos')).not.toBeInTheDocument();
   }, 30000);
 });

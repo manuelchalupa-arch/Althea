@@ -229,6 +229,12 @@ export class TrainDB extends Dexie {
   socialCache!: Table<SocialRankingSnapshot>;
   // v32: copia local de seguridad previa al cambio de cuenta (solo aditivo).
   accountSnapshots!: Table<AccountSnapshotRow, number>;
+  // v33/v34: recetario semanal y configuración. Solo aditivo; las filas se
+  // guardan completas (Dexie no filtra campos por índice).
+  weeklyRecipes!: Table<Record<string, unknown>, string>;
+  recipeFeedback!: Table<Record<string, unknown>, string>;
+  weeklyShoppingList!: Table<Record<string, unknown>, string>;
+  recipeConfig!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
   constructor() {
     super('trainPWA');
     this.version(1).stores({
@@ -445,6 +451,17 @@ export class TrainDB extends Dexie {
     // ninguna tabla existente cambia y el wipe de cambio de cuenta la preserva.
     this.version(32).stores({
       accountSnapshots: '++id, uid, createdAt',
+    });
+    // v33: recetario semanal + historial de planes. Solo aditivo; ninguna tabla existente cambia.
+    this.version(33).stores({
+      weeklyRecipes:
+        'id, title, dayOfWeek, calories, protein, carbs, fat, culture, season, createdAt, updatedAt',
+      recipeFeedback: 'id, recipeId, userId, feedbackType, createdAt', // 'like', 'dislike', 'cooked'
+      weeklyShoppingList: 'id, weekStart, items, createdAt, updatedAt',
+    });
+    // v34: marco de fechas y configuración del recetario. Solo aditivo.
+    this.version(34).stores({
+      recipeConfig: 'key, value, updatedAt', // startDay, endDay, activeRecipes, etc.
     });
   }
 }

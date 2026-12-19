@@ -8,6 +8,7 @@ import {
   AltheaSection,
 } from '@/components/althea';
 import NutritionGoalsPanel from '@/components/nutrition/NutritionGoalsPanel';
+import WeeklyRecipesCard from '@/components/nutrition/WeeklyRecipesCard';
 import { useIsMobile } from '@/hooks/useIsMobile';
 import {
   getAdherenceTrend,
@@ -36,19 +37,20 @@ import { getActiveVersion, PROFILE_SCOPE } from '@/services/planning/cycleVersio
 import { loadCustomFoods } from '@/services/storage/customFoodStore';
 import { db } from '@/services/storage/db';
 import {
-  addDiaryEntry,
   getDiaryEntries,
   migrateAdherenceFromLocalStorage,
   migrateDiaryFromLocalStorage,
-  nowLocalTime,
-  removeDiaryEntry,
-  updateDiaryEntry,
   type DiaryEntry,
 } from '@/services/storage/diaryStore';
 import type { BodyMeasurement, UserProfile } from '@/types';
 import type { CycleConfig } from '@/utils/cycle';
 import { todayKey, weekdayOfKey } from '@/utils/dates';
 import { calcIMC, calcTDEE, calcTMB } from '@/utils/nutrition';
+import {
+  getNutritionAllergies,
+  getNutritionDislikedFoods,
+  getNutritionRestrictions,
+} from '@/utils/restrictions';
 import { AlertTriangle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import SemanticIcon from '../components/ui/SemanticIcon';
@@ -59,21 +61,8 @@ type PageStatus = 'loading' | 'ready' | 'error';
  *  No son datos del usuario, la pantalla lo aclara. */
 const FALLBACK_GOALS: MacroGoals = { calories: 2200, protein: 150, carbs: 250, fat: 70 };
 
-/** Carga directa: una entrada por macro y día, id determinístico para
- *  sobrescribirla al editar. No se lista como comida real. */
-const DIRECT_MACRO_MEAL = 'Carga directa';
-type DirectMacroKey = 'proteins' | 'carbs' | 'fats';
-const DIRECT_MACRO_KEYS: DirectMacroKey[] = ['proteins', 'carbs', 'fats'];
-const directMacroId = (key: DirectMacroKey, date: string) => `macro-${key}-${date}`;
-const MACRO_KCAL_PER_GRAM: Record<DirectMacroKey, number> = { proteins: 4, carbs: 4, fats: 9 };
-
-const DIRECT_MACRO_FIELDS: { key: DirectMacroKey; label: string; color: string }[] = [
-  { key: 'proteins', label: 'Proteínas', color: 'var(--althea-protein)' },
-  { key: 'carbs', label: 'Carbohidratos', color: 'var(--althea-primary)' },
-  { key: 'fats', label: 'Grasas', color: 'var(--althea-fat)' },
-];
-
 export default function Nutricion() {
+  const isMobile = useIsMobile();
   const [activeDate, setActiveDate] = useState(todayKey());
   const [perfil, setPerfil] = useState<UserProfile | null>(null);
   const [, setPesoEvo] = useState<BodyMeasurement[]>([]);
@@ -88,13 +77,6 @@ export default function Nutricion() {
   const [status, setStatus] = useState<PageStatus>('loading');
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Carga directa de macros (gramos): una entrada por macro y día.
-  const [macroDraft, setMacroDraft] = useState<Record<DirectMacroKey, string>>({
-    proteins: '',
-    carbs: '',
-    fats: '',
-  });
-  const [macroNotice, setMacroNotice] = useState<string | null>(null);
   const [macroTick, setMacroTick] = useState(0);
   const [macroTempPref, setMacroTempPref] = useState<MacroTempPreference>(() => {
     try {
@@ -114,8 +96,6 @@ export default function Nutricion() {
       return next;
     });
   };
-
-  const isMobile = useIsMobile();
 
   // El día va de 00:00:00 a 00:00:00 local. Si la app queda abierta y cambia el
   // día, los totales arrancan de cero para el día nuevo.
@@ -217,61 +197,14 @@ export default function Nutricion() {
   const fatStatus = macroStatus(totals.fat, goals.fat);
   const remainingCalories = Math.max(0, goals.calories - totals.calories);
 
-  // Refleja lo ya guardado del día en los inputs (sin pisar lo que se escribe:
-  // dayEntries solo cambia al guardar o cambiar de día).
-  useEffect(() => {
-    const next: Record<DirectMacroKey, string> = { proteins: '', carbs: '', fats: '' };
-    for (const key of DIRECT_MACRO_KEYS) {
-      const e = dayEntries.find(x => x.id === directMacroId(key, activeDate));
-      if (e) {
-        next[key] = String(Math.round(Number(e.macros[key]) || 0));
-      }
-    }
-    setMacroDraft(next);
-  }, [dayEntries, activeDate]);
-
-  const saveDirectMacro = async (key: DirectMacroKey) => {
-    const raw = macroDraft[key].trim();
-    const grams = raw === '' ? 0 : Number(raw);
-    if (!Number.isFinite(grams) || grams < 0) {
-      setMacroNotice('Ingresá gramos válidos (0 o más).');
-      setMacroDraft(prev => ({ ...prev, [key]: '' }));
-      return;
-    }
-    setMacroNotice(null);
-    const id = directMacroId(key, activeDate);
-    const existing = dayEntries.find(e => e.id === id);
-    if (grams === 0) {
-      if (existing) {
-        removeEntry(id);
-      }
-      return;
-    }
-    const entry: DiaryEntry = {
-      id,
-      date: activeDate,
-      name: `Carga directa · ${key === 'proteins' ? 'proteínas' : key === 'carbs' ? 'carbohidratos' : 'grasas'}`,
-      mealType: DIRECT_MACRO_MEAL,
-      servingLabel: `${grams} g`,
-      amount: grams,
-      unit: 'g',
-      time: nowLocalTime(),
-      macros: {
-        calories: grams * MACRO_KCAL_PER_GRAM[key],
-        proteins: key === 'proteins' ? grams : 0,
-        carbs: key === 'carbs' ? grams : 0,
-        fats: key === 'fats' ? grams : 0,
-      },
-      addedAt: new Date().toISOString(),
-    };
-    setDiaryEntries(list => [...list.filter(e => e.id !== id), entry]);
-    await (existing ? updateDiaryEntry(entry) : addDiaryEntry(entry));
-  };
-
-  const removeEntry = (id: string) => {
-    setDiaryEntries(prev => prev.filter(e => e.id !== id));
-    void removeDiaryEntry(id);
-  };
+  const profileRestrictions = useMemo(() => {
+    const parts = [
+      ...getNutritionRestrictions(perfil),
+      ...getNutritionAllergies(perfil),
+      ...getNutritionDislikedFoods(perfil),
+    ].filter(Boolean);
+    return [...new Set(parts)].join(', ');
+  }, [perfil]);
 
   const recordDailyAdherence = async (score: number) => {
     if (!perfil?.activeNutritionMethod) {
@@ -319,55 +252,6 @@ export default function Nutricion() {
     day: 'numeric',
     month: 'long',
   });
-
-  // Compartido por móvil y escritorio (misma lógica, un solo markup).
-  // Compacto: una fila de tres campos, sin cabecera de sección ni ayuda.
-  const directMacroCard = (
-    <div
-      className="rounded-xl border border-outline-variant/40 bg-surface-container p-2.5 space-y-1.5"
-      data-testid="direct-macro"
-    >
-      <div className="grid grid-cols-3 gap-1.5">
-        {DIRECT_MACRO_FIELDS.map(f => (
-          <label key={f.key} className="block min-w-0">
-            <span
-              className="font-label-caps text-[9px] uppercase tracking-wider block font-semibold truncate"
-              style={{ color: f.color }}
-            >
-              {f.label}
-            </span>
-            <span className="flex items-center gap-1 mt-0.5">
-              <input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step={1}
-                value={macroDraft[f.key]}
-                onChange={e => setMacroDraft(prev => ({ ...prev, [f.key]: e.target.value }))}
-                onBlur={() => {
-                  void saveDirectMacro(f.key);
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') {
-                    e.currentTarget.blur();
-                  }
-                }}
-                placeholder="0"
-                aria-label={`${f.label} en gramos`}
-                className="w-full min-h-[44px] bg-surface-container-lowest border border-outline-variant rounded px-2 text-[15px] text-on-surface font-mono"
-              />
-              <span className="font-label-caps text-[10px] text-on-surface-variant">g</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {macroNotice && (
-        <p role="alert" className="font-body-sm text-xs text-error">
-          {macroNotice}
-        </p>
-      )}
-    </div>
-  );
 
   const macroSuggestionList =
     macroSuggestions === null ? (
@@ -497,12 +381,22 @@ export default function Nutricion() {
           }}
         />
 
+        <WeeklyRecipesCard
+          goals={goals}
+          goalsPersonalized={goalsPersonalized}
+          activeDate={activeDate}
+          profileRestrictions={profileRestrictions}
+          onDiaryChanged={() => {
+            void loadDay(activeDate);
+          }}
+        />
+
         {/* Hero calórico del día */}
         <section className="domain-nutrition rounded-xl border border-outline-variant/40 bg-surface-container p-3 space-y-2.5">
           <div className="flex items-end justify-between gap-3">
             <div className="min-w-0">
               <p className="font-label-caps text-[10px] uppercase tracking-widest text-on-surface-variant">
-                Consumido hoy
+                Consumo de hoy
               </p>
               <p className="font-metric-mobile text-3xl font-bold text-on-surface leading-none">
                 {Math.round(totals.calories).toLocaleString('es-AR')}
@@ -529,52 +423,9 @@ export default function Nutricion() {
               : 'Meta diaria alcanzada'}
             {!goalsPersonalized && ' · metas de referencia'}
           </p>
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              {
-                label: 'Proteínas',
-                value: totals.protein,
-                goal: goals.protein,
-                status: protStatus,
-                tone: 'text-primary',
-              },
-              {
-                label: 'Carbos',
-                value: totals.carbs,
-                goal: goals.carbs,
-                status: carbStatus,
-                tone: 'text-tertiary',
-              },
-              {
-                label: 'Grasas',
-                value: totals.fat,
-                goal: goals.fat,
-                status: fatStatus,
-                tone: 'text-secondary',
-              },
-            ].map(m => (
-              <div
-                key={m.label}
-                className="rounded-xl border border-outline-variant/30 bg-surface-container-low p-3 text-center shadow-al-sm"
-              >
-                <p className="font-label-caps text-[9px] uppercase tracking-wide text-on-surface-variant font-bold">
-                  {m.label}
-                </p>
-                <p className={`font-headline-lg text-[20px] font-bold ${m.tone}`}>
-                  {Math.round(m.value)}
-                  <span className="text-[12px] text-on-surface-variant font-normal">
-                    /{m.goal}g
-                  </span>
-                </p>
-                <MacroStatusChip status={m.status} />
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* Hidratación: fuera de acá. Vive en Inicio (registro + edición de botellas). */}
-
-        {directMacroCard}
 
         {/* Contexto corporativo (TDEE/TMB/IMC/peso). */}
         <AltheaCard level={2} className="domain-nutrition">
@@ -794,6 +645,17 @@ export default function Nutricion() {
         }}
       />
 
+      {/* 3 — RECETARIO SEMANAL Y PLAN DE COMPRAS */}
+      <WeeklyRecipesCard
+        goals={goals}
+        goalsPersonalized={goalsPersonalized}
+        activeDate={activeDate}
+        profileRestrictions={profileRestrictions}
+        onDiaryChanged={() => {
+          void loadDay(activeDate);
+        }}
+      />
+
       {/* 2 — TABLA: objetivo diario vs consumo diario */}
       <AltheaCard level={2} className="domain-nutrition overflow-hidden">
         <div
@@ -910,8 +772,6 @@ export default function Nutricion() {
           />
         </div>
       </AltheaCard>
-
-      {directMacroCard}
 
       {/* Comidas del día: fuera de acá (la lectura por comida se evalúa en el
           recetario). Los registros guardados siguen sumando en los totales. */}

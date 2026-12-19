@@ -70,6 +70,7 @@ export default function Calendario() {
   }));
   const { y, m } = view;
   const [map, setMap] = useState<Record<string, number>>({});
+  const [mealMap, setMealMap] = useState<Record<string, number>>({});
   const [detail, setDetail] = useState<{
     date: string;
     scheduled: string;
@@ -81,6 +82,16 @@ export default function Calendario() {
     meals?: number;
     calories?: number;
     macros?: { proteins: number; carbs: number; fats: number };
+    mealsList?: Array<{
+      id: string;
+      name: string;
+      mealType: string;
+      time?: string;
+      estimated?: boolean;
+      proteins: number;
+      carbs: number;
+      fats: number;
+    }>;
     cf?: { id: string; wodName: string; scoreText: string; isBenchmark: boolean }[];
   } | null>(null);
   const [cycle, setCycle] = useState<CycleConfig | null>(null);
@@ -178,6 +189,26 @@ export default function Calendario() {
           }
         });
         setMonthOverrides(ov);
+      })
+      .catch(() => {});
+  }, [y, m]);
+
+  // Comidas registradas por día del mes visible (solo lectura, para el marcador).
+  useEffect(() => {
+    const prefix = `${y}-${String(m + 1).padStart(2, '0')}`;
+    db.nutritionDiary
+      .where('date')
+      .startsWith(prefix)
+      .toArray()
+      .then(rows => {
+        const c: Record<string, number> = {};
+        for (const r of rows) {
+          const key = String((r as { date?: string }).date || '');
+          if (key) {
+            c[key] = (c[key] || 0) + 1;
+          }
+        }
+        setMealMap(c);
       })
       .catch(() => {});
   }, [y, m]);
@@ -361,6 +392,26 @@ export default function Calendario() {
       carbs += Number(mc?.carbs || 0);
       fats += Number(mc?.fats || 0);
     }
+    const mealsList = diary.map(e => {
+      const entry = e as {
+        id?: string;
+        name?: string;
+        mealType?: string;
+        time?: string;
+        estimated?: boolean;
+        macros?: { calories?: number; proteins?: number; carbs?: number; fats?: number };
+      };
+      return {
+        id: String(entry.id ?? ''),
+        name: String(entry.name ?? 'Comida'),
+        mealType: String(entry.mealType ?? ''),
+        time: typeof entry.time === 'string' ? entry.time : '',
+        estimated: entry.estimated === true,
+        proteins: Math.round(Number(entry.macros?.proteins) || 0),
+        carbs: Math.round(Number(entry.macros?.carbs) || 0),
+        fats: Math.round(Number(entry.macros?.fats) || 0),
+      };
+    });
     setDetail({
       date: key,
       scheduled,
@@ -374,6 +425,7 @@ export default function Calendario() {
       load,
       cf,
       macros: { proteins: Math.round(proteins), carbs: Math.round(carbs), fats: Math.round(fats) },
+      mealsList,
     } as never);
   };
 
@@ -497,6 +549,13 @@ export default function Calendario() {
                 {has ? (
                   <span className="block text-[8px] leading-none">✓${override ? '↻' : ''}</span>
                 ) : null}
+                {mealMap[key] ? (
+                  <span
+                    className="block w-1.5 h-1.5 rounded-full bg-accent"
+                    data-testid={`calendar-meals-${key}`}
+                    title={`${mealMap[key]} comida(s) registrada(s)`}
+                  />
+                ) : null}
               </button>
             );
           })}
@@ -508,6 +567,9 @@ export default function Calendario() {
         </span>
         <span className="flex items-center gap-1.5 ml-3">
           <span className="w-2 h-2 bg-tertiary rounded-full inline-block"></span> cambiado
+        </span>
+        <span className="flex items-center gap-1.5 ml-3">
+          <span className="w-2 h-2 bg-accent rounded-full inline-block"></span> con comidas
         </span>
       </div>
       {monthSessions === 0 && (
@@ -604,6 +666,35 @@ export default function Calendario() {
             ? `${detail.recovery.sleepHours}h (calidad ${detail.recovery.sleepQuality ?? '—'}/10)`
             : 'Sin datos'}
         </p>
+        {(detail.mealsList?.length ?? 0) > 0 && (
+          <div className="space-y-1" data-testid="calendar-meal-list">
+            <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
+              Comidas registradas
+            </p>
+            <ul className="space-y-1">
+              {detail.mealsList!.map(m => (
+                <li
+                  key={m.id}
+                  className="font-body-sm text-[12px] text-on-surface-variant flex items-center justify-between gap-2 rounded-lg border border-outline-variant/30 bg-surface-container/50 px-2 py-1.5"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-on-surface">{m.name}</span>
+                    <span className="block text-[10px]">
+                      {m.mealType}
+                      {m.time ? ` · ${m.time}` : ''} · P {m.proteins} g · C {m.carbs} g · G {m.fats}{' '}
+                      g
+                      {m.estimated && (
+                        <span className="ml-1.5 font-label-caps text-[8px] uppercase text-tertiary">
+                          estimación
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {detail.sessions.length > 0 && (
           <AltheaCard className="space-y-2">
             <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">

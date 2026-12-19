@@ -29,7 +29,7 @@
   --c-tertiary-fixed-rgb: 253 234 228;
   --c-tertiary-fixed-dim-rgb: 235 190 176;
 
-/* ---- Macronutrientes: círculo central de Nutrición ----
+  /* ---- Macronutrientes: círculo central de Nutrición ----
    Verde oscuro (carbohidratos), coral (proteínas) y
    amarillo (grasas). El círculo los usa con alpha para
    el look semitransparente. */
@@ -63,7 +63,7 @@
   --althea-space-3xl: 56px;
 
   /* ---- Sombras: elevación suave en capas (sin offset duro) ---- */
-  --althea-shadow-sm: 0 1px 2px rgba(24, 20, 14, 0.05), 0 2px 6px -3px rgba(24, 20, 14, 0.10);
+  --althea-shadow-sm: 0 1px 2px rgba(24, 20, 14, 0.05), 0 2px 6px -3px rgba(24, 20, 14, 0.1);
   --althea-shadow-md: 0 2px 4px rgba(24, 20, 14, 0.05), 0 10px 24px -14px rgba(24, 20, 14, 0.35);
   --althea-shadow-lg: 0 4px 8px rgba(24, 20, 14, 0.05), 0 24px 56px -24px rgba(24, 20, 14, 0.45);
 
@@ -86,14 +86,14 @@
   /* ---- Botón secundario/neutro: SIEMPRE tinta (neo-brutalista) con texto
          claro, en modo claro y en oscuro. Mismos valores a propósito. ---- */
   --althea-btn-dark: #171512;
-  --althea-btn-dark-hover: #2E2A24;
-  --althea-btn-dark-text: #F2EFE3;
+  --althea-btn-dark-hover: #2e2a24;
+  --althea-btn-dark-text: #f2efe3;
   --althea-btn-dark-border: #171512;
 
   /* ---- Botón de peligro: rojo hover de la paleta Komi, texto blanco.
          AA: #FFFFFF sobre #B91F2B ≈ 5.9:1. ---- */
-  --althea-btn-danger: #B91F2B;
-  --althea-btn-danger-text: #FFFFFF;
+  --althea-btn-danger: #b91f2b;
+  --althea-btn-danger-text: #ffffff;
 
   /* ---- Mármol / granito: vetas muy sutiles, generadas con gradientes ---- */
   --althea-marble-sheen: rgba(255, 255, 255, 0.72);
@@ -121,8 +121,6 @@
   --c-water: rgb(128 198 250);
   --c-water-deep: rgb(76 158 224);
 
-
-
   --althea-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.45), 0 2px 8px -4px rgba(0, 0, 0, 0.6);
   --althea-shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 12px 28px -14px rgba(0, 0, 0, 0.8);
   --althea-shadow-lg: 0 4px 10px rgba(0, 0, 0, 0.45), 0 28px 64px -26px rgba(0, 0, 0, 0.9);
@@ -132,10 +130,16 @@
 }
 
 /* ============================ BASE ============================ */
-* { -webkit-tap-highlight-color: transparent; }
+* {
+  -webkit-tap-highlight-color: transparent;
+}
 /* Sin pull-to-refresh: deslizar solo desplaza la pantalla. La app se
    actualiza únicamente con el botón ⟳ del encabezado. */
-html { scrollbar-gutter: stable; background: var(--c-background); overscroll-behavior-y: none; }
+html {
+  scrollbar-gutter: stable;
+  background: var(--c-background);
+  overscroll-behavior-y: none;
+}
 body {
   margin: 0;
   overscroll-behavior-y: none;
@@ -147,33 +151,120 @@ body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
-h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 800; text-transform: uppercase; letter-spacing: 0; }
-::selection { background: var(--c-primary); color: #FFFFFF; }
-::placeholder { color: var(--c-on-surface-variant); opacity: 1; }
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0;
+}
+::selection {
+  background: var(--c-primary);
+  color: #ffffff;
+}
+::placeholder {
+  color: var(--c-on-surface-variant);
+  opacity: 1;
+}
 
 /* Escala de texto global (accesibilidad) */
-html[data-textscale="s"] { font-size: 81.25%; }
-html[data-textscale="m"] { font-size: 93.75%; }
-html[data-textscale="l"] { font-size: 106.25%; }
+html[data-textscale='s'] {
+  font-size: 81.25%;
+}
+html[data-textscale='m'] {
+  font-size: 93.75%;
+}
+html[data-textscale='l'] {
+  font-size: 106.25%;
+}
 
 /* Enfoque visible — anillo dorado */
-:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+:focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 2px;
+}
 
 /* ============================ TIPOGRAFÍA ============================ */
-.text-title { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 900; text-transform: uppercase; line-height: 1.05; letter-spacing: -0.02em; color: var(--c-on-surface); }
-.text-section { font-family: var(--font-display); font-size: 2rem; font-weight: 900; text-transform: uppercase; line-height: 1.15; letter-spacing: -0.015em; color: var(--c-on-surface); }
-.text-subtitle { font-family: var(--font-display); font-size: 1.5rem; font-weight: 800; text-transform: uppercase; letter-spacing: -0.01em; color: var(--c-on-surface); }
-.text-body { font-family: var(--font-body); font-size: 1.125rem; font-weight: 500; line-height: 1.5; color: var(--c-on-surface); }
-.text-muted { font-family: var(--font-body); font-size: 1rem; color: var(--c-on-surface-variant); font-weight: 500; }
-.text-aux { font-family: var(--font-body); font-size: 0.875rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-on-surface-variant); }
-.label-olymp { font-family: var(--font-body); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.text-title {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: var(--c-on-surface);
+}
+.text-section {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--c-on-surface);
+}
+.text-subtitle {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  color: var(--c-on-surface);
+}
+.text-body {
+  font-family: var(--font-body);
+  font-size: 1.125rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--c-on-surface);
+}
+.text-muted {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  color: var(--c-on-surface-variant);
+  font-weight: 500;
+}
+.text-aux {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-on-surface-variant);
+}
+.label-olymp {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
 
 /* ============================ ELEVACIÓN — jerarquía 1-4 ============================ */
 /* Evita "todo es una card": el soporte de nivel define la superficie. */
-.althea-level-1 { background: transparent; border: none; padding: 0; }
-.althea-level-2 { background: var(--c-surface); border: var(--althea-border); border-radius: var(--althea-radius-lg); box-shadow: var(--althea-shadow-sm); }
-.althea-level-3 { background: var(--c-surface-container-low); border: var(--althea-border); border-radius: var(--althea-radius-md); }
-.althea-level-4 { background: var(--c-surface-container); border: var(--althea-border); border-radius: var(--althea-radius-sm); }
+.althea-level-1 {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.althea-level-2 {
+  background: var(--c-surface);
+  border: var(--althea-border);
+  border-radius: var(--althea-radius-lg);
+  box-shadow: var(--althea-shadow-sm);
+}
+.althea-level-3 {
+  background: var(--c-surface-container-low);
+  border: var(--althea-border);
+  border-radius: var(--althea-radius-md);
+}
+.althea-level-4 {
+  background: var(--c-surface-container);
+  border: var(--althea-border);
+  border-radius: var(--althea-radius-sm);
+}
 
 /* ============================ DOMINIOS DE DATO ============================
    Banda superior de 8px por tipo de dato: lectura rápida por tarjeta.
@@ -188,32 +279,89 @@ html[data-textscale="l"] { font-size: 106.25%; }
   border-top-style: solid;
   min-width: 0;
 }
-.domain-nutrition.domain-nutrition { border-top-color: var(--althea-domain-nutrition); }
-.domain-hydration.domain-hydration { border-top-color: var(--althea-domain-hydration); }
-.domain-recovery.domain-recovery   { border-top-color: var(--althea-domain-recovery); }
-.domain-training.domain-training   { border-top-color: var(--althea-domain-training); }
+.domain-nutrition.domain-nutrition {
+  border-top-color: var(--althea-domain-nutrition);
+}
+.domain-hydration.domain-hydration {
+  border-top-color: var(--althea-domain-hydration);
+}
+.domain-recovery.domain-recovery {
+  border-top-color: var(--althea-domain-recovery);
+}
+.domain-training.domain-training {
+  border-top-color: var(--althea-domain-training);
+}
 
 /* ============================ TEXTO DE TARJETAS ============================
    Un paso más grande SOLO dentro de tarjetas (legibilidad); el resto de la
    app conserva su escala. */
-:is(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel,
-    .domain-nutrition, .domain-hydration, .domain-recovery, .domain-training) {
+:is(
+  .althea-level-2,
+  .althea-level-3,
+  .althea-level-4,
+  .althea-panel,
+  .marble-panel,
+  .domain-nutrition,
+  .domain-hydration,
+  .domain-recovery,
+  .domain-training
+) {
   font-size: 1.125rem;
 }
-:is(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel,
-    .domain-nutrition, .domain-hydration, .domain-recovery, .domain-training) :is(.text-\[9px\], .text-\[10px\], .text-xs) {
+:is(
+    .althea-level-2,
+    .althea-level-3,
+    .althea-level-4,
+    .althea-panel,
+    .marble-panel,
+    .domain-nutrition,
+    .domain-hydration,
+    .domain-recovery,
+    .domain-training
+  )
+  :is(.text-\[9px\], .text-\[10px\], .text-xs) {
   font-size: 0.8125rem;
 }
-:is(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel,
-    .domain-nutrition, .domain-hydration, .domain-recovery, .domain-training) :is(.text-\[11px\], .text-\[12px\]) {
+:is(
+    .althea-level-2,
+    .althea-level-3,
+    .althea-level-4,
+    .althea-panel,
+    .marble-panel,
+    .domain-nutrition,
+    .domain-hydration,
+    .domain-recovery,
+    .domain-training
+  )
+  :is(.text-\[11px\], .text-\[12px\]) {
   font-size: 0.875rem;
 }
-:is(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel,
-    .domain-nutrition, .domain-hydration, .domain-recovery, .domain-training) :is(.text-\[13px\], .text-\[14px\], .text-sm, .text-body-sm) {
+:is(
+    .althea-level-2,
+    .althea-level-3,
+    .althea-level-4,
+    .althea-panel,
+    .marble-panel,
+    .domain-nutrition,
+    .domain-hydration,
+    .domain-recovery,
+    .domain-training
+  )
+  :is(.text-\[13px\], .text-\[14px\], .text-sm, .text-body-sm) {
   font-size: 1rem;
 }
-:is(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel,
-    .domain-nutrition, .domain-hydration, .domain-recovery, .domain-training) :is(.text-\[15px\], .text-\[16px\], .text-base, .text-body-md) {
+:is(
+    .althea-level-2,
+    .althea-level-3,
+    .althea-level-4,
+    .althea-panel,
+    .marble-panel,
+    .domain-nutrition,
+    .domain-hydration,
+    .domain-recovery,
+    .domain-training
+  )
+  :is(.text-\[15px\], .text-\[16px\], .text-base, .text-body-md) {
   font-size: 1.125rem;
 }
 
@@ -229,29 +377,43 @@ html[data-textscale="l"] { font-size: 106.25%; }
   /* Altura reservada por la barra de navegación móvil. Fuente única de verdad:
      AppNav publica la medida real en --mobile-nav-total-height; este fallback
      solo evita el "salto" antes de la primera medición. */
-  --mobile-nav-offset: var(--mobile-nav-total-height, calc(env(safe-area-inset-bottom, 0px) + 76px));
+  --mobile-nav-offset: var(
+    --mobile-nav-total-height,
+    calc(env(safe-area-inset-bottom, 0px) + 76px)
+  );
 }
 
 /* Único botón flotante: Coach abajo, separado de la barra móvil. Feedback vive
    en la cabecera de Inicio y no ocupa espacio sobre el contenido. */
-.fab-chat-stack { bottom: calc(var(--mobile-nav-offset) + 0.75rem); z-index: 40; }
+.fab-chat-stack {
+  bottom: calc(var(--mobile-nav-offset) + 0.75rem);
+  z-index: 40;
+}
 @media (min-width: 768px) {
-  .fab-chat-stack { bottom: 2rem; }
+  .fab-chat-stack {
+    bottom: 2rem;
+  }
 }
 
 /* Si hay cualquier modal abierto, ocultar el acceso flotante para no tapar
    botones de la ventana ni contenido interactivo. */
 body:has(.althea-modal) .fab-chat-stack,
-body:has([role="dialog"]) .fab-chat-stack,
-body:has([aria-modal="true"]) .fab-chat-stack,
-body:has([data-modal-open="true"]) .fab-chat-stack { display: none !important; }
+body:has([role='dialog']) .fab-chat-stack,
+body:has([aria-modal='true']) .fab-chat-stack,
+body:has([data-modal-open='true']) .fab-chat-stack {
+  display: none !important;
+}
 
 /* El shell corre todo el contenido por debajo del recorte superior. Resuelve
    de una vez los dos casos: con header (sticky offset = --safe-top) y sin
    header en /login y /onboarding. */
-.shell-safe-top { padding-top: var(--safe-top); }
+.shell-safe-top {
+  padding-top: var(--safe-top);
+}
 
-.pb-safe { padding-bottom: var(--safe-bottom); }
+.pb-safe {
+  padding-bottom: var(--safe-bottom);
+}
 
 /* ---------------------------------------------------------------------------
    Offset del area de contenido respecto a la navegacion lateral.
@@ -296,46 +458,90 @@ body:has([data-modal-open="true"]) .fab-chat-stack { display: none !important; }
                               --c-* y --c-*-rgb          (capa Tailwind)
    Si un token existe en los dos archivos, gana althea-tokens.css porque se
    importa despues en src/main.tsx. No volver a declarar un nombre aqui. */
-.px-safe { padding-left: var(--safe-left); padding-right: var(--safe-right); }
+.px-safe {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
 
 /* ============================ BOTONES ============================ */
 .btn-primary,
 .btn-secondary,
 .btn-ghost,
 .btn-danger {
-  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-  font-family: var(--font-display); font-weight: 800;
-  letter-spacing: 0.05em; text-transform: uppercase; font-size: 0.9375rem;
-  border-radius: var(--althea-radius-md); padding: 10px 18px;
-  border: 1px solid transparent; cursor: pointer;
-  transition: transform 0.12s ease-out, background-color 0.16s ease-out, border-color 0.16s ease-out, box-shadow 0.16s ease-out, opacity 0.16s ease-out;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-size: 0.9375rem;
+  border-radius: var(--althea-radius-md);
+  padding: 10px 18px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    background-color 0.16s ease-out,
+    border-color 0.16s ease-out,
+    box-shadow 0.16s ease-out,
+    opacity 0.16s ease-out;
   min-height: 48px;
 }
 .btn-primary {
-  background: var(--althea-btn-primary); color: var(--althea-btn-primary-text);
+  background: var(--althea-btn-primary);
+  color: var(--althea-btn-primary-text);
   border-color: var(--althea-btn-primary-border);
   box-shadow: 0 2px 6px -2px color-mix(in srgb, var(--althea-btn-primary) 45%, transparent);
 }
-.btn-primary:hover { background: var(--althea-btn-primary-hover); border-color: var(--althea-btn-primary-hover); }
+.btn-primary:hover {
+  background: var(--althea-btn-primary-hover);
+  border-color: var(--althea-btn-primary-hover);
+}
 .btn-secondary {
-  background: var(--c-surface); color: var(--c-on-surface);
+  background: var(--c-surface);
+  color: var(--c-on-surface);
   border-color: var(--althea-outline-strong);
   box-shadow: var(--althea-shadow-sm);
 }
-.btn-secondary:hover { background: var(--c-surface-container-low); border-color: var(--c-outline); }
-.btn-ghost { background: transparent; color: var(--c-on-surface); border-color: transparent; }
-.btn-ghost:hover { background: var(--c-surface-container-low); }
+.btn-secondary:hover {
+  background: var(--c-surface-container-low);
+  border-color: var(--c-outline);
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--c-on-surface);
+  border-color: transparent;
+}
+.btn-ghost:hover {
+  background: var(--c-surface-container-low);
+}
 .btn-danger {
-  background: var(--althea-btn-danger); color: var(--althea-btn-danger-text);
+  background: var(--althea-btn-danger);
+  color: var(--althea-btn-danger-text);
   border-color: var(--althea-btn-danger);
 }
-.btn-danger:hover { background: color-mix(in srgb, var(--althea-btn-danger) 88%, black); }
-.btn-primary:active, .btn-secondary:active, .btn-ghost:active, .btn-danger:active { transform: translateY(1px); }
-.btn-primary:disabled, .btn-secondary:disabled, .btn-ghost:disabled, .btn-danger:disabled {
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--althea-btn-danger) 88%, black);
+}
+.btn-primary:active,
+.btn-secondary:active,
+.btn-ghost:active,
+.btn-danger:active {
+  transform: translateY(1px);
+}
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled {
   background: var(--c-surface-container-high);
   color: var(--c-on-surface-variant);
   border-color: transparent;
-  opacity: 1; cursor: not-allowed; transform: none; box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* ============================================================
@@ -346,19 +552,19 @@ body:has([data-modal-open="true"]) .fab-chat-stack { display: none !important; }
    Atrapa también las variantes con opacidad y las clases hover:*,
    sin tocar tarjetas, chips de estado ni badges (no son <button>).
    ============================================================ */
-button[class*="bg-surface"],
-button[class*="bg-white"],
-button[class*="bg-card"],
-button[class*="bg-primary-container"],
-button[class*="bg-secondary-container"],
-button[class*="bg-tertiary"],
-button[class*="bg-stone-"],
-button[class*="bg-amber-"],
-button[class*="bg-yellow-"],
-label[class*="bg-surface"],
-label[class*="bg-primary-container"],
-label[class*="bg-secondary-container"],
-label[class*="bg-tertiary"] {
+button[class*='bg-surface'],
+button[class*='bg-white'],
+button[class*='bg-card'],
+button[class*='bg-primary-container'],
+button[class*='bg-secondary-container'],
+button[class*='bg-tertiary'],
+button[class*='bg-stone-'],
+button[class*='bg-amber-'],
+button[class*='bg-yellow-'],
+label[class*='bg-surface'],
+label[class*='bg-primary-container'],
+label[class*='bg-secondary-container'],
+label[class*='bg-tertiary'] {
   background: var(--c-surface) !important;
   color: var(--c-on-surface) !important;
   border-color: var(--althea-outline) !important;
@@ -366,28 +572,38 @@ label[class*="bg-tertiary"] {
 /* Texto de botones con fondo sólido primario/secundario: siempre claro
    (nunca texto oscuro sobre rojo). Los tintes (bg-primary/20, etc.)
    quedan fuera: conservan su text-primary del JSX, que contrasta. */
-button[class*="bg-primary"]:not([class*="bg-primary-container"]):not([class*="bg-primary/"]) { color: var(--c-on-primary) !important; }
-button[class*="bg-secondary"]:not([class*="bg-secondary-container"]):not([class*="bg-secondary/"]) { color: var(--c-on-secondary) !important; }
+button[class*='bg-primary']:not([class*='bg-primary-container']):not([class*='bg-primary/']) {
+  color: var(--c-on-primary) !important;
+}
+button[class*='bg-secondary']:not([class*='bg-secondary-container']):not([class*='bg-secondary/']) {
+  color: var(--c-on-secondary) !important;
+}
 /* Botones con tintes primarios/secundarios: texto contrastado via color-mix
    cubre bg-primary/15, bg-primary/10, bg-secondary/15 etc. */
-button[class*="bg-primary/"] { color: color-mix(in srgb, var(--c-on-primary) 80%, var(--c-surface)) !important; }
-button[class*="bg-secondary/"] { color: color-mix(in srgb, var(--c-on-secondary) 80%, var(--c-surface)) !important; }
+button[class*='bg-primary/'] {
+  color: color-mix(in srgb, var(--c-on-primary) 80%, var(--c-surface)) !important;
+}
+button[class*='bg-secondary/'] {
+  color: color-mix(in srgb, var(--c-on-secondary) 80%, var(--c-surface)) !important;
+}
 /* CTA rojo sobre tinte primary/15: asegurar legibilidad del borde */
-button[class*="bg-primary/"]:not(:disabled) { border-color: var(--c-on-primary) !important; }
+button[class*='bg-primary/']:not(:disabled) {
+  border-color: var(--c-on-primary) !important;
+}
 @media (hover: hover) and (pointer: fine) {
-  button[class*="bg-surface"]:hover:not(:disabled),
-  button[class*="bg-white"]:hover:not(:disabled),
-  button[class*="bg-card"]:hover:not(:disabled),
-  button[class*="bg-primary-container"]:hover:not(:disabled),
-  button[class*="bg-secondary-container"]:hover:not(:disabled),
-  button[class*="bg-tertiary"]:hover:not(:disabled),
-  button[class*="bg-stone-"]:hover:not(:disabled),
-  button[class*="bg-amber-"]:hover:not(:disabled),
-  button[class*="bg-yellow-"]:hover:not(:disabled),
-  label[class*="bg-surface"]:hover,
-  label[class*="bg-primary-container"]:hover,
-  label[class*="bg-secondary-container"]:hover,
-  label[class*="bg-tertiary"]:hover {
+  button[class*='bg-surface']:hover:not(:disabled),
+  button[class*='bg-white']:hover:not(:disabled),
+  button[class*='bg-card']:hover:not(:disabled),
+  button[class*='bg-primary-container']:hover:not(:disabled),
+  button[class*='bg-secondary-container']:hover:not(:disabled),
+  button[class*='bg-tertiary']:hover:not(:disabled),
+  button[class*='bg-stone-']:hover:not(:disabled),
+  button[class*='bg-amber-']:hover:not(:disabled),
+  button[class*='bg-yellow-']:hover:not(:disabled),
+  label[class*='bg-surface']:hover,
+  label[class*='bg-primary-container']:hover,
+  label[class*='bg-secondary-container']:hover,
+  label[class*='bg-tertiary']:hover {
     background: var(--c-surface-container-low) !important;
     border-color: var(--c-outline) !important;
   }
@@ -402,8 +618,12 @@ button[class*="bg-primary/"]:not(:disabled) { border-color: var(--c-on-primary) 
    .is-active y .althea-chip.is-active. Excluye tabs, seg,
    toolbar y nav (tienen su propia regla).
    ============================================================ */
-button[aria-pressed="true"]:not(:disabled):not(.althea-tab):not(.althea-toolbar__item):not(.althea-nav-item):not(.althea-seg button),
-button[aria-checked="true"]:not(:disabled):not(.althea-tab):not(.althea-toolbar__item):not(.althea-nav-item):not(.althea-seg button),
+button[aria-pressed='true']:not(:disabled):not(.althea-tab):not(.althea-toolbar__item):not(
+    .althea-nav-item
+  ):not(.althea-seg button),
+button[aria-checked='true']:not(:disabled):not(.althea-tab):not(.althea-toolbar__item):not(
+    .althea-nav-item
+  ):not(.althea-seg button),
 button.is-active:not(:disabled):not(.althea-seg button),
 .althea-chip.is-active {
   background: rgb(var(--althea-accent-rgb)) !important;
@@ -413,8 +633,8 @@ button.is-active:not(:disabled):not(.althea-seg button),
 }
 /* Tilde de selección. Los botones que ya comunican el estado con un
    icono propio se marcan con .no-check para no duplicar la tilde. */
-button[aria-pressed="true"]:not(:disabled):not(.no-check)::after,
-button[aria-checked="true"]:not(:disabled):not(.no-check)::after,
+button[aria-pressed='true']:not(:disabled):not(.no-check)::after,
+button[aria-checked='true']:not(:disabled):not(.no-check)::after,
 button.is-active:not(:disabled):not(.althea-seg button):not(.no-check)::after,
 .althea-chip.is-active::after {
   content: '\2713';
@@ -428,30 +648,47 @@ button.is-active:not(:disabled):not(.althea-seg button):not(.no-check)::after,
 /* En @layer components para que las utilidades Tailwind (w-[80px], etc.)
    puedan sobreescribir width/padding — sin la capa, .input pisaba w-*. */
 @layer components {
-.input {
-  background: var(--c-surface);
-  border: 1px solid var(--althea-outline-strong);
-  border-radius: var(--althea-radius-md);
-  color: var(--c-on-surface);
-  padding: 11px 14px; width: 100%; min-height: 48px;
-  transition: border-color 0.16s ease-out, box-shadow 0.16s ease-out;
+  .input {
+    background: var(--c-surface);
+    border: 1px solid var(--althea-outline-strong);
+    border-radius: var(--althea-radius-md);
+    color: var(--c-on-surface);
+    padding: 11px 14px;
+    width: 100%;
+    min-height: 48px;
+    transition:
+      border-color 0.16s ease-out,
+      box-shadow 0.16s ease-out;
+  }
 }
+.input::placeholder {
+  color: var(--c-on-surface-variant);
 }
-.input::placeholder { color: var(--c-on-surface-variant); }
-.input:hover { border-color: var(--c-outline); }
+.input:hover {
+  border-color: var(--c-outline);
+}
 .input:focus {
   outline: 2px solid rgb(var(--althea-accent-rgb) / 0.55);
   outline-offset: 1px;
   border-color: rgb(var(--althea-accent-rgb));
 }
-.input:disabled, select:disabled { color: var(--c-on-surface); background: var(--c-surface-container); cursor: not-allowed; }
-.input[aria-invalid="true"], .input.input-error { border-color: var(--c-error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-error) 14%, transparent); }
+.input:disabled,
+select:disabled {
+  color: var(--c-on-surface);
+  background: var(--c-surface-container);
+  cursor: not-allowed;
+}
+.input[aria-invalid='true'],
+.input.input-error {
+  border-color: var(--c-error);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-error) 14%, transparent);
+}
 
 /* ============================ FECHA / HORA ============================
    Contraste y tamaño táctil garantizados, también en móvil: el selector
    nativo (calendario/reloj) tiene que verse en ambos temas. */
-input[type="date"],
-input[type="time"] {
+input[type='date'],
+input[type='time'] {
   color: var(--c-on-surface);
   background-color: var(--c-surface);
   min-height: 48px;
@@ -464,130 +701,292 @@ input[type="time"] {
   padding: 10px 14px;
 }
 /* La tarjeta de gimnasio va en una fila: el date no debe ocupar todo el ancho. */
-[data-testid="gym-card"] input[type="date"] { width: auto; min-width: 150px; }
-.dark input[type="date"],
-.dark input[type="time"],
-[data-theme="dark"] input[type="date"],
-[data-theme="dark"] input[type="time"] {
+[data-testid='gym-card'] input[type='date'] {
+  width: auto;
+  min-width: 150px;
+}
+.dark input[type='date'],
+.dark input[type='time'],
+[data-theme='dark'] input[type='date'],
+[data-theme='dark'] input[type='time'] {
   color-scheme: dark;
 }
-input[type="date"]::-webkit-calendar-picker-indicator,
-input[type="time"]::-webkit-calendar-picker-indicator {
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator {
   opacity: 1;
   cursor: pointer;
   width: 22px;
   height: 22px;
 }
-.dark input[type="date"]::-webkit-calendar-picker-indicator,
-.dark input[type="time"]::-webkit-calendar-picker-indicator,
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
-[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+.dark input[type='date']::-webkit-calendar-picker-indicator,
+.dark input[type='time']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='date']::-webkit-calendar-picker-indicator,
+[data-theme='dark'] input[type='time']::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
 
 /* ============================ AJUSTE AL VIEWPORT ============================
    Nada se sale del borde: sin scroll horizontal, medios y campos contenidos,
    y las tarjetas pueden encogerse dentro de grids/flex (min-width: 0). */
-html, body { overflow-x: auto; }
-img, svg, video, canvas { max-width: 100%; }
-input, select, textarea { max-width: 100%; }
-.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel, .marble-panel {
+html,
+body {
+  overflow-x: auto;
+}
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+input,
+select,
+textarea {
+  max-width: 100%;
+}
+.althea-level-2,
+.althea-level-3,
+.althea-level-4,
+.althea-panel,
+.marble-panel {
   min-width: 0;
 }
 
 /* ============================ DIVISORES ============================ */
-.meander-border-b { border-bottom: 1px solid var(--c-outline-variant); }
-.althea-divider { height: 1px; background: var(--c-outline-variant); border: 0; }
+.meander-border-b {
+  border-bottom: 1px solid var(--c-outline-variant);
+}
+.althea-divider {
+  height: 1px;
+  background: var(--c-outline-variant);
+  border: 0;
+}
 
 /* ============================ BADGES Y ESTADOS ============================ */
 .status-tag {
-  display: inline-block; padding: 3px 8px; border-radius: var(--althea-radius-sm);
-  font-family: var(--font-body); font-size: 0.625rem; font-weight: 700;
-  letter-spacing: 0.08em; text-transform: uppercase; border: 1px solid transparent;
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: var(--althea-radius-sm);
+  font-family: var(--font-body);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
 }
-.status-tag--completed { background: color-mix(in srgb, var(--c-secondary) 12%, transparent); color: var(--c-secondary); border-color: color-mix(in srgb, var(--c-secondary) 35%, transparent); }
-.status-tag--rest { background: var(--c-surface-container); color: var(--c-secondary); }
-.status-tag--planned { background: var(--c-surface-container); color: var(--c-on-surface-variant); }
-.status-tag--active { background: var(--c-primary); color: var(--c-on-primary); font-weight: 800; }
-.status-tag--skipped { background: color-mix(in srgb, var(--c-tertiary) 12%, transparent); color: var(--c-tertiary); }
+.status-tag--completed {
+  background: color-mix(in srgb, var(--c-secondary) 12%, transparent);
+  color: var(--c-secondary);
+  border-color: color-mix(in srgb, var(--c-secondary) 35%, transparent);
+}
+.status-tag--rest {
+  background: var(--c-surface-container);
+  color: var(--c-secondary);
+}
+.status-tag--planned {
+  background: var(--c-surface-container);
+  color: var(--c-on-surface-variant);
+}
+.status-tag--active {
+  background: var(--c-primary);
+  color: var(--c-on-primary);
+  font-weight: 800;
+}
+.status-tag--skipped {
+  background: color-mix(in srgb, var(--c-tertiary) 12%, transparent);
+  color: var(--c-tertiary);
+}
 
-.st-completed { background: color-mix(in srgb, var(--c-secondary) 12%, transparent); border-color: color-mix(in srgb, var(--c-secondary) 40%, transparent); color: var(--c-secondary); }
-.st-pending { background: var(--c-surface-container); border-color: var(--c-outline-variant); color: var(--c-outline); }
-.st-skipped { background: color-mix(in srgb, var(--c-tertiary) 12%, transparent); border-color: color-mix(in srgb, var(--c-tertiary) 40%, transparent); color: var(--c-tertiary); }
-.st-cancelled, .st-abandoned { background: transparent; border-color: var(--c-outline-variant); color: var(--c-outline); }
-.st-partial { background: color-mix(in srgb, var(--c-secondary) 10%, transparent); border-color: color-mix(in srgb, var(--c-secondary) 40%, transparent); color: var(--c-secondary); }
-.st-active { border-color: var(--c-primary); }
-.st-error-text { color: var(--c-error); }
-.st-success-text { color: var(--c-secondary); }
+.st-completed {
+  background: color-mix(in srgb, var(--c-secondary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--c-secondary) 40%, transparent);
+  color: var(--c-secondary);
+}
+.st-pending {
+  background: var(--c-surface-container);
+  border-color: var(--c-outline-variant);
+  color: var(--c-outline);
+}
+.st-skipped {
+  background: color-mix(in srgb, var(--c-tertiary) 12%, transparent);
+  border-color: color-mix(in srgb, var(--c-tertiary) 40%, transparent);
+  color: var(--c-tertiary);
+}
+.st-cancelled,
+.st-abandoned {
+  background: transparent;
+  border-color: var(--c-outline-variant);
+  color: var(--c-outline);
+}
+.st-partial {
+  background: color-mix(in srgb, var(--c-secondary) 10%, transparent);
+  border-color: color-mix(in srgb, var(--c-secondary) 40%, transparent);
+  color: var(--c-secondary);
+}
+.st-active {
+  border-color: var(--c-primary);
+}
+.st-error-text {
+  color: var(--c-error);
+}
+.st-success-text {
+  color: var(--c-secondary);
+}
 
 /* ============================ CHIPS / SEGMENTADO / TABS ============================ */
 .althea-chip {
-  display: inline-flex; align-items: center; gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   border-radius: var(--althea-radius-pill);
   border: 1px solid var(--althea-outline-strong);
   background: var(--c-surface);
   color: var(--c-on-surface);
-  padding: 8px 14px; font-size: 0.9375rem; font-weight: 600;
-  cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  padding: 8px 14px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
-.althea-chip:hover { background: var(--c-surface-container-low); border-color: var(--c-outline); }
-.althea-chip.is-active { font-weight: 700; }
+.althea-chip:hover {
+  background: var(--c-surface-container-low);
+  border-color: var(--c-outline);
+}
+.althea-chip.is-active {
+  font-weight: 700;
+}
 /* Pestañas/chips: un paso más grandes y por encima de la escala de tarjetas. */
-.althea-chip.althea-chip { font-size: 0.9375rem; }
+.althea-chip.althea-chip {
+  font-size: 0.9375rem;
+}
 
 .althea-seg {
-  display: inline-flex; gap: 2px; padding: 3px;
-  background: var(--c-surface-container-low); border: 1px solid var(--althea-outline);
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  background: var(--c-surface-container-low);
+  border: 1px solid var(--althea-outline);
   border-radius: var(--althea-radius-pill);
 }
 .althea-seg button {
-  border: 0; background: transparent; color: var(--c-on-surface-variant);
-  font-family: var(--font-display); font-size: 0.9375rem; font-weight: 800; text-transform: uppercase;
+  border: 0;
+  background: transparent;
+  color: var(--c-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  text-transform: uppercase;
   letter-spacing: 0.04em;
-  padding: 8px 14px; border-radius: var(--althea-radius-pill);
-  cursor: pointer; transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  padding: 8px 14px;
+  border-radius: var(--althea-radius-pill);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
-.althea-seg button:hover { color: var(--c-on-surface); }
-.althea-seg button[aria-selected="true"], .althea-seg button.is-active {
-  background: rgb(var(--althea-accent-rgb)); color: var(--althea-accent-on);
+.althea-seg button:hover {
+  color: var(--c-on-surface);
+}
+.althea-seg button[aria-selected='true'],
+.althea-seg button.is-active {
+  background: rgb(var(--althea-accent-rgb));
+  color: var(--althea-accent-on);
   font-weight: 800;
 }
 
-.althea-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--althea-outline); overflow-x: auto; scrollbar-width: none; }
-.althea-tabs::-webkit-scrollbar { display: none; }
+.althea-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--althea-outline);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.althea-tabs::-webkit-scrollbar {
+  display: none;
+}
 .althea-tab {
-  position: relative; border: 0; border-radius: var(--althea-radius-sm) var(--althea-radius-sm) 0 0; background: transparent;
-  color: var(--c-on-surface-variant); font-family: var(--font-display);
-  font-size: 0.9375rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em;
+  position: relative;
+  border: 0;
+  border-radius: var(--althea-radius-sm) var(--althea-radius-sm) 0 0;
+  background: transparent;
+  color: var(--c-on-surface-variant);
+  font-family: var(--font-display);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   padding: 10px 14px;
-  cursor: pointer; white-space: nowrap; transition: color 0.15s ease, background-color 0.15s ease;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
-.althea-tab:hover { color: var(--c-on-surface); background: var(--c-surface-container-low); }
-.althea-tab[aria-selected="true"], .althea-tab.is-active {
-  background: transparent; color: rgb(var(--althea-accent-rgb));
+.althea-tab:hover {
+  color: var(--c-on-surface);
+  background: var(--c-surface-container-low);
 }
-.althea-tab[aria-selected="true"]::after, .althea-tab.is-active::after {
-  content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px;
-  background: rgb(var(--althea-accent-rgb)); border-radius: 2px;
+.althea-tab[aria-selected='true'],
+.althea-tab.is-active {
+  background: transparent;
+  color: rgb(var(--althea-accent-rgb));
+}
+.althea-tab[aria-selected='true']::after,
+.althea-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 2px;
+  background: rgb(var(--althea-accent-rgb));
+  border-radius: 2px;
 }
 
 /* ============================ TABLAS ============================ */
-.althea-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-.althea-table th {
-  text-align: left; font-family: var(--font-body); font-size: 0.6875rem; font-weight: 600;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--c-on-surface-variant);
-  padding: 10px 12px; border-bottom: 1px solid var(--c-outline-variant);
+.althea-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
 }
-.althea-table td { padding: 12px; border-bottom: 1px solid var(--c-outline-variant); color: var(--c-on-surface); }
-.althea-table tbody tr { transition: background-color 0.14s ease; }
-.althea-table tbody tr:hover { background: var(--c-surface-container-low); }
-.althea-table--striped tbody tr:nth-child(even) { background: var(--c-surface-container-lowest); }
+.althea-table th {
+  text-align: left;
+  font-family: var(--font-body);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-on-surface-variant);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--c-outline-variant);
+}
+.althea-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--c-outline-variant);
+  color: var(--c-on-surface);
+}
+.althea-table tbody tr {
+  transition: background-color 0.14s ease;
+}
+.althea-table tbody tr:hover {
+  background: var(--c-surface-container-low);
+}
+.althea-table--striped tbody tr:nth-child(even) {
+  background: var(--c-surface-container-lowest);
+}
 
 /* ============================ OVERLAYS: MODAL / DRAWER / SHEET ============================ */
 .veil {
-  position: fixed; inset: 0; z-index: 60;
+  position: fixed;
+  inset: 0;
+  z-index: 60;
   background: var(--veil-color);
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   animation: veil-fade 0.18s ease-out;
 }
 /* .althea-modal = OVERLAY (wrapper fullscreen) cuyo hijo directo es el panel.
@@ -596,64 +995,191 @@ input, select, textarea { max-width: 100%; }
    width/background rompía el overlay (sin dim y sin cierre al tocar fuera).
    Los modales se centran en todos los breakpoints (sin bottom-sheet). */
 .althea-modal {
-  position: fixed; inset: 0;
+  position: fixed;
+  inset: 0;
   animation: fade-in 0.18s ease-out;
 }
 .althea-drawer {
-  position: fixed; z-index: 70; top: 0; right: 0; height: 100dvh; width: min(92vw, 420px);
-  background: var(--c-surface); color: var(--c-on-surface);
+  position: fixed;
+  z-index: 70;
+  top: 0;
+  right: 0;
+  height: 100dvh;
+  width: min(92vw, 420px);
+  background: var(--c-surface);
+  color: var(--c-on-surface);
   border-left: 1px solid var(--althea-outline);
   box-shadow: var(--althea-shadow-lg);
   animation: drawer-in 0.24s cubic-bezier(0.16, 1, 0.3, 1);
-  display: flex; flex-direction: column;
+  display: flex;
+  flex-direction: column;
 }
-.althea-drawer--left { right: auto; left: 0; border-left: 0; border-right: 1px solid var(--althea-outline); animation-name: drawer-in-l; }
+.althea-drawer--left {
+  right: auto;
+  left: 0;
+  border-left: 0;
+  border-right: 1px solid var(--althea-outline);
+  animation-name: drawer-in-l;
+}
 .althea-sheet {
-  position: fixed; z-index: 70; left: 0; right: 0; bottom: 0;
-  max-height: 88vh; overflow: auto;
-  background: var(--c-surface); color: var(--c-on-surface);
-  border-top: 1px solid var(--althea-outline); border-radius: var(--althea-radius-xl) var(--althea-radius-xl) 0 0;
+  position: fixed;
+  z-index: 70;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 88vh;
+  overflow: auto;
+  background: var(--c-surface);
+  color: var(--c-on-surface);
+  border-top: 1px solid var(--althea-outline);
+  border-radius: var(--althea-radius-xl) var(--althea-radius-xl) 0 0;
   box-shadow: var(--althea-shadow-lg);
   animation: sheet-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ============================ MOTION ============================ */
-@keyframes veil-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes surface-rise { from { opacity: 0; transform: translate(-50%, calc(-50% + 10px)); } to { opacity: 1; transform: translate(-50%, -50%); } }
-@keyframes drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
-@keyframes drawer-in-l { from { transform: translateX(-100%); } to { transform: translateX(0); } }
-@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rise-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes pulse-confirm { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
+@keyframes veil-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes surface-rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 10px));
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes drawer-in-l {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes pulse-confirm {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
 
-.fade-in { animation: fade-in 0.2s ease-out; }
-.tfade { animation: fade-in 0.2s ease-out; }
-.temple-rise { animation: rise-in 0.28s ease-out; }
-.flash-confirm { animation: pulse-confirm 0.25s ease-out; }
-.tpress { transition: transform 0.12s ease-out, background-color 0.16s ease-out; }
-.tpress:active { transform: scale(0.97); }
+.fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+.tfade {
+  animation: fade-in 0.2s ease-out;
+}
+.temple-rise {
+  animation: rise-in 0.28s ease-out;
+}
+.flash-confirm {
+  animation: pulse-confirm 0.25s ease-out;
+}
+.tpress {
+  transition:
+    transform 0.12s ease-out,
+    background-color 0.16s ease-out;
+}
+.tpress:active {
+  transform: scale(0.97);
+}
 
 /* ============================ TEMPLO — fondo de sección ============================ */
 /* Mármol claro / granito oscuro: tintes de marca + vetas muy sutiles generadas
    con gradientes (sin imágenes, sin peso de red). */
 .temple-backdrop {
-  position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
   background:
-    radial-gradient(1100px 560px at 85% -10%, color-mix(in srgb, rgb(var(--althea-accent-rgb) / 0.16), transparent), transparent 62%),
-    radial-gradient(900px 500px at -10% 110%, color-mix(in srgb, rgb(var(--althea-accent-rgb) / 0.10), transparent), transparent 58%),
+    radial-gradient(
+      1100px 560px at 85% -10%,
+      color-mix(in srgb, rgb(var(--althea-accent-rgb) / 0.16), transparent),
+      transparent 62%
+    ),
+    radial-gradient(
+      900px 500px at -10% 110%,
+      color-mix(in srgb, rgb(var(--althea-accent-rgb) / 0.1), transparent),
+      transparent 58%
+    ),
     var(--c-background);
 }
 .temple-backdrop::before,
 .temple-backdrop::after {
-  content: ""; position: absolute; inset: -12%;
+  content: '';
+  position: absolute;
+  inset: -12%;
   background-image:
-    repeating-linear-gradient(112deg, transparent 0 46px, var(--althea-vein) 46px 47px, transparent 47px 98px),
-    repeating-linear-gradient(64deg, transparent 0 82px, var(--althea-vein) 82px 83px, transparent 83px 156px);
+    repeating-linear-gradient(
+      112deg,
+      transparent 0 46px,
+      var(--althea-vein) 46px 47px,
+      transparent 47px 98px
+    ),
+    repeating-linear-gradient(
+      64deg,
+      transparent 0 82px,
+      var(--althea-vein) 82px 83px,
+      transparent 83px 156px
+    );
 }
 .temple-backdrop::after {
   background-image:
-    repeating-linear-gradient(26deg, transparent 0 128px, var(--althea-vein-strong) 128px 130px, transparent 130px 268px),
+    repeating-linear-gradient(
+      26deg,
+      transparent 0 128px,
+      var(--althea-vein-strong) 128px 130px,
+      transparent 130px 268px
+    ),
     radial-gradient(760px 420px at 18% 8%, var(--althea-marble-sheen), transparent 62%);
 }
 /* Superficie de mármol/granito para héroes y paneles destacados. */
@@ -661,48 +1187,110 @@ input, select, textarea { max-width: 100%; }
   position: relative;
   background-color: var(--c-surface);
   background-image:
-    repeating-linear-gradient(108deg, transparent 0 54px, var(--althea-vein) 54px 55px, transparent 55px 118px),
-    repeating-linear-gradient(22deg, transparent 0 132px, var(--althea-vein-strong) 132px 134px, transparent 134px 280px),
+    repeating-linear-gradient(
+      108deg,
+      transparent 0 54px,
+      var(--althea-vein) 54px 55px,
+      transparent 55px 118px
+    ),
+    repeating-linear-gradient(
+      22deg,
+      transparent 0 132px,
+      var(--althea-vein-strong) 132px 134px,
+      transparent 134px 280px
+    ),
     linear-gradient(160deg, var(--althea-marble-sheen), transparent 42%);
   border: var(--althea-border);
   border-radius: var(--althea-radius-lg);
   box-shadow: var(--althea-shadow-sm);
 }
-.light .temple-backdrop, .temple-backdrop.light { background: var(--c-background); }
+.light .temple-backdrop,
+.temple-backdrop.light {
+  background: var(--c-background);
+}
 
 /* ============================ THEME TOGGLE ============================ */
 .theme-toggle-btn {
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 10px; border-radius: var(--althea-radius-pill);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--althea-radius-pill);
   border: 1px solid var(--althea-outline);
   background: var(--c-surface);
   color: var(--c-on-surface);
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
   cursor: pointer;
 }
-.theme-toggle-btn:hover { background: var(--c-surface-container-low); border-color: var(--c-outline); color: var(--c-on-surface); }
-.theme-toggle-btn .icon-sun, .theme-toggle-btn .icon-moon { font-size: 17px; transition: transform 0.2s ease; }
-.theme-toggle-btn:hover .icon-sun { transform: rotate(12deg); }
-.theme-toggle-btn:hover .icon-moon { transform: rotate(-12deg); }
+.theme-toggle-btn:hover {
+  background: var(--c-surface-container-low);
+  border-color: var(--c-outline);
+  color: var(--c-on-surface);
+}
+.theme-toggle-btn .icon-sun,
+.theme-toggle-btn .icon-moon {
+  font-size: 17px;
+  transition: transform 0.2s ease;
+}
+.theme-toggle-btn:hover .icon-sun {
+  transform: rotate(12deg);
+}
+.theme-toggle-btn:hover .icon-moon {
+  transform: rotate(-12deg);
+}
 
 /* ============================ MISC ============================ */
 /* Seguridad de legibilidad: los fondos primarios leen el on-primary correcto. */
-.bg-primary { color: var(--c-on-primary); }
+.bg-primary {
+  color: var(--c-on-primary);
+}
 
-.custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: var(--c-outline-variant); border-radius: 3px; }
-.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: var(--c-primary); }
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: var(--c-background); }
-::-webkit-scrollbar-thumb { background: var(--c-outline-variant); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--c-primary); }
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--c-outline-variant);
+  border-radius: 3px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--c-primary);
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: var(--c-background);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--c-outline-variant);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--c-primary);
+}
 
-input:disabled, select:disabled { color: var(--c-on-surface); background: var(--c-surface-container); }
+input:disabled,
+select:disabled {
+  color: var(--c-on-surface);
+  background: var(--c-surface-container);
+}
 
 /* Accesibilidad: respetar usuarios que prefieren menos movimiento. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 /* ============================================================
    ALTHEA VISUAL SYSTEM — Token mapping
@@ -758,61 +1346,61 @@ input:disabled, select:disabled { color: var(--c-on-surface); background: var(--
   --c-macro-carbs-rgb: 201 138 62;
   --c-macro-protein-rgb: 142 59 59;
   --c-macro-fat-rgb: 201 166 62;
-  --c-background: #F3F0E5;
-  --c-surface: #FBFAF4;
-  --c-surface-dim: #F6F3E9;
-  --c-surface-bright: #FFFFFF;
-  --c-surface-container-lowest: #F8F5EC;
-  --c-surface-container-low: #F8F5EC;
-  --c-surface-container: #FBFAF4;
-  --c-surface-container-high: #F0ECDF;
-  --c-surface-container-highest: #EAE5D6;
-  --c-surface-variant: #F6F3E9;
-  --c-primary: #D92735;
-  --c-primary-container: #F6D8DB;
-  --c-primary-fixed: #F6D8DB;
-  --c-primary-fixed-dim: #F6D8DB;
-  --c-on-primary: #FFFFFF;
+  --c-background: #f3f0e5;
+  --c-surface: #fbfaf4;
+  --c-surface-dim: #f6f3e9;
+  --c-surface-bright: #ffffff;
+  --c-surface-container-lowest: #f8f5ec;
+  --c-surface-container-low: #f8f5ec;
+  --c-surface-container: #fbfaf4;
+  --c-surface-container-high: #f0ecdf;
+  --c-surface-container-highest: #eae5d6;
+  --c-surface-variant: #f6f3e9;
+  --c-primary: #d92735;
+  --c-primary-container: #f6d8db;
+  --c-primary-fixed: #f6d8db;
+  --c-primary-fixed-dim: #f6d8db;
+  --c-on-primary: #ffffff;
   --c-on-primary-container: #171512;
   --c-on-primary-fixed: #171512;
   --c-on-primary-fixed-variant: #171512;
-  --c-secondary: #D92735;
-  --c-secondary-container: #F6D8DB;
-  --c-on-secondary: #FFFFFF;
+  --c-secondary: #d92735;
+  --c-secondary-container: #f6d8db;
+  --c-on-secondary: #ffffff;
   --c-on-secondary-container: #171512;
   --c-on-secondary-fixed: #171512;
   --c-on-secondary-fixed-variant: #171512;
-  --c-tertiary: #B8863B;
-  --c-tertiary-container: #B8863B;
-  --c-on-tertiary: #F7F5F0;
-  --c-on-tertiary-container: #F7F5F0;
-  --c-on-tertiary-fixed: #F7F5F0;
-  --c-on-tertiary-fixed-variant: #F7F5F0;
-  --c-error: #B91F2B;
-  --c-error-container: #B91F2B;
-  --c-on-error: #FFFFFF;
-  --c-on-error-container: #FFFFFF;
-  --c-outline: #C9C2AE;
-  --c-outline-variant: #E2DDCE;
+  --c-tertiary: #b8863b;
+  --c-tertiary-container: #b8863b;
+  --c-on-tertiary: #f7f5f0;
+  --c-on-tertiary-container: #f7f5f0;
+  --c-on-tertiary-fixed: #f7f5f0;
+  --c-on-tertiary-fixed-variant: #f7f5f0;
+  --c-error: #b91f2b;
+  --c-error-container: #b91f2b;
+  --c-on-error: #ffffff;
+  --c-on-error-container: #ffffff;
+  --c-outline: #c9c2ae;
+  --c-outline-variant: #e2ddce;
   --c-on-surface: #171512;
-  --c-on-surface-variant: #5E594F;
+  --c-on-surface-variant: #5e594f;
   --c-on-background: #171512;
-  --c-inverse-surface: #1C1A15;
-  --c-inverse-primary: #D92735;
-  --c-inverse-on-surface: #F4F0E4;
-  --c-macro-carbs: #C98A3E;
-  --c-macro-protein: #8E3B3B;
-  --c-macro-fat: #C9A63E;
-  --althea-btn-primary: #D92735;
-  --althea-btn-primary-hover: #B91F2B;
-  --althea-btn-primary-border: #D92735;
-  --althea-btn-primary-text: #FFFFFF;
+  --c-inverse-surface: #1c1a15;
+  --c-inverse-primary: #d92735;
+  --c-inverse-on-surface: #f4f0e4;
+  --c-macro-carbs: #c98a3e;
+  --c-macro-protein: #8e3b3b;
+  --c-macro-fat: #c9a63e;
+  --althea-btn-primary: #d92735;
+  --althea-btn-primary-hover: #b91f2b;
+  --althea-btn-primary-border: #d92735;
+  --althea-btn-primary-text: #ffffff;
   --althea-vein: rgba(23, 21, 18, 0.05);
   --althea-vein-strong: rgba(23, 21, 18, 0.09);
   --althea-border: 1px solid var(--althea-outline);
   --althea-border-strong: 1px solid var(--althea-outline-strong);
   --veil-color: rgba(23, 21, 18, 0.42);
-  --card-bg: #FBFAF4;
+  --card-bg: #fbfaf4;
   --card-border: var(--althea-outline);
   --card-shadow: var(--althea-shadow-sm);
   --font-display: 'Barlow Condensed', Impact, sans-serif;
@@ -865,65 +1453,65 @@ input:disabled, select:disabled { color: var(--c-on-surface); background: var(--
   --c-macro-carbs-rgb: 217 160 92;
   --c-macro-protein-rgb: 178 93 93;
   --c-macro-fat-rgb: 214 192 102;
-  --c-background: #14120F;
-  --c-surface: #1C1A15;
-  --c-surface-dim: #23201A;
-  --c-surface-bright: #2C2821;
-  --c-surface-container-lowest: #1C1A15;
-  --c-surface-container-low: #23201A;
-  --c-surface-container: #28241D;
-  --c-surface-container-high: #2E2A22;
-  --c-surface-container-highest: #342F26;
-  --c-surface-variant: #28241D;
-  --c-primary: #D92735;
-  --c-primary-container: #7A2229;
-  --c-primary-fixed: #7A2229;
-  --c-primary-fixed-dim: #7A2229;
-  --c-on-primary: #FFFFFF;
-  --c-on-primary-container: #F6D8DB;
-  --c-on-primary-fixed: #F6D8DB;
-  --c-on-primary-fixed-variant: #F6D8DB;
-  --c-secondary: #D92735;
-  --c-secondary-container: #7A2229;
-  --c-on-secondary: #FFFFFF;
-  --c-on-secondary-container: #F6D8DB;
-  --c-on-secondary-fixed: #F6D8DB;
-  --c-on-secondary-fixed-variant: #F6D8DB;
-  --c-tertiary: #D6A85C;
-  --c-tertiary-container: #D6A85C;
-  --c-on-tertiary: #F7F5F0;
-  --c-on-tertiary-container: #F7F5F0;
-  --c-on-tertiary-fixed: #F7F5F0;
-  --c-on-tertiary-fixed-variant: #F7F5F0;
-  --c-error: #E5424F;
-  --c-error-container: #E5424F;
-  --c-on-error: #FFFFFF;
-  --c-on-error-container: #FFFFFF;
-  --c-outline: #5A5244;
-  --c-outline-variant: #3B352B;
-  --c-on-surface: #F4F0E4;
-  --c-on-surface-variant: #ADA79A;
-  --c-on-background: #F4F0E4;
-  --c-inverse-surface: #FBFAF4;
-  --c-inverse-primary: #D92735;
+  --c-background: #14120f;
+  --c-surface: #1c1a15;
+  --c-surface-dim: #23201a;
+  --c-surface-bright: #2c2821;
+  --c-surface-container-lowest: #1c1a15;
+  --c-surface-container-low: #23201a;
+  --c-surface-container: #28241d;
+  --c-surface-container-high: #2e2a22;
+  --c-surface-container-highest: #342f26;
+  --c-surface-variant: #28241d;
+  --c-primary: #d92735;
+  --c-primary-container: #7a2229;
+  --c-primary-fixed: #7a2229;
+  --c-primary-fixed-dim: #7a2229;
+  --c-on-primary: #ffffff;
+  --c-on-primary-container: #f6d8db;
+  --c-on-primary-fixed: #f6d8db;
+  --c-on-primary-fixed-variant: #f6d8db;
+  --c-secondary: #d92735;
+  --c-secondary-container: #7a2229;
+  --c-on-secondary: #ffffff;
+  --c-on-secondary-container: #f6d8db;
+  --c-on-secondary-fixed: #f6d8db;
+  --c-on-secondary-fixed-variant: #f6d8db;
+  --c-tertiary: #d6a85c;
+  --c-tertiary-container: #d6a85c;
+  --c-on-tertiary: #f7f5f0;
+  --c-on-tertiary-container: #f7f5f0;
+  --c-on-tertiary-fixed: #f7f5f0;
+  --c-on-tertiary-fixed-variant: #f7f5f0;
+  --c-error: #e5424f;
+  --c-error-container: #e5424f;
+  --c-on-error: #ffffff;
+  --c-on-error-container: #ffffff;
+  --c-outline: #5a5244;
+  --c-outline-variant: #3b352b;
+  --c-on-surface: #f4f0e4;
+  --c-on-surface-variant: #ada79a;
+  --c-on-background: #f4f0e4;
+  --c-inverse-surface: #fbfaf4;
+  --c-inverse-primary: #d92735;
   --c-inverse-on-surface: #171512;
-  --c-macro-carbs: #D9A05C;
-  --c-macro-protein: #B25D5D;
-  --c-macro-fat: #D6C066;
-  --althea-btn-primary: #D92735;
-  --althea-btn-primary-hover: #E5424F;
-  --althea-btn-primary-border: #D92735;
-  --althea-btn-primary-text: #FFFFFF;
-  --althea-btn-dark: #2C2821;
-  --althea-btn-dark-hover: #3A352B;
-  --althea-btn-dark-text: #F4F0E4;
-  --althea-btn-dark-border: #3B352B;
+  --c-macro-carbs: #d9a05c;
+  --c-macro-protein: #b25d5d;
+  --c-macro-fat: #d6c066;
+  --althea-btn-primary: #d92735;
+  --althea-btn-primary-hover: #e5424f;
+  --althea-btn-primary-border: #d92735;
+  --althea-btn-primary-text: #ffffff;
+  --althea-btn-dark: #2c2821;
+  --althea-btn-dark-hover: #3a352b;
+  --althea-btn-dark-text: #f4f0e4;
+  --althea-btn-dark-border: #3b352b;
   --althea-vein: rgba(242, 239, 227, 0.04);
   --althea-vein-strong: rgba(242, 239, 227, 0.08);
   --althea-border: 1px solid var(--althea-outline);
   --althea-border-strong: 1px solid var(--althea-outline-strong);
   --veil-color: rgba(10, 9, 7, 0.62);
-  --card-bg: #1C1A15;
+  --card-bg: #1c1a15;
   --card-border: var(--althea-outline);
   --card-shadow: var(--althea-shadow-sm);
   --font-display: 'Barlow Condensed', Impact, sans-serif;
@@ -931,9 +1519,9 @@ input:disabled, select:disabled { color: var(--c-on-surface); background: var(--
 }
 
 /* Iconos nativos de los selectores de fecha/hora: blancos para fondo oscuro */
-input[type="date"]::-webkit-calendar-picker-indicator,
-input[type="time"]::-webkit-calendar-picker-indicator,
-input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+input[type='date']::-webkit-calendar-picker-indicator,
+input[type='time']::-webkit-calendar-picker-indicator,
+input[type='datetime-local']::-webkit-calendar-picker-indicator {
   filter: invert(1);
   opacity: 0.85;
   cursor: pointer;
@@ -941,14 +1529,24 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 
 /* Sidebar estrecho (tablet vertical): solo iconos, sin etiquetas envueltas */
 @media (max-width: 1023px) {
-  .w-16 .althea-nav-item__label { display: none; }
-  .w-16 .althea-nav-item { justify-content: center; }
-  [data-collapsed="true"] .althea-nav-item__label { display: none; }
-  [data-collapsed="true"] .althea-nav-item { justify-content: center; }
+  .w-16 .althea-nav-item__label {
+    display: none;
+  }
+  .w-16 .althea-nav-item {
+    justify-content: center;
+  }
+  [data-collapsed='true'] .althea-nav-item__label {
+    display: none;
+  }
+  [data-collapsed='true'] .althea-nav-item {
+    justify-content: center;
+  }
 }
 
 /* Color para estiramientos/calentamiento (amarillo patito oscuro) */
-:root { --althea-stretch: #C9A227; }
+:root {
+  --althea-stretch: #c9a227;
+}
 
 /* ============================================================
    OPACIDAD DE LA INFORMACIÓN
@@ -957,7 +1555,12 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
    para que se vea de un vistazo qué se aprieta. El color no cambia.
    Solo se atenúan hojas (sin hijos) para no multiplicar opacidades.
    ============================================================ */
-.shell-content :not(:has(*)):not(button):not(a):not(label):not([role='button']):not(summary):not(input):not(select):not(textarea):not(img):not(video):not(canvas):not(svg *):not(button *):not(a *):not(label *):not([role='button'] *):not(summary *):not([class*='opacity-']) {
+.shell-content
+  :not(:has(*)):not(button):not(a):not(label):not([role='button']):not(summary):not(input):not(
+    select
+  ):not(textarea):not(img):not(video):not(canvas):not(svg *):not(button *):not(a *):not(
+    label *
+  ):not([role='button'] *):not(summary *):not([class*='opacity-']) {
   opacity: var(--althea-info-opacity);
 }
 
@@ -965,7 +1568,6 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
 .shell-content svg:not(button *):not(a *):not(label *):not([role='button'] *) {
   opacity: var(--althea-info-opacity);
 }
-
 
 /* ==========================================================================
    ALTHEA — SISTEMA GLOBAL DE VENTANAS Y SELECTORES
@@ -994,15 +1596,19 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   background: var(--c-surface);
   border: 2px solid var(--c-outline);
   border-radius: 18px;
-  box-shadow: 0 12px 0 rgb(23 21 18 / 16%), 0 24px 64px rgb(0 0 0 / 32%);
+  box-shadow:
+    0 12px 0 rgb(23 21 18 / 16%),
+    0 24px 64px rgb(0 0 0 / 32%);
   animation: althea-dialog-enter 160ms ease-out both;
 }
-.althea-dialog--compact { width: min(100%, 26rem); }
+.althea-dialog--compact {
+  width: min(100%, 26rem);
+}
 .althea-dialog__eyebrow {
   margin-bottom: 8px;
   color: var(--c-primary);
-  font: 800 .7rem/1.3 var(--font-body);
-  letter-spacing: .13em;
+  font: 800 0.7rem/1.3 var(--font-body);
+  letter-spacing: 0.13em;
   text-transform: uppercase;
 }
 .althea-dialog__title {
@@ -1028,13 +1634,18 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   padding: 10px 18px;
   border: 2px solid var(--althea-btn-dark-border);
   border-radius: 10px;
-  font: 800 .78rem/1.2 var(--font-display);
-  letter-spacing: .05em;
+  font: 800 0.78rem/1.2 var(--font-display);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: transform 120ms ease, filter 120ms ease, background 120ms ease;
+  transition:
+    transform 120ms ease,
+    filter 120ms ease,
+    background 120ms ease;
 }
-.althea-dialog__button:active { transform: translateY(1px); }
+.althea-dialog__button:active {
+  transform: translateY(1px);
+}
 .althea-dialog__button--primary {
   color: var(--c-on-primary);
   background: var(--c-primary);
@@ -1045,13 +1656,25 @@ input[type="datetime-local"]::-webkit-calendar-picker-indicator {
   background: var(--althea-btn-dark);
 }
 @keyframes althea-dialog-enter {
-  from { opacity: 0; transform: translateY(7px) scale(.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* Superficie compartida de todos los controles nativos de selección. */
-:where(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"], select) {
+:where(
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'],
+  select
+) {
   min-height: 48px;
   max-width: 100%;
   color: var(--c-on-surface);
@@ -1063,25 +1686,53 @@ input[type="month"], input[type="week"], select) {
   font: 600 1rem/1.3 var(--font-body);
   accent-color: var(--c-primary);
 }
-.dark :where(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"], select) { color-scheme: dark; }
-:where(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"], select):focus-visible {
+.dark
+  :where(
+    input[type='date'],
+    input[type='time'],
+    input[type='datetime-local'],
+    input[type='month'],
+    input[type='week'],
+    select
+  ) {
+  color-scheme: dark;
+}
+:where(
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week'],
+  select
+):focus-visible {
   border-color: var(--c-primary);
   outline: 2px solid color-mix(in srgb, var(--c-primary) 35%, transparent);
   outline-offset: 2px;
 }
-:where(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"])::-webkit-calendar-picker-indicator {
+:where(
+  input[type='date'],
+  input[type='time'],
+  input[type='datetime-local'],
+  input[type='month'],
+  input[type='week']
+)::-webkit-calendar-picker-indicator {
   cursor: pointer;
-  opacity: .85;
+  opacity: 0.85;
   filter: none;
 }
-.dark :where(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"])::-webkit-calendar-picker-indicator {
+.dark
+  :where(
+    input[type='date'],
+    input[type='time'],
+    input[type='datetime-local'],
+    input[type='month'],
+    input[type='week']
+  )::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
-select { cursor: pointer; }
+select {
+  cursor: pointer;
+}
 select option {
   color: var(--c-on-surface);
   background: var(--c-surface);
@@ -1099,15 +1750,27 @@ dialog::backdrop {
   backdrop-filter: blur(5px);
 }
 @media (max-width: 520px) {
-  .althea-dialog { padding: 18px; border-radius: 16px; }
-  .althea-dialog__actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .althea-dialog__button { min-width: 0; width: 100%; }
+  .althea-dialog {
+    padding: 18px;
+    border-radius: 16px;
+  }
+  .althea-dialog__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .althea-dialog__button {
+    min-width: 0;
+    width: 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .althea-dialog { animation: none; }
-  .althea-dialog__button { transition: none; }
+  .althea-dialog {
+    animation: none;
+  }
+  .althea-dialog__button {
+    transition: none;
+  }
 }
-
 
 /* Las ventanas existentes marcadas como althea-modal comparten el mismo
    contenedor, independientemente de la pantalla que las invoque. */
@@ -1116,19 +1779,27 @@ dialog::backdrop {
   background-color: var(--c-surface);
   border: 2px solid var(--c-outline);
   border-radius: 16px;
-  box-shadow: 0 10px 0 rgb(23 21 18 / 12%), 0 22px 54px rgb(0 0 0 / 28%);
+  box-shadow:
+    0 10px 0 rgb(23 21 18 / 12%),
+    0 22px 54px rgb(0 0 0 / 28%);
 }
 .althea-modal :is(input, select, textarea) {
   border-radius: 9px;
 }
-.althea-modal :is(input[type="date"], input[type="time"], input[type="datetime-local"],
-input[type="month"], input[type="week"], select) {
+.althea-modal
+  :is(
+    input[type='date'],
+    input[type='time'],
+    input[type='datetime-local'],
+    input[type='month'],
+    input[type='week'],
+    select
+  ) {
   min-height: 48px;
   border: 2px solid var(--c-outline);
   background-color: var(--c-surface-container);
   color: var(--c-on-surface);
 }
-
 
 /* Selectores propios de fecha y hora: misma ventana visual en cualquier SO. */
 .althea-picker-backdrop {
@@ -1152,13 +1823,15 @@ input[type="month"], input[type="week"], select) {
   background: var(--c-surface);
   border: 2px solid var(--c-outline);
   border-radius: 18px;
-  box-shadow: 0 10px 0 rgb(23 21 18 / 14%), 0 24px 64px rgb(0 0 0 / 36%);
+  box-shadow:
+    0 10px 0 rgb(23 21 18 / 14%),
+    0 24px 64px rgb(0 0 0 / 36%);
   animation: althea-dialog-enter 160ms ease-out both;
 }
 .althea-picker__eyebrow {
   color: var(--c-primary);
-  font: 800 .7rem/1.3 var(--font-body);
-  letter-spacing: .14em;
+  font: 800 0.7rem/1.3 var(--font-body);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
 }
 .althea-picker__heading {
@@ -1175,7 +1848,10 @@ input[type="month"], input[type="week"], select) {
   font: 900 1.45rem/1.1 var(--font-display);
   text-transform: uppercase;
 }
-.althea-picker__nav { display: flex; gap: 8px; }
+.althea-picker__nav {
+  display: flex;
+  gap: 8px;
+}
 .althea-picker__nav button {
   display: grid;
   place-items: center;
@@ -1195,9 +1871,11 @@ input[type="month"], input[type="week"], select) {
 .althea-calendar__weekdays {
   margin-bottom: 8px;
   color: var(--c-on-surface-variant);
-  font: 800 .72rem/1 var(--font-body);
+  font: 800 0.72rem/1 var(--font-body);
 }
-.althea-calendar__weekdays span { padding: 8px 0; }
+.althea-calendar__weekdays span {
+  padding: 8px 0;
+}
 .althea-calendar__grid:not(.althea-calendar__weekdays) button {
   min-width: 0;
   min-height: 42px;
@@ -1205,15 +1883,15 @@ input[type="month"], input[type="week"], select) {
   background: var(--c-surface-container);
   border: 1px solid var(--c-outline);
   border-radius: 9px;
-  font: 700 .9rem/1 var(--font-body);
+  font: 700 0.9rem/1 var(--font-body);
 }
-.althea-calendar__grid:not(.althea-calendar__weekdays) button[aria-pressed="true"] {
+.althea-calendar__grid:not(.althea-calendar__weekdays) button[aria-pressed='true'] {
   color: var(--c-on-primary);
   background: var(--c-primary);
   border: 2px solid var(--c-primary);
 }
 .althea-calendar__grid:not(.althea-calendar__weekdays) button:disabled {
-  opacity: .28;
+  opacity: 0.28;
   cursor: not-allowed;
 }
 .althea-picker__actions {
@@ -1228,8 +1906,8 @@ input[type="month"], input[type="week"], select) {
   padding: 9px 15px;
   border: 2px solid var(--althea-btn-dark-border);
   border-radius: 10px;
-  font: 800 .78rem/1.2 var(--font-display);
-  letter-spacing: .05em;
+  font: 800 0.78rem/1.2 var(--font-display);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 .althea-picker__cancel {
@@ -1241,7 +1919,9 @@ input[type="month"], input[type="week"], select) {
   background: var(--c-primary);
   border-color: var(--c-primary) !important;
 }
-.althea-time-picker__title { margin-top: 8px; }
+.althea-time-picker__title {
+  margin-top: 8px;
+}
 .althea-time-picker__fields {
   display: flex;
   align-items: end;
@@ -1253,8 +1933,8 @@ input[type="month"], input[type="week"], select) {
   display: grid;
   gap: 8px;
   color: var(--c-on-surface-variant);
-  font: 800 .68rem/1.2 var(--font-body);
-  letter-spacing: .1em;
+  font: 800 0.68rem/1.2 var(--font-body);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .althea-time-picker__fields select {
@@ -1285,33 +1965,46 @@ input[type="month"], input[type="week"], select) {
   background: var(--c-surface-container);
   border: 2px solid var(--c-outline);
   border-radius: 10px;
-  font: 600 .95rem/1.3 var(--font-body);
+  font: 600 0.95rem/1.3 var(--font-body);
   text-align: left;
   cursor: pointer;
 }
-.althea-date-trigger svg { flex: 0 0 auto; color: var(--c-primary); }
+.althea-date-trigger svg {
+  flex: 0 0 auto;
+  color: var(--c-primary);
+}
 .althea-date-trigger:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--c-primary) 45%, transparent);
   outline-offset: 2px;
   border-color: var(--c-primary);
 }
 @media (max-width: 420px) {
-  .althea-picker { padding: 16px; border-radius: 16px; }
-  .althea-calendar__grid { gap: 4px; }
-  .althea-calendar__grid:not(.althea-calendar__weekdays) button { min-height: 40px; }
+  .althea-picker {
+    padding: 16px;
+    border-radius: 16px;
+  }
+  .althea-calendar__grid {
+    gap: 4px;
+  }
+  .althea-calendar__grid:not(.althea-calendar__weekdays) button {
+    min-height: 40px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .althea-picker { animation: none; }
+  .althea-picker {
+    animation: none;
+  }
 }
 
-
 /* Superficie común para diálogos que ya usan el patrón accesible role=dialog. */
-[role="dialog"] > div:not(.althea-picker) {
+[role='dialog'] > div:not(.althea-picker) {
   color: var(--c-on-surface);
   background-color: var(--c-surface);
   border: 2px solid var(--c-outline);
   border-radius: 16px;
-  box-shadow: 0 10px 0 rgb(23 21 18 / 12%), 0 22px 54px rgb(0 0 0 / 28%);
+  box-shadow:
+    0 10px 0 rgb(23 21 18 / 12%),
+    0 22px 54px rgb(0 0 0 / 28%);
 }
 .althea-time-stepper {
   display: grid;
@@ -1320,8 +2013,8 @@ input[type="month"], input[type="week"], select) {
 }
 .althea-time-stepper > span {
   color: var(--c-on-surface-variant);
-  font: 800 .68rem/1.2 var(--font-body);
-  letter-spacing: .1em;
+  font: 800 0.68rem/1.2 var(--font-body);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 .althea-time-stepper > button {
@@ -1345,36 +2038,72 @@ input[type="month"], input[type="week"], select) {
   text-align: center;
 }
 
-
 /* ==========================================================================
    ALTHEA — AJUSTE RESPONSIVE GLOBAL (móvil, tablets y pantallas estrechas)
    Evita que textos, controles, pestañas y tarjetas se desborden o queden
    comprimidos por el viewport o por las barras del sistema.
    ========================================================================== */
-*, *::before, *::after { box-sizing: border-box; }
-:where(.shell-content, .shell-content > *, .althea-level-2, .althea-level-3,
-.althea-level-4, .althea-panel, .marble-panel, [class*="grid-cols-"],
-[class*="flex"]) { min-width: 0; }
-:where(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost,
-.btn-danger, .althea-chip, .althea-tab, .althea-seg button) {
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+:where(
+  .shell-content,
+  .shell-content > *,
+  .althea-level-2,
+  .althea-level-3,
+  .althea-level-4,
+  .althea-panel,
+  .marble-panel,
+  [class*='grid-cols-'],
+  [class*='flex']
+) {
+  min-width: 0;
+}
+:where(
+  button,
+  [role='button'],
+  .btn-primary,
+  .btn-secondary,
+  .btn-ghost,
+  .btn-danger,
+  .althea-chip,
+  .althea-tab,
+  .althea-seg button
+) {
   max-width: 100%;
   min-width: 0;
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
-:where(button, [role="button"], .btn-primary, .btn-secondary, .btn-ghost,
-.btn-danger) { white-space: normal; line-height: 1.25; }
-:where(button, [role="button"]) :where(span, strong, small) {
+:where(button, [role='button'], .btn-primary, .btn-secondary, .btn-ghost, .btn-danger) {
+  white-space: normal;
+  line-height: 1.25;
+}
+:where(button, [role='button']) :where(span, strong, small) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-:where(.althea-level-2, .althea-level-3, .althea-level-4, .althea-panel,
-.marble-panel, .domain-nutrition, .domain-hydration, .domain-recovery,
-.domain-training) {
+:where(
+  .althea-level-2,
+  .althea-level-3,
+  .althea-level-4,
+  .althea-panel,
+  .marble-panel,
+  .domain-nutrition,
+  .domain-hydration,
+  .domain-recovery,
+  .domain-training
+) {
   overflow-wrap: anywhere;
 }
-:where(input, select, textarea) { min-width: 0; }
-:where(.grid, [class*="grid-cols-"]) > * { min-width: 0; }
+:where(input, select, textarea) {
+  min-width: 0;
+}
+:where(.grid, [class*='grid-cols-']) > * {
+  min-width: 0;
+}
 
 /* Barra inferior de Althea: carrusel horizontal con todos los destinos.
    Solo se desplaza esta barra (overflow-x); snap obligatorio a posiciones
@@ -1395,7 +2124,9 @@ input[type="month"], input[type="week"], select) {
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
 }
-.althea-nav--bar::-webkit-scrollbar { display: none; }
+.althea-nav--bar::-webkit-scrollbar {
+  display: none;
+}
 .althea-nav--bar > .althea-nav-item {
   display: flex;
   flex-direction: column;
@@ -1419,7 +2150,7 @@ input[type="month"], input[type="week"], select) {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  font-size: clamp(.58rem, 2.55vw, .72rem);
+  font-size: clamp(0.58rem, 2.55vw, 0.72rem);
   line-height: 1.12;
   font-weight: 700;
   letter-spacing: 0;
@@ -1428,7 +2159,11 @@ input[type="month"], input[type="week"], select) {
   overflow-wrap: anywhere;
   word-break: normal;
 }
-.althea-nav--bar svg { flex: 0 0 auto; width: 21px; height: 21px; }
+.althea-nav--bar svg {
+  flex: 0 0 auto;
+  width: 21px;
+  height: 21px;
+}
 
 /* Pestañas y segmentados: en móviles se distribuyen en varias líneas,
    nunca fuerzan el ancho de la pantalla. */
@@ -1443,7 +2178,7 @@ input[type="month"], input[type="week"], select) {
     flex: 1 1 auto;
     min-width: 0;
     padding: 9px 8px;
-    font-size: clamp(.72rem, 3vw, .875rem);
+    font-size: clamp(0.72rem, 3vw, 0.875rem);
     line-height: 1.2;
     white-space: normal;
     overflow-wrap: anywhere;
@@ -1458,11 +2193,13 @@ input[type="month"], input[type="week"], select) {
   .althea-seg button {
     flex: 1 1 auto;
     padding: 8px 9px;
-    font-size: clamp(.72rem, 3vw, .875rem);
+    font-size: clamp(0.72rem, 3vw, 0.875rem);
     line-height: 1.2;
     white-space: normal;
   }
-  .althea-nav--bar .althea-nav-item__label { letter-spacing: -.01em; }
+  .althea-nav--bar .althea-nav-item__label {
+    letter-spacing: -0.01em;
+  }
 }
 
 /* ----- Capa de overlay principal ----- */
@@ -1472,10 +2209,7 @@ input[type="month"], input[type="week"], select) {
   z-index: var(--z-overlay);
   display: grid;
   place-items: center;
-  padding:
-    max(16px, var(--safe-top))
-    max(16px, var(--safe-right))
-    max(16px, var(--safe-bottom))
+  padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom))
     max(16px, var(--safe-left));
   overflow-y: auto;
   background: rgb(12 10 8 / 68%);
@@ -1494,7 +2228,8 @@ input[type="month"], input[type="week"], select) {
   background: var(--c-surface);
   border: 2px solid var(--c-outline);
   border-radius: 18px;
-  box-shadow: 0 12px 0 rgb(23 21 18 / 16%),
+  box-shadow:
+    0 12px 0 rgb(23 21 18 / 16%),
     0 24px 64px rgb(0 0 0 / 32%);
 }
 
@@ -1533,31 +2268,39 @@ input[type="month"], input[type="week"], select) {
 /* ----- Estructura interna del overlay ----- */
 .althea-overlay__header {
   position: relative;
-  padding: 16px;
+  padding: 16px 60px 16px 16px;
   border-bottom: 1px solid var(--c-outline);
 }
 
 .althea-overlay__title {
-  font-size: clamp(.875rem, 4vw, 1.25rem);
+  font-size: clamp(0.875rem, 4vw, 1.25rem);
   font-weight: 600;
   line-height: 1.25;
   margin: 0;
 }
 
 .althea-overlay__description {
-  font-size: .875rem;
+  font-size: 0.875rem;
   color: var(--c-on-surface-variant);
   line-height: 1.5;
-  margin: .5rem 0 0;
+  margin: 0.5rem 0 0;
 }
 
 /* Botones largos: permiten dos líneas equilibradas sin agrandar la tarjeta
    ni cortar el texto. */
 @media (max-width: 380px) {
-  .althea-nav--bar .althea-nav-item { padding-inline: 1px; }
-  .althea-nav--bar .althea-nav-item__label { font-size: .58rem; }
-  .althea-dialog__actions { grid-template-columns: 1fr 1fr; }
-  .althea-dialog__button { padding-inline: 8px; }
+  .althea-nav--bar .althea-nav-item {
+    padding-inline: 1px;
+  }
+  .althea-nav--bar .althea-nav-item__label {
+    font-size: 0.58rem;
+  }
+  .althea-dialog__actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  .althea-dialog__button {
+    padding-inline: 8px;
+  }
 }
 
 /* ----- Espacio para navegación móvil ----- */
@@ -1593,4 +2336,3 @@ input[type="month"], input[type="week"], select) {
     max-height: 100%;
   }
 }
-

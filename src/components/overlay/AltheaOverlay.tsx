@@ -1,3 +1,4 @@
+import SemanticIcon from '@/components/ui/SemanticIcon';
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -154,12 +155,9 @@ export default function AltheaOverlay({
               aria-label={closeLabel}
               onClick={onClose}
             >
-              <svg viewBox="0 0 24 24" className="w-5 h-5" role="presentation">
-                <path
-                  fill="currentColor"
-                  d="M13.5 2.5l-5.5 5.5 5.5 5.5 1.4-1.4L12 10.7l-3.1-3.1L2.5 2.5z"
-                />
-              </svg>
+              <span className="inline-flex items-center justify-center" aria-hidden="true">
+                <SemanticIcon name="close" size={20} className="text-[20px]" ariaHidden />
+              </span>
             </button>
           </div>
           <div className="althea-overlay__body overflow-y-auto">{children}</div>

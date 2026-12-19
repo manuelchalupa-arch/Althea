@@ -138,7 +138,10 @@ export function FoodSearchPanel({ onPick, suggestedName }: Props) {
   return (
     <div className="space-y-3" data-testid="food-search">
       <div className="space-y-1">
-        <label htmlFor="food-search-input" className="text-aux">
+        <label
+          htmlFor="food-search-input"
+          className="block font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant"
+        >
           Agregar un alimento
         </label>
         <div className="flex flex-col sm:flex-row gap-2">
@@ -146,7 +149,7 @@ export function FoodSearchPanel({ onPick, suggestedName }: Props) {
             id="food-search-input"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Yogur de coco, avena, pechuga de pollo…"
+            placeholder="Yogur, avena, pollo…"
             aria-label="Buscar alimento"
             className="input flex-1 min-h-[44px]"
           />
@@ -202,10 +205,10 @@ export function FoodSearchPanel({ onPick, suggestedName }: Props) {
               >
                 <div className="flex items-center gap-2">
                   <div className="flex-1 min-w-0">
-                    <div className="font-body-md text-sm text-on-surface font-medium truncate">
+                    <div className="text-[15px] font-medium leading-snug text-on-surface">
                       {r.label}
                     </div>
-                    <div className="font-body-sm text-[10px] text-on-surface-variant">
+                    <div className="mt-0.5 text-xs text-on-surface-variant">
                       {SOURCE_LABEL[r.source]} · {Math.round(r.per100.calories)} kcal/100{r.unit}
                       {r.state ? ` · ${r.state}` : ''}
                     </div>
@@ -232,7 +235,7 @@ export function FoodSearchPanel({ onPick, suggestedName }: Props) {
                 </div>
                 {extrasLine(r) && (
                   <div
-                    className="font-body-sm text-[10px] text-on-surface-variant"
+                    className="text-xs text-on-surface-variant"
                     data-testid={`food-extras-${r.id}`}
                   >
                     {extrasLine(r)}
@@ -280,10 +283,7 @@ export function FoodSearchPanel({ onPick, suggestedName }: Props) {
       )}
 
       {meta && (
-        <p
-          className="font-body-sm text-[10px] text-on-surface-variant"
-          data-testid="food-search-attribution"
-        >
+        <p className="text-xs text-on-surface-variant" data-testid="food-search-attribution">
           {meta.count.toLocaleString('es')} alimentos USDA · CC0
         </p>
       )}

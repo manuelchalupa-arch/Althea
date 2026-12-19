@@ -3,14 +3,13 @@ import { addDiaryEntry } from '@/services/storage/diaryStore';
 import { todayKey } from '@/utils/dates';
 import '@testing-library/jest-dom';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import Nutricion from './Nutricion';
 
-// Aceptación funcional de Nutrición tras la limpieza 023: objetivo + consumo
-// del día + carga directa de macros. Sin hidratación, sin lista de comidas y
-// sin plato circular. Nada de lo ya guardado se pierde.
+// Aceptación funcional de Nutrición: objetivo + consumo del día tomado del
+// diario/recetario, sin carga manual de macros, sin hidratación, sin lista de
+// comidas y sin plato circular. Nada de lo ya guardado se pierde.
 
 const renderPage = () =>
   render(
@@ -41,17 +40,6 @@ const num = (testid: string) =>
 
 const texto = (testid: string) => screen.getByTestId(testid).textContent ?? '';
 
-async function cargarMacro(
-  user: ReturnType<typeof userEvent.setup>,
-  label: string,
-  gramos: string
-) {
-  const input = await screen.findByLabelText(`${label} en gramos`);
-  await user.clear(input);
-  await user.type(input, gramos);
-  await user.tab();
-}
-
 describe('Nutrición — aceptación funcional (flujo real)', () => {
   beforeEach(async () => {
     await Promise.all(db.tables.map(t => t.clear()));
@@ -62,35 +50,41 @@ describe('Nutrición — aceptación funcional (flujo real)', () => {
     await Promise.all(db.tables.map(t => t.clear()));
   });
 
-  it('1) no existe el registro de comidas: solo carga directa de macros', async () => {
+  it('1) no existe carga manual de macros ni registro libre de comidas', async () => {
     renderPage();
     await screen.findByTestId('summary-table');
     expect(screen.queryByRole('button', { name: /Registrar una comida/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Qué vas a comer')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Proteínas en gramos')).toBeInTheDocument();
-    expect(screen.getByLabelText('Carbohidratos en gramos')).toBeInTheDocument();
-    expect(screen.getByLabelText('Grasas en gramos')).toBeInTheDocument();
+    expect(screen.queryByTestId('direct-macro')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Proteínas en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Carbohidratos en gramos')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Grasas en gramos')).not.toBeInTheDocument();
     // Sin hidratación ni lista de comidas en la pantalla.
     expect(screen.queryByTestId('day-meals')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Hidratación del día')).not.toBeInTheDocument();
   });
 
-  it('2) cargar los tres macros actualiza consumo y tabla', async () => {
-    const user = userEvent.setup();
+  it('2) los consumos guardados en el diario actualizan la tabla', async () => {
+    await addDiaryEntry({
+      id: 'consumo-guardado',
+      date: todayKey(),
+      name: 'Pollo con arroz',
+      mealType: 'Almuerzo',
+      servingLabel: 'plato',
+      amount: 1,
+      unit: 'plato',
+      macros: { calories: 1895, proteins: 140, carbs: 210, fats: 55 },
+      addedAt: new Date().toISOString(),
+    });
     renderPage();
     await screen.findByTestId('summary-table');
-
-    await cargarMacro(user, 'Proteínas', '140');
-    await cargarMacro(user, 'Carbohidratos', '210');
-    await cargarMacro(user, 'Grasas', '55');
 
     await waitFor(() => {
       expect(texto('consumed-protein')).toContain('140 g');
       expect(texto('consumed-carbs')).toContain('210 g');
       expect(texto('consumed-fat')).toContain('55 g');
+      expect(num('consumed-calories')).toBe(1895);
     });
-    // 140*4 + 210*4 + 55*9 = 1895
-    await waitFor(() => expect(num('consumed-calories')).toBe(1895));
   });
 
   it('3) muestra una sugerencia por macro con el color de su segmento', async () => {

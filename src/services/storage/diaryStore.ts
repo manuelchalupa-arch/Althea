@@ -33,6 +33,10 @@ export interface DiaryEntry {
   time?: string;
   /** Desglose de ingredientes con sus cantidades. Opcional. */
   ingredients?: DiaryIngredientRecord[];
+  /** true cuando los macros son una estimación aproximada (comida libre). */
+  estimated?: boolean;
+  /** id de la receta del recetario semanal, si el registro vino de una receta. */
+  recipeId?: string;
   addedAt: string;
 }
 

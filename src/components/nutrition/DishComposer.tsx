@@ -1,25 +1,34 @@
-import { useState, type ReactNode } from 'react'
-import SemanticIcon from '../ui/SemanticIcon';
-import { AltheaButton } from '@/components/althea'
+import { AltheaButton } from '@/components/althea';
 import {
-  interpretMeal,
-  mealFromComponents,
-  flattenComponents,
-  setComponentQuantity,
-  resolveComponentOption,
-  dropComponent,
-  addFoodComponent,
+  getFood,
+  type FoodBase,
+  type FoodState,
+  type Macros,
+} from '@/services/nutrition/foodComposition';
+import type { FoodSearchResult } from '@/services/nutrition/foodSearch';
+import {
   addFoodBaseComponent,
-  emptyMeal,
+  addFoodComponent,
   componentQuantityLabel,
   componentTypeLabel,
-  type MealInterpretation,
+  dropComponent,
+  emptyMeal,
+  flattenComponents,
+  interpretMeal,
+  mealFromComponents,
+  resolveComponentOption,
+  setComponentQuantity,
   type MealComponent,
-} from '@/services/nutrition/mealInterpretation'
-import { ingredientsOf, type DishDraft, type DishIngredient } from '@/services/nutrition/recipeInterpreter'
-import { getFood, type FoodBase, type FoodState, type Macros } from '@/services/nutrition/foodComposition'
-import type { FoodSearchResult } from '@/services/nutrition/foodSearch'
-import { FoodSearchPanel } from './FoodSearchPanel'
+  type MealInterpretation,
+} from '@/services/nutrition/mealInterpretation';
+import {
+  ingredientsOf,
+  type DishDraft,
+  type DishIngredient,
+} from '@/services/nutrition/recipeInterpreter';
+import { useState, type ReactNode } from 'react';
+import SemanticIcon from '../ui/SemanticIcon';
+import { FoodSearchPanel } from './FoodSearchPanel';
 
 // Etiquetas rápidas. NO son obligatorias: el campo de texto acepta cualquier
 // nombre libre ("Pre-entrenamiento", "Comida 1", "Colación"...).
@@ -32,33 +41,33 @@ const QUICK_LABELS = [
   'Pre-entrenamiento',
   'Post-entrenamiento',
   'Colación',
-]
+];
 
 export interface DishSavePayload {
-  name: string
-  mealLabel: string
-  ingredients: DishIngredient[]
-  totals: Macros
-  _unrecognizedFood?: string
+  name: string;
+  mealLabel: string;
+  ingredients: DishIngredient[];
+  totals: Macros;
+  _unrecognizedFood?: string;
 }
 
 export interface DishComposerProps {
-  onSave: (payload: DishSavePayload) => void
-  onCancel: () => void
+  onSave: (payload: DishSavePayload) => void;
+  onCancel: () => void;
   /** borrador a precargar (edición de una comida ya guardada) */
-  initial?: DishDraft | null
+  initial?: DishDraft | null;
   /** texto inicial del campo, usado al editar */
-  initialText?: string
+  initialText?: string;
   /** etiqueta libre de la comida, para no perderla al editar */
-  initialMealLabel?: string
+  initialMealLabel?: string;
   /** true cuando se está editando una comida ya guardada */
-  isEditing?: boolean
-  saving?: boolean
+  isEditing?: boolean;
+  saving?: boolean;
 }
 
 function parseNumber(value: string): number {
-  const n = Number(value.replace(',', '.'))
-  return Number.isFinite(n) && n >= 0 ? n : 0
+  const n = Number(value.replace(',', '.'));
+  return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
 function TotalCell({ label, value, unit }: { label: string; value: number; unit: string }) {
@@ -68,18 +77,22 @@ function TotalCell({ label, value, unit }: { label: string; value: number; unit:
         {Math.round(value)}
         <span className="text-[10px] font-normal text-on-surface-variant"> {unit}</span>
       </div>
-      <div className="font-label-caps text-[9px] uppercase text-on-surface-variant break-words leading-tight">{label}</div>
+      <div className="font-label-caps text-[9px] uppercase text-on-surface-variant break-words leading-tight">
+        {label}
+      </div>
     </div>
-  )
+  );
 }
 
 function SectionTitle({ children, hint }: { children: ReactNode; hint?: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="font-label-caps text-[10px] uppercase tracking-wide text-on-surface-variant">{children}</span>
-      {hint && <span className="font-body-sm text-[10px] text-on-surface-variant">{hint}</span>}
+      <span className="font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+        {children}
+      </span>
+      {hint && <span className="text-[11px] text-on-surface-variant">{hint}</span>}
     </div>
-  )
+  );
 }
 
 /** Fila de componente: cantidad en su propia unidad + opción si hay duda. */
@@ -90,14 +103,14 @@ function ComponentRow({
   onOption,
   onDrop,
 }: {
-  c: MealComponent
-  ambiguities: MealInterpretation['ambiguities']
-  onQuantity: (id: string, value: string) => void
-  onOption: (id: string, optionId: string) => void
-  onDrop: (id: string) => void
+  c: MealComponent;
+  ambiguities: MealInterpretation['ambiguities'];
+  onQuantity: (id: string, value: string) => void;
+  onOption: (id: string, optionId: string) => void;
+  onDrop: (id: string) => void;
 }) {
-  const amb = ambiguities.find(a => a.componentId === c.id)
-  const typeLabel = amb ? componentTypeLabel(c, ambiguities) : ''
+  const amb = ambiguities.find(a => a.componentId === c.id);
+  const typeLabel = amb ? componentTypeLabel(c, ambiguities) : '';
   return (
     <li className="p-2 rounded-lg border border-outline-variant/40 bg-surface-container/40 space-y-2">
       <div className="flex items-start justify-between gap-2">
@@ -105,16 +118,26 @@ function ComponentRow({
           <div className="font-body-md text-sm text-on-surface font-medium">
             {c.displayName}
             {typeLabel && (
-              <span className="ml-1.5 font-body-sm text-[10px] font-normal text-tertiary" data-testid="component-type">
+              <span
+                className="ml-1.5 font-body-sm text-[10px] font-normal text-tertiary"
+                data-testid="component-type"
+              >
                 · {typeLabel}
               </span>
             )}
           </div>
-          <div className="font-body-sm text-[10px] text-on-surface-variant" data-testid="component-quantity">
+          <div
+            className="font-body-sm text-[10px] text-on-surface-variant"
+            data-testid="component-quantity"
+          >
             {componentQuantityLabel(c)}
           </div>
-          <div className="font-mono text-[10px] text-on-surface-variant" data-testid="ingredient-macros">
-            {Math.round(c.macros.calories)} kcal · P{Math.round(c.macros.proteins)}g C{Math.round(c.macros.carbs)}g G{Math.round(c.macros.fats)}g
+          <div
+            className="font-mono text-[10px] text-on-surface-variant"
+            data-testid="ingredient-macros"
+          >
+            {Math.round(c.macros.calories)} kcal · P{Math.round(c.macros.proteins)}g C
+            {Math.round(c.macros.carbs)}g G{Math.round(c.macros.fats)}g
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -124,10 +147,18 @@ function ComponentRow({
             step={5}
             value={c.quantity}
             onChange={e => onQuantity(c.id, e.target.value)}
-            aria-label={c.unit === 'ml' ? `Cantidad en mililitros de ${c.displayName}` : c.unit === 'unidad' ? `Cantidad en unidades de ${c.displayName}` : `Cantidad en gramos de ${c.displayName}`}
+            aria-label={
+              c.unit === 'ml'
+                ? `Cantidad en mililitros de ${c.displayName}`
+                : c.unit === 'unidad'
+                  ? `Cantidad en unidades de ${c.displayName}`
+                  : `Cantidad en gramos de ${c.displayName}`
+            }
             className="input w-[76px] min-h-[48px] text-right font-mono text-sm"
           />
-          <span className="font-mono text-[10px] text-on-surface-variant">{c.unit === 'ml' ? 'ml' : c.unit === 'unidad' ? 'un.' : 'g'}</span>
+          <span className="font-mono text-[10px] text-on-surface-variant">
+            {c.unit === 'ml' ? 'ml' : c.unit === 'unidad' ? 'un.' : 'g'}
+          </span>
           <button
             type="button"
             onClick={() => onDrop(c.id)}
@@ -140,7 +171,10 @@ function ComponentRow({
       </div>
 
       {amb && (
-        <div className="rounded-lg bg-tertiary/10 border border-tertiary/30 p-2 space-y-2" data-testid="dish-ambiguity">
+        <div
+          className="rounded-lg bg-tertiary/10 border border-tertiary/30 p-2 space-y-2"
+          data-testid="dish-ambiguity"
+        >
           <div className="font-body-sm text-xs text-on-surface">{amb.question}</div>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label={amb.question}>
             {amb.options.map(o => (
@@ -159,48 +193,62 @@ function ComponentRow({
         </div>
       )}
     </li>
-  )
+  );
 }
 
-export function DishComposer({ onSave, onCancel, initial, initialText, initialMealLabel, isEditing, saving }: DishComposerProps) {
-  const [text, setText] = useState(initialText ?? initial?.name ?? '')
+export function DishComposer({
+  onSave,
+  onCancel,
+  initial,
+  initialText,
+  initialMealLabel,
+  isEditing,
+  saving,
+}: DishComposerProps) {
+  const [text, setText] = useState(initialText ?? initial?.name ?? '');
   const [meal, setMeal] = useState<MealInterpretation | null>(() => {
-    if (!initial || initial.ingredients.length === 0) { return null }
-    return mealFromComponents(initialText ?? initial.name, initial.name, initial.ingredients)
-  })
-  const [error, setError] = useState<string | null>(null)
-  const [mealLabel, setMealLabel] = useState(initialMealLabel?.trim() || 'Comida')
-  const [name, setName] = useState(initial?.name ?? '')
+    if (!initial || initial.ingredients.length === 0) {
+      return null;
+    }
+    return mealFromComponents(initialText ?? initial.name, initial.name, initial.ingredients);
+  });
+  const [error, setError] = useState<string | null>(null);
+  const [mealLabel, setMealLabel] = useState(initialMealLabel?.trim() || 'Comida');
+  const [name, setName] = useState(initial?.name ?? '');
 
   const runInterpret = () => {
-    const parsed = interpretMeal(text)
-    if (!parsed) { return }
-    setError(null)
-    setMeal(parsed)
-    setName(parsed.mealName)
-  }
+    const parsed = interpretMeal(text);
+    if (!parsed) {
+      return;
+    }
+    setError(null);
+    setMeal(parsed);
+    setName(parsed.mealName);
+  };
 
   const changeQuantity = (id: string, value: string) => {
-    setMeal(prev => (prev ? setComponentQuantity(prev, id, parseNumber(value)) : prev))
-  }
+    setMeal(prev => (prev ? setComponentQuantity(prev, id, parseNumber(value)) : prev));
+  };
 
   const chooseOption = (id: string, optionId: string) => {
-    setMeal(prev => (prev ? resolveComponentOption(prev, id, optionId) : prev))
-  }
+    setMeal(prev => (prev ? resolveComponentOption(prev, id, optionId) : prev));
+  };
 
   const dropOne = (id: string) => {
-    setMeal(prev => (prev ? dropComponent(prev, id) : prev))
-  }
+    setMeal(prev => (prev ? dropComponent(prev, id) : prev));
+  };
 
   // Agrega un alimento elegido en la búsqueda (catálogo, receta, personalizado,
   // USDA o externo). Si el alimento está en la tabla local se usa su id; si no
   // (USDA, externos), se construye un FoodBase con su `per100` para que la
   // cantidad se pueda seguir editando después.
   const pickFood = (result: FoodSearchResult, grams: number) => {
-    setError(null)
+    setError(null);
     setMeal(prev => {
-      const base = prev ?? emptyMeal(text.trim())
-      if (getFood(result.id)) { return addFoodComponent(base, result.id, grams) }
+      const base = prev ?? emptyMeal(text.trim());
+      if (getFood(result.id)) {
+        return addFoodComponent(base, result.id, grams);
+      }
       const food: FoodBase = {
         id: result.id,
         label: result.label,
@@ -212,62 +260,77 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
         state: result.state as FoodState | undefined,
         extras: result.extras,
         source: result.source,
-      }
-      return addFoodBaseComponent(base, food, grams)
-    })
-    setName(prev => (prev.trim() ? prev : (text.trim() || result.label)))
-  }
+      };
+      return addFoodBaseComponent(base, food, grams);
+    });
+    setName(prev => (prev.trim() ? prev : text.trim() || result.label));
+  };
 
   const submit = () => {
-    if (!meal) { return }
-    const ingredients = ingredientsOf(meal)
-    if (ingredients.length === 0 && !meal._unrecognizedFood) { return }
+    if (!meal) {
+      return;
+    }
+    const ingredients = ingredientsOf(meal);
+    if (ingredients.length === 0 && !meal._unrecognizedFood) {
+      return;
+    }
     onSave({
       name: name.trim() || meal.mealName,
       mealLabel: mealLabel.trim() || 'Comida',
       ingredients,
       totals: meal.totals,
       _unrecognizedFood: meal._unrecognizedFood,
-    })
-  }
+    });
+  };
 
-  const dish = meal ? meal.components.find(c => c.type === 'dish') ?? null : null
-  const dishChildren = dish ? dish.children ?? [] : []
-  const composition = meal ? (dish ? meal.components.filter(c => c.type !== 'dish') : meal.components) : []
-  const blocked = meal?.needsConfirmation === true
+  const dish = meal ? (meal.components.find(c => c.type === 'dish') ?? null) : null;
+  const dishChildren = dish ? (dish.children ?? []) : [];
+  const composition = meal
+    ? dish
+      ? meal.components.filter(c => c.type !== 'dish')
+      : meal.components
+    : [];
+  const blocked = meal?.needsConfirmation === true;
 
   return (
     <div className="space-y-4" data-testid="dish-composer">
       {/* Campo principal: ¿Qué vas a comer? */}
       <div className="space-y-2">
-        <label htmlFor="dish-text" className="font-headline-sm text-title-md text-on-surface">
+        <label
+          htmlFor="dish-text"
+          className="block font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant"
+        >
           ¿Qué vas a comer?
         </label>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            id="dish-text"
-            value={text}
-            onChange={e => setText(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); runInterpret() } }}
-            placeholder="fideos con boloñesa, pastel de papa con queso, 200 g de pollo…"
-            aria-label="Qué vas a comer"
-            className="flex-1 min-w-0 min-h-[56px] bg-surface border border-outline-variant rounded-xl px-4 font-body-md text-base text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/40 transition-colors"
-          />
-          <AltheaButton
-            variant="primary"
-            size="lg"
-            className="min-h-[56px] sm:w-auto"
-            icon="auto_awesome"
-            onClick={runInterpret}
-            disabled={!text.trim()}
-          >
-            Interpretar
-          </AltheaButton>
-        </div>
+        <input
+          id="dish-text"
+          value={text}
+          onChange={e => setText(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              runInterpret();
+            }
+          }}
+          placeholder="fideos con boloñesa, 200 g de pollo…"
+          aria-label="Qué vas a comer"
+          className="w-full min-w-0 min-h-[52px] bg-surface border border-outline-variant rounded-xl px-4 text-base text-on-surface placeholder:text-on-surface-variant/60 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 transition"
+        />
+        <AltheaButton
+          variant="primary"
+          size="lg"
+          fullWidth
+          className="min-h-[48px]"
+          icon="auto_awesome"
+          onClick={runInterpret}
+          disabled={!text.trim()}
+        >
+          Interpretar
+        </AltheaButton>
         {error && (
           <div
             role="alert"
-            className="font-body-sm text-xs bg-secondary/10 border border-secondary/30 rounded-lg p-3 text-on-surface"
+            className="rounded-xl border border-error/30 bg-error/10 p-3 text-sm text-on-surface"
           >
             {error}
           </div>
@@ -282,7 +345,10 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
       {meal && (flattenComponents(meal.components).length > 0 || meal._unrecognizedFood) && (
         <div className="althea-level-3 p-4 space-y-4" data-testid="dish-review">
           <div className="space-y-1">
-            <label htmlFor="dish-name" className="text-aux">
+            <label
+              htmlFor="dish-name"
+              className="block font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant"
+            >
               Nombre de la comida
             </label>
             <input
@@ -305,7 +371,14 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
               <SectionTitle hint="composición del plato">Plato principal</SectionTitle>
               <ul className="space-y-2">
                 {dishChildren.map(c => (
-                  <ComponentRow key={c.id} c={c} ambiguities={meal.ambiguities} onQuantity={changeQuantity} onOption={chooseOption} onDrop={dropOne} />
+                  <ComponentRow
+                    key={c.id}
+                    c={c}
+                    ambiguities={meal.ambiguities}
+                    onQuantity={changeQuantity}
+                    onOption={chooseOption}
+                    onDrop={dropOne}
+                  />
                 ))}
               </ul>
             </div>
@@ -313,10 +386,19 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
 
           {composition.length > 0 && (
             <div className="space-y-2">
-              <SectionTitle>{dishChildren.length > 0 ? 'Composición' : 'Ingredientes'}</SectionTitle>
+              <SectionTitle>
+                {dishChildren.length > 0 ? 'Composición' : 'Ingredientes'}
+              </SectionTitle>
               <ul className="space-y-2">
                 {composition.map(c => (
-                  <ComponentRow key={c.id} c={c} ambiguities={meal.ambiguities} onQuantity={changeQuantity} onOption={chooseOption} onDrop={dropOne} />
+                  <ComponentRow
+                    key={c.id}
+                    c={c}
+                    ambiguities={meal.ambiguities}
+                    onQuantity={changeQuantity}
+                    onOption={chooseOption}
+                    onDrop={dropOne}
+                  />
                 ))}
               </ul>
             </div>
@@ -333,13 +415,23 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
           )}
 
           {/* Total de la comida */}
-          <div className="rounded-xl border border-primary/30 bg-primary/8 p-3 overflow-hidden">
-            <div className="text-aux mb-1">Total de la comida</div>
+          <div className="rounded-xl border border-primary/30 bg-primary/10 p-3 overflow-hidden">
+            <div className="mb-1.5 font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant">
+              Total de la comida
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2" data-testid="dish-totals">
-              <div data-testid="dish-total-calories"><TotalCell label="Calorías" value={meal.totals.calories} unit="kcal" /></div>
-              <div data-testid="dish-total-protein"><TotalCell label="Proteínas" value={meal.totals.proteins} unit="g" /></div>
-              <div data-testid="dish-total-carbs"><TotalCell label="Carbohidratos" value={meal.totals.carbs} unit="g" /></div>
-              <div data-testid="dish-total-fat"><TotalCell label="Grasas" value={meal.totals.fats} unit="g" /></div>
+              <div data-testid="dish-total-calories">
+                <TotalCell label="Calorías" value={meal.totals.calories} unit="kcal" />
+              </div>
+              <div data-testid="dish-total-protein">
+                <TotalCell label="Proteínas" value={meal.totals.proteins} unit="g" />
+              </div>
+              <div data-testid="dish-total-carbs">
+                <TotalCell label="Carbohidratos" value={meal.totals.carbs} unit="g" />
+              </div>
+              <div data-testid="dish-total-fat">
+                <TotalCell label="Grasas" value={meal.totals.fats} unit="g" />
+              </div>
             </div>
           </div>
 
@@ -355,14 +447,19 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
             >
               <div className="font-body-sm text-sm font-medium">Alimento no reconocido</div>
               <div className="font-body-sm text-[10px] text-on-surface-variant mt-1">
-                No pudimos identificar "{meal._unrecognizedFood}" en nuestro catálogo. Los macros mostrados son una estimación genérica. Para mejores resultados, intentá especificar los ingredientes o seleccionar una opción similar.
+                No pudimos identificar "{meal._unrecognizedFood}" en nuestro catálogo. Los macros
+                mostrados son una estimación genérica. Para mejores resultados, intentá especificar
+                los ingredientes o seleccionar una opción similar.
               </div>
             </div>
           )}
 
           {/* Etiqueta libre de la comida */}
           <div className="space-y-2">
-            <label htmlFor="meal-label" className="text-aux">
+            <label
+              htmlFor="meal-label"
+              className="block font-label-caps text-[11px] font-semibold uppercase tracking-[0.08em] text-on-surface-variant"
+            >
               Nombre de la comida del día
             </label>
             <input
@@ -388,7 +485,13 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2">
-            <AltheaButton variant="secondary" size="lg" fullWidth className="min-h-[52px]" onClick={onCancel}>
+            <AltheaButton
+              variant="secondary"
+              size="lg"
+              fullWidth
+              className="min-h-[52px]"
+              onClick={onCancel}
+            >
               {isEditing ? 'Cancelar' : 'Editar'}
             </AltheaButton>
             <AltheaButton
@@ -408,7 +511,7 @@ export function DishComposer({ onSave, onCancel, initial, initialText, initialMe
         </div>
       )}
     </div>
-  )
+  );
 }
 
-export default DishComposer
+export default DishComposer;
