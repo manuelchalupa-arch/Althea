@@ -252,6 +252,8 @@ function Layout() {
                 // al entrar, sin recargar a mano. Si ya hay datos locales, el
                 // restore corre en segundo plano y no demora la entrada.
                 let restoreFirst = false;
+                // true cuando la app ya quedo usable con datos locales (fondo).
+                let released = false;
                 try {
                   const { shouldWipeOnAccountSwitch, rememberAccountUid } =
                     await import('@/services/storage/accountWipe');
@@ -312,7 +314,16 @@ function Layout() {
                     return;
                   }
                   restoringUids.add(u.uid);
-                  if (alive) {
+                  // Con datos locales la entrada NO espera el restore: entra ya y
+                  // la restauracion corre en segundo plano (los reintentos ya
+                  // corren en visibilitychange/online). Sin locales (dispositivo
+                  // nuevo o tras wipe de cambio de cuenta) si se bloquea: el
+                  // perfil tiene que bajar antes del gate de onboarding.
+                  if (alive && !restoreFirst) {
+                    released = true;
+                    setAuthChecked(true);
+                  }
+                  if (alive && restoreFirst) {
                     setAppRecovery('restoring');
                   }
                   try {
@@ -323,6 +334,8 @@ function Layout() {
                       return;
                     }
                     const localData = !(await localUserDataEmpty().catch(() => true));
+                    // Una vez liberada con locales, un fallo posterior no vuelve a bloquear.
+                    const canUse = released || localData;
                     // Origen Netlify: subir todo lo local, verificar contra el
                     // servidor y recién entonces mover a pages.dev. Si falla,
                     // no redirige: la app sigue funcionando en Netlify.
@@ -330,9 +343,6 @@ function Layout() {
                       const { isNetlifyOrigin, migrateOriginToPages } =
                         await import('@/services/firebase/originMigration');
                       if (isNetlifyOrigin()) {
-                        if (alive) {
-                          setAppRecovery('restoring');
-                        }
                         await migrateOriginToPages(u.uid);
                         if (!alive) {
                           return;
@@ -347,13 +357,17 @@ function Layout() {
                         setAuthChecked(true);
                       }
                     } else if (status === 'offline') {
-                      setAppRecovery(localData ? 'offline-with-local-data' : 'recovery-required');
-                      if (alive && localData) {
+                      setAppRecovery(canUse ? 'offline-with-local-data' : 'recovery-required');
+                      if (alive && canUse) {
                         setAuthChecked(true);
                       }
                     } else {
-                      // incomplete/failed: NO liberar gate, NO perfil vac?o, NO onboarding, NO borrar
-                      setAppRecovery('recovery-required');
+                      // incomplete/failed: sin locales NO liberar gate (NO
+                      // onboarding, NO borrar); con locales no se bloquea.
+                      setAppRecovery(canUse ? 'offline-with-local-data' : 'recovery-required');
+                      if (alive && canUse) {
+                        setAuthChecked(true);
+                      }
                     }
                     if (alive) {
                       setGateTick(t => t + 1);
@@ -362,8 +376,15 @@ function Layout() {
                     restoringUids.delete(u.uid);
                   }
                 } catch (e) {
-                  // NO .catch(()=>{}); no liberar gate en fallo
-                  if (alive) {
+                  // NO .catch(()=>{}); sin locales no se libera el gate en fallo.
+                  // Tambien libera el coordinador: un fallo aqui no puede dejar
+                  // al uid "en restauracion" para siempre.
+                  restoringUids.delete(u.uid);
+                  // !released && !restoreFirst: excepcion previa a liberar con
+                  // locales ya verificados (localUserDataEmpty=false) -> entra.
+                  if (alive && !released && !restoreFirst) {
+                    setAuthChecked(true);
+                  } else if (alive && !released) {
                     setAppRecovery('recovery-required');
                   }
                 }
