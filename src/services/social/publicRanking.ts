@@ -17,6 +17,8 @@ import {
   where,
 } from 'firebase/firestore';
 import { displayNameOf, initialsOf } from './groups';
+import { loadRankingEligibility } from './rankingEligibility';
+import { clampStreakDays, isTopReserved, positionForAbove } from './rankingPolicy';
 
 export const PUBLIC_RANKING = 'publicRanking';
 export const PUBLIC_RANKING_LIMIT = 50;
@@ -27,6 +29,14 @@ export interface PublicRankingRow {
   name: string;
   initials: string;
   progressIndex: number;
+  /** Los documentos viejos sin el campo cuentan como no elegibles. */
+  eligible: boolean;
+  streakDays?: number;
+}
+
+export interface PublicRankingPublishStats {
+  eligible: boolean;
+  streakDays: number;
 }
 
 export interface PublicRankingResult {
@@ -59,11 +69,17 @@ export function parsePublicRow(data: Record<string, unknown>): PublicRankingRow 
   }
   const name = typeof data.name === 'string' ? data.name.trim() : '';
   const initials = typeof data.initials === 'string' ? data.initials.trim() : '';
+  const streakDays =
+    typeof data.streakDays === 'number' && Number.isFinite(data.streakDays)
+      ? clampStreakDays(data.streakDays)
+      : undefined;
   return {
     uid,
     name: name ? name.slice(0, 80) : 'Atleta',
     initials: initials ? initials.slice(0, 3) : 'AL',
     progressIndex: ip,
+    eligible: data.eligible === true,
+    ...(streakDays !== undefined ? { streakDays } : {}),
   };
 }
 
@@ -79,18 +95,30 @@ export function positionFor(countAbove: number): number {
   return Math.max(0, Math.floor(countAbove)) + 1;
 }
 
-export async function publishPublicRanking(ip: number): Promise<void> {
+export async function publishPublicRanking(
+  ip: number,
+  stats?: PublicRankingPublishStats
+): Promise<void> {
   const user = currentUser();
   if (!user) {
     throw new Error('Iniciá sesión para publicar tu ranking.');
   }
   const name = displayNameOf(user);
+  const resolved =
+    stats ??
+    (await loadRankingEligibility()
+      .then(result => ({ eligible: result.eligible, streakDays: result.streakDays }))
+      .catch(() => undefined));
+  const extra = resolved
+    ? { eligible: resolved.eligible === true, streakDays: clampStreakDays(resolved.streakDays) }
+    : {};
   await setDoc(doc(firestore(), PUBLIC_RANKING, user.uid), {
     uid: user.uid,
     name,
     initials: initialsOf(name),
     progressIndex: clampIp(ip),
     updatedAt: new Date().toISOString(),
+    ...extra,
   });
 }
 
@@ -157,6 +185,7 @@ export async function loadPublicRanking(myIp: number | null): Promise<PublicRank
     const snapshot = await getDocs(
       query(
         collection(firestore(), PUBLIC_RANKING),
+        where('eligible', '==', true),
         orderBy('progressIndex', 'desc'),
         limit(PUBLIC_RANKING_LIMIT)
       )
@@ -164,18 +193,30 @@ export async function loadPublicRanking(myIp: number | null): Promise<PublicRank
     const rows = sortPublicRows(
       snapshot.docs
         .map(item => parsePublicRow(item.data() as Record<string, unknown>))
-        .filter((row): row is PublicRankingRow => row !== null)
+        .filter((row): row is PublicRankingRow => row !== null && row.eligible)
     );
     let myPosition: number | null = null;
     let total = rows.length;
     if (myIp !== null && Number.isFinite(myIp)) {
+      const local = await loadRankingEligibility().catch(() => null);
+      const canRank = local?.eligible === true;
       const [above, all] = await Promise.all([
-        getCountFromServer(
-          query(collection(firestore(), PUBLIC_RANKING), where('progressIndex', '>', clampIp(myIp)))
-        ),
+        canRank
+          ? getCountFromServer(
+              query(
+                collection(firestore(), PUBLIC_RANKING),
+                where('eligible', '==', true),
+                where('progressIndex', '>', clampIp(myIp))
+              )
+            )
+          : Promise.resolve(null),
         getCountFromServer(collection(firestore(), PUBLIC_RANKING)),
       ]);
-      myPosition = positionFor(above.data().count);
+      // Un usuario no elegible no tiene puesto en el ranking.
+      myPosition =
+        above !== null
+          ? positionForAbove(above.data().count, isTopReserved(all.data().count))
+          : null;
       total = all.data().count;
     }
     const result: PublicRankingResult = {

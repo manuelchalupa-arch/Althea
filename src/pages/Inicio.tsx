@@ -10,6 +10,7 @@ import { AltheaDatePicker } from '@/components/althea/AltheaDatePicker';
 import BrandIcon from '@/components/brand/BrandIcon';
 import { gymExpiry, readGymPayment, saveGymPayment } from '@/components/gym/GymPaymentCard';
 import { Racha } from '@/components/home/Racha';
+import { RankingCard } from '@/components/home/RankingCard';
 import ScienceTip from '@/components/home/ScienceTip';
 import { BottleConfigEditor } from '@/components/recovery/BottleConfigEditor';
 import { WaterBottle } from '@/components/recovery/WaterBottle';
@@ -1178,6 +1179,14 @@ export default function Inicio() {
               className="border border-outline-variant/40 rounded-2xl p-4 sm:p-5 min-w-0 shadow-al-sm bg-surface-container"
             >
               <Racha />
+            </div>
+
+            {/* Ranking general — tarjeta propia; nunca muestra el total de participantes. */}
+            <div
+              data-testid="inicio-ranking-card"
+              className="border border-outline-variant/40 rounded-2xl p-4 sm:p-5 min-w-0 shadow-al-sm bg-surface-container"
+            >
+              <RankingCard />
             </div>
           </div>
 
