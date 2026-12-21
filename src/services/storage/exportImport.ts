@@ -151,7 +151,7 @@ const EXPORT_TABLES_V5 = [
 
 // Tablas agregadas después de v5 sin romper copias anteriores: pueden faltar
 // en respaldos viejos y, si están declaradas, se validan igual que las demás.
-const EXPORT_OPTIONAL_TABLES = ['streakRestMarks'] as const;
+const EXPORT_OPTIONAL_TABLES = ['streakRestMarks', 'recipeConfig'] as const;
 
 export interface ExportMetadata {
   version: number;
@@ -203,6 +203,7 @@ export interface ImportPreview {
     syncQueue: number;
     syncDeletes: number;
     streakRestMarks: number;
+    recipeConfig: number;
     userProfile: boolean;
     routinesNew: number;
     routinesUpdated: number;
@@ -282,6 +283,7 @@ export interface ImportResult {
     syncQueue: number;
     syncDeletes: number;
     streakRestMarks: number;
+    recipeConfig: number;
   };
   errors: string[];
   conflicts: ConflictInfo[];
@@ -364,6 +366,7 @@ export interface ExportData {
   syncQueue?: any[];
   syncDeletes?: any[];
   streakRestMarks?: StreakRestMark[];
+  recipeConfig?: Array<{ key: string; value: unknown; updatedAt: string }>;
 }
 
 async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
@@ -430,6 +433,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     syncQueue,
     syncDeletes,
     streakRestMarks,
+    recipeConfig,
   ] = await Promise.all([
     db.routineDays.toArray(),
     db.routineExercises.toArray(),
@@ -486,6 +490,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     db.syncQueue.toArray(),
     db.syncDeletes.toArray(),
     db.streakRestMarks.toArray(),
+    db.recipeConfig.toArray(),
   ]);
 
   return {
@@ -546,6 +551,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     syncQueue,
     syncDeletes,
     streakRestMarks,
+    recipeConfig,
   };
 }
 
@@ -717,6 +723,7 @@ function migrateExportData(data: any, fromVersion: number): ExportData {
     'syncDeletes',
     'routineStoreMeta',
     'streakRestMarks',
+    'recipeConfig',
   ];
   for (const table of additiveTables) {
     if (!Array.isArray(migrated[table])) {
@@ -1202,6 +1209,12 @@ async function detectConflicts(
       records: importedData.streakRestMarks ?? [],
       key: 'id',
     },
+    {
+      name: 'recipeConfig',
+      table: db.recipeConfig,
+      records: importedData.recipeConfig ?? [],
+      key: 'key',
+    },
   ] as const;
 
   const conflicts: ConflictInfo[] = [];
@@ -1344,6 +1357,7 @@ async function applyImport(
       syncQueue: 0,
       syncDeletes: 0,
       streakRestMarks: 0,
+      recipeConfig: 0,
     },
     errors: [],
     conflicts,
@@ -1748,6 +1762,13 @@ async function applyImport(
       key: 'id',
       countKey: 'streakRestMarks',
       name: 'streakRestMarks',
+    },
+    {
+      table: db.recipeConfig as any,
+      data: data.recipeConfig ?? [],
+      key: 'key',
+      countKey: 'recipeConfig',
+      name: 'recipeConfig',
     },
   ];
 
@@ -2229,6 +2250,12 @@ async function verifyImport(importedData: ExportData): Promise<VerificationResul
         records: importedData.streakRestMarks ?? [],
         key: 'id',
       },
+      {
+        name: 'Planes del recetario',
+        table: db.recipeConfig,
+        records: importedData.recipeConfig ?? [],
+        key: 'key',
+      },
       // syncDeletes se verifica por su identidad lógica (tabla + docId), no por el id autonumérico.
     ];
     const countResults = await Promise.all(
@@ -2337,6 +2364,7 @@ export async function generateImportPreview(file: File): Promise<ImportPreview> 
         syncQueue: 0,
         syncDeletes: 0,
         streakRestMarks: 0,
+        recipeConfig: 0,
         userProfile: false,
         routinesNew: 0,
         routinesUpdated: 0,
@@ -2390,6 +2418,7 @@ export async function generateImportPreview(file: File): Promise<ImportPreview> 
     syncQueue: (migrated.syncQueue ?? []).length,
     syncDeletes: (migrated.syncDeletes ?? []).length,
     streakRestMarks: (migrated.streakRestMarks ?? []).length,
+    recipeConfig: (migrated.recipeConfig ?? []).length,
     userProfile: migrated.userProfile.length > 0,
     routinesNew: migrated.routines.filter(r => !existingIds.has(r.id)).length,
     routinesUpdated: migrated.routines.filter(r => existingIds.has(r.id)).length,

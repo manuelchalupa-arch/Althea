@@ -439,13 +439,16 @@ describe('Respaldo/restauración verificable (Etapa 2)', () => {
     const exported = JSON.parse(await (await exportJSON()).text());
     exported.metadata.version = 4;
     delete exported.routineStoreMeta;
-    // streakRestMarks es aditiva de v5: una copia v4 no la incluye.
+    // streakRestMarks y recipeConfig son aditivas de v5: una copia v4 no las incluye.
     delete exported.streakRestMarks;
+    delete exported.recipeConfig;
     exported.metadata.tables = exported.metadata.tables.filter(
-      (table: string) => table !== 'routineStoreMeta' && table !== 'streakRestMarks'
+      (table: string) =>
+        table !== 'routineStoreMeta' && table !== 'streakRestMarks' && table !== 'recipeConfig'
     );
     delete exported.metadata.recordCounts.routineStoreMeta;
     delete exported.metadata.recordCounts.streakRestMarks;
+    delete exported.metadata.recordCounts.recipeConfig;
     const file = new File([JSON.stringify(exported)], 'backup-v4.json', {
       type: 'application/json',
     });

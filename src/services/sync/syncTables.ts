@@ -56,6 +56,7 @@ export const SYNC_TABLES = [
   'cfMarks',
   'activitySessions',
   'streakRestMarks',
+  'recipeConfig',
 ] as const;
 
 export type SyncTable = (typeof SYNC_TABLES)[number];
@@ -119,6 +120,8 @@ export function idFieldFor(table: string): string {
       return 'observationId';
     case 'sessionOverrides':
       return 'date';
+    case 'recipeConfig':
+      return 'key';
     default:
       return 'id';
   }

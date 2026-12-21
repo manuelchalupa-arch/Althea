@@ -262,12 +262,18 @@ export async function saveWeeklyPlan(plan: WeeklyPlan): Promise<void> {
       value: existing.value,
       updatedAt: new Date().toISOString(),
     });
+    import('@/services/sync/opQueue')
+      .then(({ enqueueForCurrentUser }) => enqueueForCurrentUser('recipeConfig', archiveKey))
+      .catch(() => {});
   }
   await db.recipeConfig.put({
     key,
     value: plan,
     updatedAt: plan.createdAt,
   });
+  import('@/services/sync/opQueue')
+    .then(({ enqueueForCurrentUser }) => enqueueForCurrentUser('recipeConfig', key))
+    .catch(() => {});
 }
 
 // ── Generación ───────────────────────────────────────────────────────────────
