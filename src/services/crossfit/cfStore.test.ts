@@ -21,8 +21,8 @@ describe('cfStore — módulo CrossFit', () => {
     await db.open();
   });
 
-  it('abre en v34 con las tablas CrossFit, la caché social, los snapshots de cuenta y el recetario semanal', () => {
-    expect(db.verno).toBe(34);
+  it('abre en v35 con las tablas CrossFit, la caché social, los snapshots de cuenta, el recetario semanal y las marcas de descanso', () => {
+    expect(db.verno).toBe(35);
     for (const t of [
       'cfWods',
       'cfSchedule',
@@ -35,6 +35,7 @@ describe('cfStore — módulo CrossFit', () => {
       'recipeFeedback',
       'weeklyShoppingList',
       'recipeConfig',
+      'streakRestMarks',
     ]) {
       expect(
         db.tables.some(x => x.name === t),

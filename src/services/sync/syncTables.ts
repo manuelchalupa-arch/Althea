@@ -55,6 +55,7 @@ export const SYNC_TABLES = [
   'cfResults',
   'cfMarks',
   'activitySessions',
+  'streakRestMarks',
 ] as const;
 
 export type SyncTable = (typeof SYNC_TABLES)[number];
@@ -99,6 +100,7 @@ const APPEND_ONLY = new Set([
   'cfResults',
   'cfMarks',
   'activitySessions',
+  'streakRestMarks',
 ]);
 
 export function idFieldFor(table: string): string {
@@ -148,7 +150,7 @@ export const RESOURCE_REGISTRY: SyncResource[] = [
       : 'personal') as ResourceClass,
     requiresUid: true,
     appendOnly: APPEND_ONLY.has(t as string),
-    deletions: 'sync' as const,
+    deletions: (t === 'streakRestMarks' ? 'none' : 'sync') as 'sync' | 'none',
     restore: true,
     idField: idFieldFor(t as string),
   })),

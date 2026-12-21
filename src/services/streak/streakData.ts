@@ -1,13 +1,16 @@
 /**
- * Datos de la racha individual: perfil, ciclo activo, días entrenados y
- * pausas declaradas. Todo local (Dexie); la racha nunca consulta la red.
+ * Datos de la racha individual: perfil, ciclo activo, días entrenados,
+ * pausas declaradas y marcas "Hoy descanso". Todo local (Dexie); la racha
+ * nunca consulta la red.
  */
 import { resolveDisplayCycle } from '@/services/planning/displayCycle';
 import { db } from '@/services/storage/db';
 import { loadTrainedDates } from '@/services/training/programDays';
-import { getTrainingDayForDate } from '@/utils/cycle';
-import { dayKeyOffset, isDateKey, todayKey } from '@/utils/dates';
-import { computeStreak, type StreakDay, type StreakState } from './streak';
+import type { UserProfile } from '@/types';
+import { getTrainingDayForDate, type CycleConfig } from '@/utils/cycle';
+import { dayKeyOffset, isDateKey, todayKey, weekStartKey } from '@/utils/dates';
+import { computeStreak, computeStreakV2, type StreakDay, type StreakState } from './streak';
+import { isStreakV2Enabled } from './streakFeature';
 
 /** La racha se reconstruye como máximo con este historial. */
 export const STREAK_HISTORY_DAYS = 400;
@@ -16,6 +19,25 @@ export interface StreakPause {
   start: string;
   end: string;
   createdAt: string;
+}
+
+export interface StreakRestMark {
+  id: string;
+  date: string;
+  markedAt: string;
+  /** Cancelar = completar canceledAt; la fila nunca se borra. */
+  canceledAt?: string | null;
+}
+
+export interface StreakRestQuota {
+  weekStart: string;
+  limit: number;
+  used: number;
+  todayMarked: boolean;
+  todayTrained: boolean;
+  todayPlannedRest: boolean;
+  todayPaused: boolean;
+  canMarkToday: boolean;
 }
 
 export type StreakView =
@@ -28,6 +50,8 @@ export type StreakView =
       pausedUntil: string | null;
       /** Próxima pausa ya declarada, si empieza después de hoy. */
       nextPause: StreakPause | null;
+      /** v2: cupo semanal y estado de la marca "Hoy descanso". */
+      restQuota?: StreakRestQuota;
     };
 
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,24 +147,63 @@ export async function cancelPause(createdAt: string): Promise<void> {
   await db.userProfile.update('me', { streakPauses: next });
 }
 
-export async function loadStreak(): Promise<StreakView> {
-  const today = todayKey();
-  const profile = (await db.userProfile.get('me').catch(() => null)) ?? null;
-  if (!profile) {
-    return { kind: 'no-routine' };
-  }
-  const cycle = await resolveDisplayCycle(profile);
-  const hasPlan = cycle.weekMap.some(day => day !== null);
-  if (!hasPlan) {
-    return { kind: 'no-routine' };
-  }
+interface StreakContext {
+  today: string;
+  cycle: CycleConfig;
+  days: StreakDay[];
+  pauses: StreakPause[];
+  activeMarkDates: Set<string>;
+  weekRestQuota: Record<string, number>;
+  trainedToday: boolean;
+}
 
+/**
+ * R por semana (lunes–domingo): cantidad de días que la rutina vigente marca
+ * como descanso, contando la semana completa y solo desde `cycle.startDate`.
+ */
+function buildWeekRestQuota(cycle: CycleConfig, start: string, today: string) {
+  const quotas: Record<string, number> = {};
+  const lastWeek = weekStartKey(today);
+  for (let week = weekStartKey(start); week <= lastWeek; week = dayKeyOffset(week, 7)) {
+    let count = 0;
+    for (let i = 0; i < 7; i += 1) {
+      const date = dayKeyOffset(week, i);
+      if (date < cycle.startDate) {
+        continue;
+      }
+      if (getTrainingDayForDate(date, cycle).isRest) {
+        count += 1;
+      }
+    }
+    quotas[week] = count;
+  }
+  return quotas;
+}
+
+async function buildContext(
+  profile: UserProfile,
+  today: string,
+  cycle: CycleConfig
+): Promise<StreakContext> {
   const start = dayKeyOffset(today, -(STREAK_HISTORY_DAYS - 1));
-  const [trainedDates, pauses] = await Promise.all([
+  const [trainedDates, rawMarks, pauses] = await Promise.all([
     loadTrainedDates(start),
+    db.streakRestMarks.toArray().catch(() => [] as StreakRestMark[]),
     Promise.resolve(normalizePauses(profile.streakPauses)),
   ]);
 
+  const activeMarkDates = new Set<string>();
+  for (const mark of rawMarks) {
+    if (!mark || mark.canceledAt) {
+      continue;
+    }
+    const date = String(mark.date ?? mark.id ?? '');
+    if (isDateKey(date)) {
+      activeMarkDates.add(date);
+    }
+  }
+
+  const weekRestQuota = buildWeekRestQuota(cycle, start, today);
   const days: StreakDay[] = [];
   for (let offset = 0; offset < STREAK_HISTORY_DAYS; offset += 1) {
     const date = dayKeyOffset(start, offset);
@@ -152,17 +215,167 @@ export async function loadStreak(): Promise<StreakView> {
       plannedRest: Boolean(plan?.isRest),
       trained: trainedDates.has(date),
       paused: pauses.some(pause => pauseCovers(pause, date)),
+      restMarked: activeMarkDates.has(date),
     });
   }
 
-  const activePause = pauses.find(pause => pauseCovers(pause, today)) ?? null;
-  const nextPause = pauses.find(pause => pause.start > today) ?? null;
+  return {
+    today,
+    cycle,
+    days,
+    pauses,
+    activeMarkDates,
+    weekRestQuota,
+    trainedToday: trainedDates.has(today),
+  };
+}
+
+function buildRestQuota(context: StreakContext, state: StreakState): StreakRestQuota {
+  const todayPlan =
+    context.today < context.cycle.startDate
+      ? null
+      : getTrainingDayForDate(context.today, context.cycle);
+  const todayPaused = context.pauses.some(pause => pauseCovers(pause, context.today));
+  const todayMarked = context.activeMarkDates.has(context.today);
+  const todayPlannedRest = Boolean(todayPlan?.isRest);
+  const limit = state.restLimitThisWeek ?? context.weekRestQuota[weekStartKey(context.today)] ?? 0;
+  const used = state.restUsedThisWeek ?? 0;
+  const canMarkToday =
+    !todayPaused && !context.trainedToday && !todayPlannedRest && !todayMarked && used < limit;
+  return {
+    weekStart: weekStartKey(context.today),
+    limit,
+    used,
+    todayMarked,
+    todayTrained: context.trainedToday,
+    todayPlannedRest,
+    todayPaused,
+    canMarkToday,
+  };
+}
+
+async function loadActiveContext(): Promise<
+  { kind: 'no-routine' } | { kind: 'ok'; context: StreakContext; profile: UserProfile }
+> {
+  const today = todayKey();
+  const profile = (await db.userProfile.get('me').catch(() => null)) ?? null;
+  if (!profile) {
+    return { kind: 'no-routine' };
+  }
+  const cycle = await resolveDisplayCycle(profile);
+  const hasPlan = cycle.weekMap.some(day => day !== null);
+  if (!hasPlan) {
+    return { kind: 'no-routine' };
+  }
+  const context = await buildContext(profile, today, cycle);
+  return { kind: 'ok', context, profile };
+}
+
+export type StreakEligibilitySnapshot =
+  | { kind: 'no-routine' }
+  | {
+      kind: 'ok';
+      today: string;
+      days: StreakDay[];
+      weekRestQuota: Record<string, number>;
+    };
+
+/** Días y cuota de la racha para el análisis de elegibilidad del ranking. */
+export async function loadStreakEligibilitySnapshot(): Promise<StreakEligibilitySnapshot> {
+  const loaded = await loadActiveContext();
+  if (loaded.kind !== 'ok') {
+    return { kind: 'no-routine' };
+  }
+  const { context } = loaded;
+  return {
+    kind: 'ok',
+    today: context.today,
+    days: context.days,
+    weekRestQuota: context.weekRestQuota,
+  };
+}
+
+function enqueueMarkSync(id: string): void {
+  import('@/services/sync/opQueue')
+    .then(({ enqueueForCurrentUser }) => enqueueForCurrentUser('streakRestMarks', id))
+    .catch(() => {});
+}
+
+/**
+ * Marca hoy como descanso (solo el día de hoy). Valida la cuota semanal en
+ * datos además de deshabilitar el botón en la UI. Nunca borra filas.
+ */
+export async function markRestToday(): Promise<void> {
+  const loaded = await loadActiveContext();
+  if (loaded.kind !== 'ok') {
+    throw new Error('No hay una rutina activa.');
+  }
+  const { context } = loaded;
+  const state = computeStreakV2(context.days, context.today, {
+    weekRestQuota: context.weekRestQuota,
+  });
+  const quota = buildRestQuota(context, state);
+  if (quota.todayMarked) {
+    return;
+  }
+  if (quota.todayPaused) {
+    throw new Error('La racha está en pausa hoy.');
+  }
+  if (quota.todayTrained) {
+    throw new Error('Hoy ya registraste un entrenamiento.');
+  }
+  if (quota.todayPlannedRest) {
+    throw new Error('Hoy ya es un día de descanso de tu rutina.');
+  }
+  if (quota.used >= quota.limit) {
+    throw new Error(`Ya usaste tus ${quota.limit} descansos de esta semana.`);
+  }
+
+  const today = context.today;
+  const existing = await db.streakRestMarks.get(today).catch(() => undefined);
+  const row: StreakRestMark = {
+    id: today,
+    date: today,
+    markedAt: new Date().toISOString(),
+    // Si se había cancelado hoy mismo, se reactiva limpiando el estado.
+    ...(existing ? { canceledAt: null } : {}),
+  };
+  await db.streakRestMarks.put(row);
+  enqueueMarkSync(today);
+}
+
+/** Cancela la marca de descanso de hoy completando canceledAt (no borra). */
+export async function cancelRestToday(): Promise<void> {
+  const today = todayKey();
+  const existing = await db.streakRestMarks.get(today).catch(() => undefined);
+  if (!existing || existing.canceledAt) {
+    return;
+  }
+  await db.streakRestMarks.put({ ...existing, canceledAt: new Date().toISOString() });
+  enqueueMarkSync(today);
+}
+
+export async function loadStreak(): Promise<StreakView> {
+  const loaded = await loadActiveContext();
+  if (loaded.kind !== 'ok') {
+    return { kind: 'no-routine' };
+  }
+  const { context } = loaded;
+  const today = context.today;
+  const v2 = isStreakV2Enabled();
+  const state = v2
+    ? computeStreakV2(context.days, today, { weekRestQuota: context.weekRestQuota })
+    : computeStreak(context.days, today);
+
+  const activePause = context.pauses.find(pause => pauseCovers(pause, today)) ?? null;
+  const nextPause = context.pauses.find(pause => pause.start > today) ?? null;
 
   return {
     kind: 'active',
-    state: computeStreak(days, today),
-    pauses,
+    state,
+    pauses: context.pauses,
     pausedUntil: activePause?.end ?? null,
     nextPause,
+    ...(v2 ? { restQuota: buildRestQuota(context, state) } : {}),
   };
 }

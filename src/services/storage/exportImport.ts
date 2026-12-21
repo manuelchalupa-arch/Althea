@@ -2,6 +2,7 @@ import type { ChatConversation, ChatMessage } from '@/services/ai/chatHistory';
 import type { DecisionRecord } from '@/services/ai/decisionLogger';
 import type { ExerciseKnowledgeEntry } from '@/services/ai/exerciseKnowledge';
 import type { KnowledgeDocument } from '@/services/ai/knowledgeBase';
+import type { StreakRestMark } from '@/services/streak/streakData';
 import type { CustomExercise } from '@/services/training/customExercises';
 import type {
   ExerciseObservation,
@@ -148,6 +149,10 @@ const EXPORT_TABLES_V5 = [
   'routineStoreMeta',
 ] as const;
 
+// Tablas agregadas después de v5 sin romper copias anteriores: pueden faltar
+// en respaldos viejos y, si están declaradas, se validan igual que las demás.
+const EXPORT_OPTIONAL_TABLES = ['streakRestMarks'] as const;
+
 export interface ExportMetadata {
   version: number;
   appVersion: string;
@@ -197,6 +202,7 @@ export interface ImportPreview {
     cfTimerState: number;
     syncQueue: number;
     syncDeletes: number;
+    streakRestMarks: number;
     userProfile: boolean;
     routinesNew: number;
     routinesUpdated: number;
@@ -275,6 +281,7 @@ export interface ImportResult {
     cfTimerState: number;
     syncQueue: number;
     syncDeletes: number;
+    streakRestMarks: number;
   };
   errors: string[];
   conflicts: ConflictInfo[];
@@ -356,6 +363,7 @@ export interface ExportData {
   cfTimerState?: any[];
   syncQueue?: any[];
   syncDeletes?: any[];
+  streakRestMarks?: StreakRestMark[];
 }
 
 async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
@@ -421,6 +429,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     cfTimerState,
     syncQueue,
     syncDeletes,
+    streakRestMarks,
   ] = await Promise.all([
     db.routineDays.toArray(),
     db.routineExercises.toArray(),
@@ -476,6 +485,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     db.cfTimerState.toArray(),
     db.syncQueue.toArray(),
     db.syncDeletes.toArray(),
+    db.streakRestMarks.toArray(),
   ]);
 
   return {
@@ -535,6 +545,7 @@ async function collectAllData(): Promise<Omit<ExportData, 'metadata'>> {
     cfTimerState,
     syncQueue,
     syncDeletes,
+    streakRestMarks,
   };
 }
 
@@ -705,6 +716,7 @@ function migrateExportData(data: any, fromVersion: number): ExportData {
     'syncQueue',
     'syncDeletes',
     'routineStoreMeta',
+    'streakRestMarks',
   ];
   for (const table of additiveTables) {
     if (!Array.isArray(migrated[table])) {
@@ -755,7 +767,8 @@ function validateExportData(data: any): { valid: boolean; errors: string[] } {
   if (formatVersion >= 4 && formatVersion <= EXPORT_FORMAT_VERSION) {
     const expectedTables: readonly string[] =
       formatVersion === 4 ? EXPORT_TABLES_V4 : EXPORT_TABLES_V5;
-    const expectedSet = new Set(expectedTables);
+    const optionalTables: readonly string[] = formatVersion === 5 ? EXPORT_OPTIONAL_TABLES : [];
+    const expectedSet = new Set([...expectedTables, ...optionalTables]);
     const actualTables = Object.keys(data).filter(key => key !== 'metadata');
     const declaredTables = metadata?.tables;
     const recordCounts = metadata?.recordCounts;
@@ -792,6 +805,29 @@ function validateExportData(data: any): { valid: boolean; errors: string[] } {
       errors.push('El respaldo no contiene los conteos de registros.');
     } else {
       for (const table of expectedTables) {
+        if (!Array.isArray(data[table])) {
+          errors.push(`El respaldo está incompleto o dañado: ${table} no es una lista válida.`);
+          continue;
+        }
+        const expectedCount = recordCounts[table];
+        if (
+          !Number.isInteger(expectedCount) ||
+          expectedCount < 0 ||
+          expectedCount !== data[table].length
+        ) {
+          errors.push(`El conteo del respaldo no coincide en ${table}.`);
+        }
+      }
+      // Tablas aditivas opcionales (p. ej. streakRestMarks): si el respaldo las
+      // trae, se validan igual; si es una copia anterior sin ellas, es válida.
+      for (const table of optionalTables) {
+        const present =
+          Object.prototype.hasOwnProperty.call(recordCounts, table) ||
+          data[table] !== undefined ||
+          (Array.isArray(declaredTables) && declaredTables.includes(table));
+        if (!present) {
+          continue;
+        }
         if (!Array.isArray(data[table])) {
           errors.push(`El respaldo está incompleto o dañado: ${table} no es una lista válida.`);
           continue;
@@ -1160,6 +1196,12 @@ async function detectConflicts(
       records: importedData.syncDeletes ?? [],
       key: 'id',
     },
+    {
+      name: 'streakRestMarks',
+      table: db.streakRestMarks,
+      records: importedData.streakRestMarks ?? [],
+      key: 'id',
+    },
   ] as const;
 
   const conflicts: ConflictInfo[] = [];
@@ -1301,6 +1343,7 @@ async function applyImport(
       cfTimerState: 0,
       syncQueue: 0,
       syncDeletes: 0,
+      streakRestMarks: 0,
     },
     errors: [],
     conflicts,
@@ -1698,6 +1741,13 @@ async function applyImport(
       key: 'id',
       countKey: 'syncDeletes',
       name: 'syncDeletes',
+    },
+    {
+      table: db.streakRestMarks as any,
+      data: data.streakRestMarks ?? [],
+      key: 'id',
+      countKey: 'streakRestMarks',
+      name: 'streakRestMarks',
     },
   ];
 
@@ -2173,6 +2223,12 @@ async function verifyImport(importedData: ExportData): Promise<VerificationResul
         records: importedData.syncQueue ?? [],
         key: 'id',
       },
+      {
+        name: 'Marcas de descanso',
+        table: db.streakRestMarks,
+        records: importedData.streakRestMarks ?? [],
+        key: 'id',
+      },
       // syncDeletes se verifica por su identidad lógica (tabla + docId), no por el id autonumérico.
     ];
     const countResults = await Promise.all(
@@ -2280,6 +2336,7 @@ export async function generateImportPreview(file: File): Promise<ImportPreview> 
         cfTimerState: 0,
         syncQueue: 0,
         syncDeletes: 0,
+        streakRestMarks: 0,
         userProfile: false,
         routinesNew: 0,
         routinesUpdated: 0,
@@ -2332,6 +2389,7 @@ export async function generateImportPreview(file: File): Promise<ImportPreview> 
     cfTimerState: (migrated.cfTimerState ?? []).length,
     syncQueue: (migrated.syncQueue ?? []).length,
     syncDeletes: (migrated.syncDeletes ?? []).length,
+    streakRestMarks: (migrated.streakRestMarks ?? []).length,
     userProfile: migrated.userProfile.length > 0,
     routinesNew: migrated.routines.filter(r => !existingIds.has(r.id)).length,
     routinesUpdated: migrated.routines.filter(r => existingIds.has(r.id)).length,

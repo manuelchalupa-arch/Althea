@@ -16,9 +16,12 @@ import { db } from '@/services/storage/db';
 import { MAX_CHIPS, VALID_DAYS_PER_CHIP, type StreakTodayStatus } from '@/services/streak/streak';
 import {
   cancelPause,
+  cancelRestToday,
   loadStreak,
+  markRestToday,
   pauseCovers,
   savePause,
+  type StreakRestQuota,
   type StreakView,
 } from '@/services/streak/streakData';
 import { SESSION_CHANGED_EVENT } from '@/services/training/sessionStore';
@@ -168,6 +171,171 @@ function PauseDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   );
 }
 
+function RestConfirmDialog({
+  quota,
+  onClose,
+  onConfirmed,
+}: {
+  quota: StreakRestQuota;
+  onClose: () => void;
+  onConfirmed: () => void;
+}) {
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const dialogRef = useDialogA11y<HTMLDivElement>(true, onClose, { lockScroll: true });
+
+  async function handleConfirm() {
+    setBusy(true);
+    setError('');
+    try {
+      await markRestToday();
+      onConfirmed();
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'No se pudo marcar el descanso.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const remaining = Math.max(0, quota.limit - quota.used - 1);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+      role="presentation"
+      onClick={event => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Marcar hoy como descanso"
+        className="bg-surface rounded-2xl border border-outline-variant/50 p-4 w-full max-w-sm"
+      >
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <p className="font-headline text-lg text-on-surface">Hoy descanso</p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-surface-container"
+          >
+            ✕
+          </button>
+        </div>
+        <p className="text-[12px] text-on-surface-variant leading-snug mb-3">
+          ¿Marcar hoy como descanso? Usa 1 de tus {quota.limit} descansos de esta semana (te
+          quedarían {remaining}). Solo vale para hoy y no resta tu racha.
+        </p>
+        {error && (
+          <p role="alert" className="text-[12px] text-error mt-2">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2 mt-4">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 min-h-[44px] rounded-xl border border-outline-variant text-sm font-semibold text-on-surface-variant"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleConfirm()}
+            disabled={busy}
+            className="flex-1 min-h-[44px] rounded-xl bg-primary text-on-primary text-sm font-semibold disabled:opacity-60"
+          >
+            {busy ? 'Marcando…' : 'Sí, marcar descanso'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RestSection({
+  quota,
+  atRisk,
+  onMark,
+  onCancelMark,
+}: {
+  quota: StreakRestQuota;
+  atRisk: boolean;
+  onMark: () => void;
+  onCancelMark: () => void;
+}) {
+  const exhausted = quota.used >= quota.limit;
+  const quotaMessage =
+    quota.limit === 0
+      ? 'Tu rutina no tiene días de descanso esta semana.'
+      : `Ya usaste tus ${quota.limit} descansos de esta semana.`;
+
+  return (
+    <div className="border-t border-surface-bright pt-2 space-y-1.5">
+      <p className="text-[10px] text-on-surface-variant">
+        Descansos esta semana: {quota.used} de {quota.limit}
+      </p>
+
+      {atRisk && (
+        <p role="status" className="text-[11px] font-semibold text-tertiary leading-snug">
+          Racha en riesgo: la próxima falta sin ficha te resta días.
+        </p>
+      )}
+
+      {quota.todayMarked ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold text-primary">Hoy descanso marcado ✓</span>
+          <button
+            type="button"
+            onClick={onCancelMark}
+            className="min-h-[44px] text-[11px] font-semibold text-on-surface-variant underline"
+          >
+            Cancelar marca
+          </button>
+        </div>
+      ) : quota.todayTrained ? (
+        <p className="text-[10px] text-on-surface-variant">
+          Hoy ya entrenaste: no hace falta marcar descanso.
+        </p>
+      ) : quota.todayPaused ? (
+        <p className="text-[10px] text-on-surface-variant">Hoy en pausa: no se marca descanso.</p>
+      ) : quota.todayPlannedRest ? (
+        <p className="text-[10px] text-on-surface-variant">
+          Hoy ya es un día de descanso de tu rutina.
+        </p>
+      ) : quota.canMarkToday ? (
+        <button
+          type="button"
+          onClick={onMark}
+          className="min-h-[44px] text-[11px] font-semibold text-primary underline"
+        >
+          Hoy descanso
+        </button>
+      ) : exhausted ? (
+        <div className="space-y-0.5">
+          <button
+            type="button"
+            disabled
+            aria-describedby="rest-quota-exhausted"
+            className="min-h-[44px] text-[11px] font-semibold text-on-surface-variant underline disabled:opacity-60"
+          >
+            Hoy descanso
+          </button>
+          <p id="rest-quota-exhausted" className="text-[10px] text-on-surface-variant">
+            {quotaMessage}
+          </p>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function PercentileSection({
   optIn,
   percentile,
@@ -258,6 +426,7 @@ export function Racha() {
   const [view, setView] = useState<StreakView | null>(null);
   const [error, setError] = useState('');
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
   const [optIn, setOptIn] = useState<boolean | undefined>(undefined);
   const [profileReady, setProfileReady] = useState(false);
   const [progress, setProgress] = useState<ProgressIndexResult | null>(null);
@@ -339,6 +508,15 @@ export function Racha() {
       await reload();
     } catch {
       setError('No se pudo reanudar la racha.');
+    }
+  }
+
+  async function handleCancelRest() {
+    try {
+      await cancelRestToday();
+      await reload();
+    } catch {
+      setError('No se pudo cancelar la marca de descanso.');
     }
   }
 
@@ -463,6 +641,15 @@ export function Racha() {
               )}
             </div>
           </div>
+
+          {view.restQuota && (
+            <RestSection
+              quota={view.restQuota}
+              atRisk={view.state.atRisk === true}
+              onMark={() => setRestOpen(true)}
+              onCancelMark={() => void handleCancelRest()}
+            />
+          )}
         </div>
       )}
 
@@ -478,6 +665,14 @@ export function Racha() {
 
       {pauseOpen && (
         <PauseDialog onClose={() => setPauseOpen(false)} onSaved={() => void reload()} />
+      )}
+
+      {restOpen && view?.kind === 'active' && view.restQuota && (
+        <RestConfirmDialog
+          quota={view.restQuota}
+          onClose={() => setRestOpen(false)}
+          onConfirmed={() => void reload()}
+        />
       )}
     </div>
   );

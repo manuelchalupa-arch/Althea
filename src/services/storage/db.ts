@@ -12,6 +12,7 @@ import type {
 } from '@/services/crossfit/types';
 import type { CycleVersion } from '@/services/planning/cycleVersions';
 import type { SocialRankingSnapshot } from '@/services/social/types';
+import type { StreakRestMark } from '@/services/streak/streakData';
 import type { CustomExercise } from '@/services/training/customExercises';
 import type {
   ExerciseObservation,
@@ -235,6 +236,9 @@ export class TrainDB extends Dexie {
   recipeFeedback!: Table<Record<string, unknown>, string>;
   weeklyShoppingList!: Table<Record<string, unknown>, string>;
   recipeConfig!: Table<{ key: string; value: unknown; updatedAt: string }, string>;
+  // v35: marcas "Hoy descanso" de la racha v2. Solo aditivo; nunca se borran:
+  // cancelar completa canceledAt.
+  streakRestMarks!: Table<StreakRestMark>;
   constructor() {
     super('trainPWA');
     this.version(1).stores({
@@ -462,6 +466,11 @@ export class TrainDB extends Dexie {
     // v34: marco de fechas y configuración del recetario. Solo aditivo.
     this.version(34).stores({
       recipeConfig: 'key, value, updatedAt', // startDay, endDay, activeRecipes, etc.
+    });
+    // v35: marcas de descanso de la racha v2. Solo aditivo; ninguna tabla
+    // existente cambia y no hay .upgrade que transforme datos.
+    this.version(35).stores({
+      streakRestMarks: 'id, date',
     });
   }
 }

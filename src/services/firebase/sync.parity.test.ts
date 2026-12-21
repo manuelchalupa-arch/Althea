@@ -245,6 +245,11 @@ async function seedNetlifyOriginData() {
     addedAt: `${today}T13:00:00.000Z`,
   } as never);
   await db.customFoods.put(customFood as never);
+  await db.streakRestMarks.put({
+    id: '2026-12-09',
+    date: '2026-12-09',
+    markedAt: '2026-12-09T09:00:00.000Z',
+  });
 }
 
 beforeEach(async () => {
@@ -272,6 +277,7 @@ describe('021 — paridad y migración sin pérdida', () => {
     expect(fakeStore.has(`users/${UID}/nutritionDiary/nd1`)).toBe(true);
     expect(fakeStore.has(`users/${UID}/customFoods/cf-1`)).toBe(true);
     expect(fakeStore.has(`users/${UID}/userProfile/me`)).toBe(true);
+    expect(fakeStore.has(`users/${UID}/streakRestMarks/2026-12-09`)).toBe(true);
     const routinesRemote = fakeStore.get(`users/${UID}/meta/routines`) as {
       list: Array<{ id: string; name: string }>;
       activeId: string;
@@ -314,6 +320,11 @@ describe('021 — paridad y migración sin pérdida', () => {
     expect((await db.hydrationBottles.get('bottle-1'))?.capacityMl).toBe(900);
     expect((await db.nutritionDiary.get('nd1'))?.macros.proteins).toBe(31);
     expect((await db.customFoods.get('cf-1'))?.per100.calories).toBe(120);
+    expect(await db.streakRestMarks.get('2026-12-09')).toMatchObject({
+      id: '2026-12-09',
+      date: '2026-12-09',
+      markedAt: '2026-12-09T09:00:00.000Z',
+    });
     expect((await db.userProfile.get('me'))?.displayName).toBe('Nico');
     const restoredRoutine = (await db.routineStore.get('r1')) as
       | {

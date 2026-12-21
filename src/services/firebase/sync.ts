@@ -67,6 +67,7 @@ const ADD_ONLY = new Set([
   'cfResults',
   'cfMarks',
   'activitySessions',
+  'streakRestMarks',
 ]);
 
 export interface SyncConflict {
