@@ -1,6 +1,6 @@
 # Report: Ingreso máximo (030)
 
-**Fecha**: 2026-12-21 · **Estado**: implementado, verificado, pendiente de commit/push
+**Fecha**: 2026-12-21 · **Estado**: commiteado `3571e49`, CI `50901404216` success, desplegado y verificado en `altheafit.pages.dev`
 
 ## Resumen
 

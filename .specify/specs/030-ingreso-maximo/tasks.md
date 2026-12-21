@@ -8,4 +8,4 @@
 - [x] T004 (M9) Effect en `Layout` (`src/App.tsx`): skip del splash a los 600 ms de liberarse el gate, con cleanup.
 - [x] T005 Verificación: `tsc --noEmit` ✓, lint 0 warnings ✓, `test:ci` 270/2.217 ✓, `build` ✓, `check:release` ✓.
 - [x] T006 Re-medición Playwright: splash móvil 3.567→**1.466 ms** local / **2.259 ms** 4G; desktop caliente contenido 818 ms (nota de sesión en report); e2e splash en verde.
-- [ ] T007 Report + commit con impacto/rollback/riesgo + push + CI + deploy automático + verificación en producción.
+- [x] T007 Report + commit con impacto/rollback/riesgo + push + CI + deploy automático + verificación en producción (`curl`: HTML sin googleapis ni vendor-firebase, 5 modulepreloads, sw.js con mp4+20 woff2 / 172 entradas, woff2 hasheado con `immutable`, vídeo 200). Commit `3571e49`, CI run `50901404216` success.
