@@ -109,6 +109,7 @@ import { createCustomFood, updateCustomFood } from '@/services/storage/customFoo
 import { db } from '@/services/storage/db';
 import { processQueue } from '@/services/sync/engine';
 import { pendingOps, type RemoteAdapter } from '@/services/sync/opQueue';
+import { SYNC_TABLES } from '@/services/sync/syncTables';
 import { todayKey } from '@/utils/dates';
 import { SCHEMA_VERSION, verifyBackupComplete } from './backupManifest';
 import { bootstrapUserBackup } from './bootstrapUserBackup';
@@ -386,6 +387,56 @@ describe('021 — paridad y migración sin pérdida', () => {
     };
     expect(manifest.schemaVersion).toBe(SCHEMA_VERSION);
     expect(manifest.status).toBe('complete');
+  });
+
+  it('un manifiesto complete con menos tablas que SYNC_TABLES vuelve a respaldar', async () => {
+    const oldTotal = SYNC_TABLES.length - 1;
+    fakeStore.set(`users/${UID}/meta/backupManifest`, {
+      uid: UID,
+      generation: 'old',
+      schemaVersion: SCHEMA_VERSION,
+      status: 'complete',
+      startedAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      completedTables: oldTotal,
+      totalTables: oldTotal,
+      dirty: false,
+    });
+
+    const boot = await bootstrapUserBackup(UID);
+    expect(boot.ok, boot.reason).toBe(true);
+
+    const manifest = fakeStore.get(`users/${UID}/meta/backupManifest`) as {
+      generation: string;
+      totalTables: number;
+      status: string;
+    };
+    expect(manifest.generation).not.toBe('old');
+    expect(manifest.totalTables).toBe(SYNC_TABLES.length);
+    expect(manifest.status).toBe('complete');
+    expect((await verifyBackupComplete(UID)).complete).toBe(true);
+  });
+
+  it('un manifiesto complete al día no re-corre el respaldo', async () => {
+    fakeStore.set(`users/${UID}/meta/backupManifest`, {
+      uid: UID,
+      generation: 'same',
+      schemaVersion: SCHEMA_VERSION,
+      status: 'complete',
+      startedAt: '2026-12-01T10:00:00.000Z',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+      completedTables: SYNC_TABLES.length,
+      totalTables: SYNC_TABLES.length,
+      dirty: false,
+    });
+
+    const boot = await bootstrapUserBackup(UID);
+    expect(boot.ok).toBe(true);
+
+    const manifest = fakeStore.get(`users/${UID}/meta/backupManifest`) as {
+      generation: string;
+    };
+    expect(manifest.generation).toBe('same');
   });
 
   it('los defaults de botellas (fecha fija) no pisan una configuración remota real', async () => {

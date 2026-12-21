@@ -32,7 +32,10 @@ export async function bootstrapUserBackup(uid: string): Promise<{ ok: boolean; r
     !existing ||
     existing.status !== 'complete' ||
     existing.schemaVersion !== SCHEMA_VERSION ||
-    existing.dirty === true;
+    existing.dirty === true ||
+    // SYNC_TABLES creció (p. ej. 026): un manifiesto 'complete' viejo no cubre
+    // las tablas nuevas y verifyBackupComplete quedaría en remoto N-1/N.
+    existing.totalTables !== SYNC_TABLES.length;
   if (!needsBootstrap) {
     return { ok: true };
   }
