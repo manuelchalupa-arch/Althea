@@ -16,7 +16,7 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/*.png', 'icons/*.svg', 'assets/icons/**/*.png'],
       manifest: false,
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,mp4}'],
         // Las cuatro figuras del atlas muscular SÍ se pre-cachean: son los
         // recursos de `src/assets/muscle-atlas/` que el mapa de Progreso
         // renderiza para M/F (ver atlasFigure.ts). Suman ~1.4 MB y hacen que

@@ -18,7 +18,9 @@ installDynamicImportRecovery(window);
 // Arranque en paralelo (spec 029 · M2/M3): dispara la cadena de Firebase y el
 // chunk de Inicio mientras el gate renderiza. App.tsx importa los mismos
 // módulos (mismo specifier → dedupe ESM); fire-and-forget, sin cambios de
-// semántica del gate.
+// semántica del gate. (Spec 030 probó además modulepreload de HTML para
+// adelantar la descarga: medido, el gate es restore-bound y no de red — sin
+// ganancia —, se descartó.)
 import('@/services/firebase/config').catch(() => {});
 import('@/pages/Inicio').catch(() => {});
 // Migración legacy -> modelo oficial (una vez, idempotente, sin borrar datos).

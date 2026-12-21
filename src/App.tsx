@@ -176,6 +176,19 @@ function Layout() {
     return () => window.clearTimeout(id);
   }, [appRecovery]);
 
+  // M9 (spec 030): el splash es decorativo — en cuanto la app tiene pantalla
+  // real (gate liberado) se retira tras un suelo de 600 ms de marca. El video
+  // completo solo se ve si la app tarda más que él. No toca auth ni datos.
+  useEffect(() => {
+    if (!authChecked || appRecovery === 'restoring' || appRecovery === 'recovery-required') {
+      return;
+    }
+    const id = window.setTimeout(() => {
+      window.dispatchEvent(new Event(SPLASH_SKIP_EVENT));
+    }, 600);
+    return () => window.clearTimeout(id);
+  }, [authChecked, appRecovery]);
+
   // Initialize Firebase config at top level
   useEffect(() => {
     let alive = true;
