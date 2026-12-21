@@ -6,6 +6,7 @@ import App from './App';
 import './index.css';
 import './styles/althea-brand.css';
 import './styles/althea-components.css';
+import './styles/althea-fonts.css';
 import './styles/althea-mobile-stitch.css';
 import './styles/althea-tokens.css';
 
@@ -14,6 +15,12 @@ import './styles/althea-tokens.css';
 // La marca vive en sessionStorage y evita bucles si el recurso sigue fallando.
 installDynamicImportRecovery(window);
 
+// Arranque en paralelo (spec 029 · M2/M3): dispara la cadena de Firebase y el
+// chunk de Inicio mientras el gate renderiza. App.tsx importa los mismos
+// módulos (mismo specifier → dedupe ESM); fire-and-forget, sin cambios de
+// semántica del gate.
+import('@/services/firebase/config').catch(() => {});
+import('@/pages/Inicio').catch(() => {});
 // Migración legacy -> modelo oficial (una vez, idempotente, sin borrar datos).
 import('@/services/training/migrate')
   .then(async ({ migrateLegacyTrainingData, wasMigratedV5 }) => {
