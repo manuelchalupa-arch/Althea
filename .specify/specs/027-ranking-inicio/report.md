@@ -1,6 +1,6 @@
 # Informe de fase — 027 Ranking general en Inicio (prompt SPEC 026)
 
-**Fecha**: 2026-12-21 · **Estado**: implementado y verificado localmente, sin commit/push/deploy.
+**Fecha**: 2026-12-21 · **Estado**: implementado, verificado, commiteado, pusheado y desplegado en producción (reglas + índice) el 2026-12-21.
 **Nota de numeración**: el repo ya tenía `.specify/specs/025-restore-segundo-plano`; esta fase usa `027-ranking-inicio` (el prompt la llama SPEC 026). La fase anterior quedó en `026-racha-v2` (prompt SPEC 025) con su propio informe.
 
 ## Archivos creados
@@ -56,9 +56,16 @@ No se tocaron `start_dev.bat` ni `vitestart.log` (preexistentes sin seguimiento)
 | `node scripts/verify-build-env.mjs production` | OK (aviso preexistente: sin VAPID key).                                                                                                 |
 | `node scripts/verify-build-env.mjs staging`    | OK (mismo aviso).                                                                                                                       |
 
+## Despliegue en producción (2026-12-21)
+
+- **Reglas** (`firestore.rules`): publicadas con `firebase-tools@15.37.0` (login del propietario) y de nuevo vía el workflow `deploy-firestore-production.yml` (run #3, success). Verificado contra la API de Firebaserules: el ruleset activo coincide byte a byte con el archivo local.
+- **Índice** (`firestore.indexes.json`): los dos índices compuestos de `publicRanking` (`eligible ASC + progressIndex ASC` y `eligible ASC + progressIndex DESC`) publicados y verificados contra Firestore Admin API. La dirección DESC cubre la consulta `orderBy progressIndex desc` y la ASC la consulta con desigualdad `progressIndex > IP`.
+- **Workflow automático**: secreto `FIREBASE_SERVICE_ACCOUNT_JSON` configurado (cuenta de servicio `github-firestore-deploy` con `firebaserules.admin`, `datastore.indexAdmin` y `serviceusage.serviceUsageConsumer`; clave JSON cifrada con sealed-box NaCl, sin material en el repo ni en el historial). Run #3 validó la suite completa de emuladores y desplegó reglas + índices de punta a punta.
+- **Impacto**: solo infraestructura; cero cambios de datos. **Rollback**: revertir los archivos y re-ejecutar el workflow publica la versión anterior; ningún dato de usuario se toca.
+
 ## Lo que NO se verificó y riesgo residual
 
-- **Staging / producción / deploy / commit**: no autorizado ni ejecutado. No se desplegaron reglas ni índice; queda pendiente `firebase deploy --only firestore:rules,firestore:indexes` (o el flujo del proyecto) antes de publicar el cliente. Sin eso, las escrituras con campos nuevos y las consultas filtradas fallan en producción. Tampoco se corrió la prueba manual de la Parte 4 del prompt.
+- **Staging / producción / deploy / commit**: desplegado y verificado el 2026-12-21 (ver sección "Despliegue en producción"); el cliente y las specs están commiteados y pusheados. Sigue sin probarse el flujo autenticado real en producción ni la prueba manual de la Parte 4 del prompt.
 - **Umbral real de 100 participantes**: la reserva y el desbloqueo se probaron con mocks/tests unitarios (0, 20, 42, 99, 100, 150), no con datos reales ni con 100 cuentas reales en staging.
 - **Elegibilidad autodeclarada (riesgo conocido)**: la elegibilidad, la IP y la racha se calculan en el dispositivo; alguien con acceso al cliente/reloj podría manipularlas. No hay validación del lado del servidor/Cloud Functions; el `progressIndex` ya era autodeclarado. Aceptable con pocos usuarios, a revisar al crecer.
 - **Inclusión no opt-in**: publicar en `publicRanking` sigue ocurriendo siempre que exista IP (en `Racha` y en `Social`), sin consentimiento explícito. Se reportó y no se modificó según el pedido.
