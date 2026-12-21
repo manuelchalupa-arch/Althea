@@ -7,6 +7,14 @@
         { "fieldPath": "eligible", "order": "ASCENDING" },
         { "fieldPath": "progressIndex", "order": "ASCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "publicRanking",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "eligible", "order": "ASCENDING" },
+        { "fieldPath": "progressIndex", "order": "DESCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []

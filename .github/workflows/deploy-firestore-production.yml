@@ -1,10 +1,10 @@
-name: Deploy Firestore production rules
+name: Deploy Firestore production rules and indexes
 
 on:
   workflow_dispatch:
     inputs:
       confirm_production:
-        description: 'Escribí DEPLOY-FIRESTORE-RULES para publicar únicamente las reglas de Firestore'
+        description: 'Escribí DEPLOY-FIRESTORE-RULES para publicar las reglas y el índice de Firestore'
         required: true
         type: choice
         options:
@@ -92,9 +92,11 @@ jobs:
           test -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" || { echo "::error::Google ADC no quedó configurado."; exit 1; }
           test -s "$GOOGLE_APPLICATION_CREDENTIALS" || { echo "::error::No se encontró el archivo temporal de credenciales."; exit 1; }
 
-      - name: Deploy ONLY Firestore security rules to production
+      - name: Deploy Firestore security rules and indexes to production
+        # --non-interactive sin --force: si el proyecto tiene índices compuestos
+        # que no están en firestore.indexes.json, el CLI FALLA sin borrarlos.
         run: >-
           npx --ignore-scripts --yes firebase-tools@15.37.0 deploy
-          --only firestore:rules
+          --only firestore:rules,firestore:indexes
           --project althea-4b1d0
           --non-interactive
