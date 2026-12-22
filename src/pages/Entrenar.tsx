@@ -3038,10 +3038,12 @@ export default function Entrenar() {
 
   // Crear ejercicio propio desde la sesión: va a la biblioteca (y a la
   // compartida vía createCustomExercise) y se agrega EXTRA a la sesión.
-  const createCustomForSession = async (
-    draft: { name: string; equipment: string; muscles: string[]; description: string },
-    opts?: { confirmDuplicate?: boolean }
-  ) => {
+  const createCustomForSession = async (draft: {
+    name: string;
+    equipment: string;
+    muscles: string[];
+    description: string;
+  }) => {
     if (!session) {
       return;
     }
@@ -3065,20 +3067,17 @@ export default function Entrenar() {
     const secs = draft.muscles.slice(1);
     const secPct = secs.length > 0 ? Math.floor(30 / secs.length) : 0;
     const { createCustomExercise } = await import('@/services/training/customExercises');
-    const created = await createCustomExercise(
-      {
-        name: draft.name,
-        description: draft.description,
-        bodyPart: bodyByMuscle[primary] || 'core',
-        muscle: primary,
-        secondaryMuscles: secs,
-        primaryPct: 100 - secPct * secs.length,
-        secondaryPcts: secs.map(() => secPct),
-        category: 'strength',
-        equipment: draft.equipment,
-      },
-      opts
-    );
+    const created = await createCustomExercise({
+      name: draft.name,
+      description: draft.description,
+      bodyPart: bodyByMuscle[primary] || 'core',
+      muscle: primary,
+      secondaryMuscles: secs,
+      primaryPct: 100 - secPct * secs.length,
+      secondaryPcts: secs.map(() => secPct),
+      category: 'strength',
+      equipment: draft.equipment,
+    });
     const { addExtraExercise, logEvent } = await import('@/services/training/sessionStore');
     const methodDef = methodIdRef.current ? getMethod(methodIdRef.current)?.defaults : undefined;
     const exSets = methodDef?.setsPerExercise ?? 3;

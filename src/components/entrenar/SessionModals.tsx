@@ -2,7 +2,6 @@ import BrandIcon from '@/components/brand/BrandIcon';
 import { CUSTOM_FORM_EQUIPMENT, CUSTOM_FORM_MUSCLES } from '@/data/traditionalCatalog';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import * as Gym from '@/services/exerciseGym';
-import { DuplicateExerciseError } from '@/services/training/exerciseDuplicates';
 import { displayEquipment } from '@/utils/exerciseLabels';
 import { displayMuscle } from '@/utils/muscleMap';
 import { useEffect, useState } from 'react';
@@ -653,10 +652,12 @@ export function AddExtraModal({
   comment: string;
   setComment: (v: string) => void;
   onAdd: (ex: Gym.Exercise) => void;
-  onCreate?: (
-    draft: { name: string; equipment: string; muscles: string[]; description: string },
-    opts?: { confirmDuplicate?: boolean }
-  ) => Promise<void>;
+  onCreate?: (draft: {
+    name: string;
+    equipment: string;
+    muscles: string[];
+    description: string;
+  }) => Promise<void>;
 }) {
   const [mode, setMode] = useState<'pick' | 'create'>('pick');
   const [cName, setCName] = useState('');
@@ -664,7 +665,6 @@ export function AddExtraModal({
   const [cMuscles, setCMuscles] = useState<string[]>([]);
   const [cDesc, setCDesc] = useState('');
   const [cErr, setCErr] = useState('');
-  const [cDup, setCDup] = useState('');
   const [saving, setSaving] = useState(false);
   useEffect(() => {
     if (show) {
@@ -673,7 +673,6 @@ export function AddExtraModal({
       setCMuscles([]);
       setCDesc('');
       setCErr('');
-      setCDup('');
     }
   }, [show]);
   const dialogRef = useDialogA11y<HTMLDivElement>(show, onClose);
@@ -683,7 +682,7 @@ export function AddExtraModal({
   const toggleMuscle = (m: string) => {
     setCMuscles(prev => (prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]));
   };
-  const submitCreate = async (confirmed = false) => {
+  const submitCreate = async () => {
     if (!onCreate) {
       return;
     }
@@ -695,29 +694,23 @@ export function AddExtraModal({
       setCErr('Elegí al menos un grupo muscular.');
       return;
     }
-    if (!cDesc.trim()) {
-      setCErr('Ingresá una descripción del ejercicio.');
-      return;
-    }
     setCErr('');
-    setCDup('');
     setSaving(true);
     try {
-      await onCreate(
-        { name: cName.trim(), equipment: cEquipment, muscles: cMuscles, description: cDesc.trim() },
-        { confirmDuplicate: confirmed }
-      );
+      await onCreate({
+        name: cName.trim(),
+        equipment: cEquipment,
+        muscles: cMuscles,
+        description: cDesc.trim(),
+      });
     } catch (e) {
-      // Coincidencias → aviso + doble confirmación; otros errores → mensaje.
-      if (e instanceof DuplicateExerciseError) {
-        setCDup(e.matches[0]?.reason || e.message);
-      } else {
-        setCErr(e instanceof Error ? e.message : 'No se pudo crear el ejercicio.');
-      }
+      setCErr(e instanceof Error ? e.message : 'No se pudo crear el ejercicio.');
       setSaving(false);
       return;
     }
     setSaving(false);
+    // Creado: el ejercicio queda en la sesión y el modal se cierra.
+    onClose();
   };
   // Portal a body: sin esto la nav móvil (z-50) queda encima de los botones del pie.
   return createPortal(
@@ -786,7 +779,7 @@ export function AddExtraModal({
             <textarea
               value={cDesc}
               onChange={e => setCDesc(e.target.value)}
-              placeholder="Breve descripción (obligatoria)"
+              placeholder="Breve descripción (opcional)"
               rows={2}
               maxLength={300}
               className="w-full bg-surface-container border border-outline-variant rounded p-2 font-body-md text-[15px] text-on-surface"
@@ -801,47 +794,21 @@ export function AddExtraModal({
               </span>
             </div>
             {cErr ? <p className="font-body-md text-[13px] text-error">{cErr}</p> : null}
-            {cDup ? (
-              <div
-                className="space-y-2 rounded border border-error/40 bg-error/10 p-2"
-                role="alert"
+            <div className="flex gap-2">
+              <button
+                onClick={() => submitCreate()}
+                disabled={saving}
+                className="flex-1 py-2.5 min-h-[44px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold disabled:opacity-60"
               >
-                <p className="font-body-md text-[13px] text-error">⚠ {cDup}</p>
-                <div className="flex gap-2">
-                  <button
-                    onClick={() => {
-                      setCDup('');
-                    }}
-                    className="flex-1 py-2.5 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
-                  >
-                    Volver
-                  </button>
-                  <button
-                    onClick={() => submitCreate(true)}
-                    disabled={saving}
-                    className="flex-1 py-2.5 min-h-[44px] rounded bg-error/20 border border-error/40 font-label-caps text-[10px] uppercase font-bold text-error disabled:opacity-60"
-                  >
-                    {saving ? 'Guardando…' : 'Sí, crear igual'}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => submitCreate()}
-                  disabled={saving}
-                  className="flex-1 py-2.5 min-h-[44px] rounded bg-primary text-on-primary font-label-caps text-[10px] uppercase font-bold disabled:opacity-60"
-                >
-                  {saving ? 'Guardando…' : 'Crear y agregar'}
-                </button>
-                <button
-                  onClick={() => setMode('pick')}
-                  className="flex-1 py-2.5 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
-                >
-                  Elegir existente
-                </button>
-              </div>
-            )}
+                {saving ? 'Guardando…' : 'Crear y agregar'}
+              </button>
+              <button
+                onClick={() => setMode('pick')}
+                className="flex-1 py-2.5 min-h-[44px] rounded bg-surface-container border border-outline-variant font-label-caps text-[10px] uppercase text-on-surface-variant"
+              >
+                Elegir existente
+              </button>
+            </div>
           </>
         ) : (
           <>

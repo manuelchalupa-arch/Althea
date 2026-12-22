@@ -6,11 +6,7 @@ import type { Exercise, MuscleShare } from '@/services/exerciseGym';
 import { db } from '@/services/storage/db';
 import type { MeasurementMode } from '@/types';
 import { normFold } from '@/utils/format';
-import {
-  DuplicateExerciseError,
-  findExerciseDuplicates,
-  type SaveOptions,
-} from './exerciseDuplicates';
+import { findExerciseDuplicates, type DuplicateMatch } from './exerciseDuplicates';
 
 export type CustomExercise = Exercise & {
   origin: 'USER_CREATED';
@@ -20,6 +16,9 @@ export type CustomExercise = Exercise & {
   createdAt: string;
   updatedAt: string;
 };
+
+/** Resultado de guardar: el ejercicio + las coincidencias detectadas (aviso). */
+export type CustomSaveResult = CustomExercise & { duplicates: DuplicateMatch[] };
 
 export interface CustomInput {
   name: string;
@@ -81,9 +80,6 @@ export function validateCustomInput(input: CustomInput): string[] {
   if (!input.name || !input.name.trim()) {
     errs.push('Nombre obligatorio');
   }
-  if (!input.description || !input.description.trim()) {
-    errs.push('Descripción obligatoria');
-  }
   if (!input.bodyPart) {
     errs.push('Parte obligatoria');
   }
@@ -103,14 +99,40 @@ export function validateCustomInput(input: CustomInput): string[] {
   if (input.secondaryMuscles.length !== input.secondaryPcts.length) {
     errs.push('Cada secundario necesita su porcentaje');
   }
-  const sum = all.reduce((a, b) => a + b, 0);
-  if (Math.abs(sum - 100) > 0.001) {
-    errs.push(`Los porcentajes deben sumar 100 (actual: ${Math.round(sum * 10) / 10})`);
-  }
+  // La suma no tiene que dar 100: se auto-ajusta al guardar (normalizePcts).
   if (input.primaryPct <= 0) {
     errs.push('El músculo principal debe tener activación mayor a 0');
   }
   return errs;
+}
+
+/**
+ * Auto-ajuste a 100%: reescala proporcionalmente y el principal absorbe el
+ * redondeo. Si todo está en 0, el principal queda con 100.
+ */
+export function normalizePcts(
+  primaryPct: number,
+  secondaryPcts: number[]
+): { primaryPct: number; secondaryPcts: number[] } {
+  const secs = secondaryPcts.map(p => (Number.isFinite(p) && p > 0 ? Math.round(p) : 0));
+  const raw = Number.isFinite(primaryPct) ? Math.max(0, Math.round(primaryPct)) : 0;
+  const sum = raw + secs.reduce((a, b) => a + b, 0);
+  if (sum <= 0) {
+    return { primaryPct: 100, secondaryPcts: secs.map(() => 0) };
+  }
+  const scaledSecs = secs.map(p => Math.round((p * 100) / sum));
+  let primary = 100 - scaledSecs.reduce((a, b) => a + b, 0);
+  if (primary < 1) {
+    // El principal no puede quedar en 0: recorta de los secundarios.
+    const need = 1 - primary;
+    for (let i = 0; i < scaledSecs.length && primary < 1; i++) {
+      const cut = Math.min(need, scaledSecs[i]);
+      scaledSecs[i] -= cut;
+      primary += cut;
+    }
+    primary = Math.max(1, primary);
+  }
+  return { primaryPct: primary, secondaryPcts: scaledSecs };
 }
 
 export function matchesCustomFilter(
@@ -133,19 +155,14 @@ export function matchesCustomFilter(
   return c.category === key;
 }
 
-export async function createCustomExercise(
-  input: CustomInput,
-  opts?: SaveOptions
-): Promise<CustomExercise> {
+export async function createCustomExercise(input: CustomInput): Promise<CustomSaveResult> {
   const errs = validateCustomInput(input);
   if (errs.length > 0) {
     throw new Error(errs.join(' · '));
   }
-  // Coincidencias → doble confirmación; sin coincidencias → guarda directo.
-  const matches = await findExerciseDuplicates(input);
-  if (matches.length > 0 && !opts?.confirmDuplicate) {
-    throw new DuplicateExerciseError(matches);
-  }
+  // Coincidencias: solo aviso — el guardado nunca se bloquea (fail-open).
+  const duplicates = await findExerciseDuplicates(input).catch(() => [] as DuplicateMatch[]);
+  const pcts = normalizePcts(input.primaryPct, input.secondaryPcts);
   const now = new Date().toISOString();
   const slug =
     normFold(input.name)
@@ -166,7 +183,7 @@ export async function createCustomExercise(
     gifUrl: input.gifUrl || '',
     imageDataUrl: input.imageDataUrl,
     origin: 'USER_CREATED',
-    muscleBreakdown: buildBreakdown(input),
+    muscleBreakdown: buildBreakdown({ ...input, ...pcts }),
     machine: input.machine?.trim() || undefined,
     // P1 aditivo: modalidad elegida (sin cambiar estructuras de sync; opcional).
     measurementModes: input.measurementMode ? [input.measurementMode] : undefined,
@@ -180,14 +197,13 @@ export async function createCustomExercise(
     const { ensureInShared } = await import('./sharedExercises');
     await ensureInShared(rec).catch(() => {});
   } catch {}
-  return rec;
+  return { ...rec, duplicates };
 }
 
 export async function updateCustomExercise(
   id: string,
-  patch: Partial<CustomInput>,
-  opts?: SaveOptions
-): Promise<CustomExercise> {
+  patch: Partial<CustomInput>
+): Promise<CustomSaveResult> {
   const prev = (await db.customExercises.get(id).catch(() => null)) as CustomExercise | null;
   if (!prev) {
     throw new Error('Ejercicio inexistente');
@@ -214,10 +230,8 @@ export async function updateCustomExercise(
   if (errs.length > 0) {
     throw new Error(errs.join(' · '));
   }
-  const matches = await findExerciseDuplicates(merged, id);
-  if (matches.length > 0 && !opts?.confirmDuplicate) {
-    throw new DuplicateExerciseError(matches);
-  }
+  const duplicates = await findExerciseDuplicates(merged, id).catch(() => [] as DuplicateMatch[]);
+  const pcts = normalizePcts(merged.primaryPct, merged.secondaryPcts);
   const nx: CustomExercise = {
     ...prev,
     name: merged.name.trim(),
@@ -230,13 +244,13 @@ export async function updateCustomExercise(
     machine: merged.machine?.trim() || undefined,
     imageDataUrl: merged.imageDataUrl,
     gifUrl: merged.gifUrl || '',
-    muscleBreakdown: buildBreakdown(merged),
+    muscleBreakdown: buildBreakdown({ ...merged, ...pcts }),
     measurementModes: merged.measurementMode ? [merged.measurementMode] : undefined,
     defaultMeasurementMode: merged.measurementMode,
     updatedAt: new Date().toISOString(),
   };
   await db.customExercises.put(nx as never);
-  return nx;
+  return { ...nx, duplicates };
 }
 
 export async function getCustomExercise(id: string): Promise<CustomExercise | null> {

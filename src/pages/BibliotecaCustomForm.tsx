@@ -9,7 +9,6 @@ import {
   type CustomInput,
 } from '@/services/training/customExercises';
 import {
-  DuplicateExerciseError,
   findExerciseDuplicates,
   type DuplicateMatch,
 } from '@/services/training/exerciseDuplicates';
@@ -69,12 +68,11 @@ export default function BibliotecaCustomForm({
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [dupe, setDupe] = useState<DuplicateMatch | null>(null);
-  const [dupConfirm, setDupConfirm] = useState<DuplicateMatch[] | null>(null);
   const dialogRef = useDialogA11y<HTMLDivElement>(true, onClose);
 
-  // Aviso en vivo de duplicado mientras el usuario completa el formulario.
+  // Aviso en vivo de coincidencias mientras el usuario completa el formulario
+  // (informativo: nunca frena el guardado).
   useEffect(() => {
-    setDupConfirm(null);
     let alive = true;
     const t = setTimeout(() => {
       if (!name.trim() || !muscle || !equip) {
@@ -138,23 +136,18 @@ export default function BibliotecaCustomForm({
       setStep('preview');
     }
   };
-  const onSave = async (confirmed = false) => {
+  const onSave = async () => {
     setSaving(true);
     try {
       if (initial) {
-        await updateCustomExercise(initial.id, collect(), { confirmDuplicate: confirmed });
+        await updateCustomExercise(initial.id, collect());
       } else {
-        await createCustomExercise(collect(), { confirmDuplicate: confirmed });
+        await createCustomExercise(collect());
       }
       onSaved();
     } catch (e: unknown) {
-      if (e instanceof DuplicateExerciseError) {
-        // Primera guardada con coincidencias → pedir doble confirmación.
-        setDupConfirm(e.matches);
-      } else {
-        setErrors([e instanceof Error ? e.message : 'No se pudo guardar']);
-        setStep('form');
-      }
+      setErrors([e instanceof Error ? e.message : 'No se pudo guardar']);
+      setStep('form');
     } finally {
       setSaving(false);
     }
@@ -230,7 +223,7 @@ export default function BibliotecaCustomForm({
                   />
                 </label>
                 <label className="block font-label-md text-[10px] font-semibold uppercase tracking-widest text-on-surface-variant">
-                  Descripción *
+                  Descripción (opcional)
                   <textarea
                     value={description}
                     onChange={e => setDescription(e.target.value)}
@@ -507,35 +500,6 @@ export default function BibliotecaCustomForm({
 
         {/* Parte superior del botón de guardado: errores + resumen compacto. */}
         <footer className="shrink-0 border-t border-outline-variant/60 bg-surface-container-low/95 px-4 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
-          {dupConfirm && (
-            <div
-              role="alert"
-              className="rounded border border-error/40 bg-error/10 px-2 py-1.5 space-y-1.5"
-            >
-              <p className="font-label-md text-[10px] font-semibold uppercase tracking-widest st-error-text">
-                ⚠ Coincide con{' '}
-                {dupConfirm.length > 1
-                  ? `${dupConfirm.length} ejercicios ya cargados`
-                  : 'un ejercicio ya cargado'}
-                : {dupConfirm.map(m => `“${m.name}”`).join(', ')}. ¿Guardar igual?
-              </p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setDupConfirm(null)}
-                  className="flex-1 py-2 min-h-[40px] rounded bg-surface border border-outline-variant font-label-caps text-[10px] uppercase tracking-widest text-on-surface-variant"
-                >
-                  Volver
-                </button>
-                <button
-                  onClick={() => void onSave(true)}
-                  disabled={saving}
-                  className="flex-1 py-2 min-h-[40px] rounded bg-error/20 border border-error/40 font-label-caps text-[10px] uppercase tracking-widest font-bold text-error disabled:opacity-60"
-                >
-                  {saving ? 'Guardando…' : 'Sí, guardar igual'}
-                </button>
-              </div>
-            </div>
-          )}
           {dupe && (
             <div
               role="status"

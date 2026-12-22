@@ -705,7 +705,8 @@ export default function RutinaPage() {
   };
 
   // Agrega un ejercicio desde el formulario simplificado. Reutiliza un custom
-  // existente con el mismo nombre (sin duplicar) o crea uno nuevo.
+  // existente con el MISMO nombre (sin duplicar) o crea uno nuevo; si el nuevo
+  // coincide con algo de la biblioteca, lo informa en `duplicate` (aviso, no freno).
   const addManualExercise = async (
     dayN: number,
     d: {
@@ -721,12 +722,12 @@ export default function RutinaPage() {
       /** P1 DURATION: duración objetivo por serie (segundos). */
       targetDurationSec?: number;
     }
-  ): Promise<boolean> => {
+  ): Promise<{ ok: boolean; duplicate?: string }> => {
     const { createCustomExercise, updateCustomExercise } =
       await import('@/services/training/customExercises');
-    const { DuplicateExerciseError } = await import('@/services/training/exerciseDuplicates');
     const mode: MeasurementMode = d.measurementMode ?? modeForName(d.name);
     let exId = '';
+    let duplicate: string | undefined;
     const customs = await db.customExercises.toArray().catch(() => []);
     const found = customs.find(c => !c.archived && normFold(c.name) === normFold(d.name));
     const pcts = d.secondary
@@ -734,41 +735,31 @@ export default function RutinaPage() {
       : { primaryPct: 100, secondaryPcts: [] as number[] };
     if (found) {
       // Reutilización: actualiza la atribución muscular a lo elegido ahora.
-      await updateCustomExercise(
-        found.id,
-        {
-          muscle: d.muscle,
-          secondaryMuscles: d.secondary ? [d.secondary] : [],
-          measurementMode: mode,
-          ...pcts,
-        },
-        { confirmDuplicate: true }
-      );
+      await updateCustomExercise(found.id, {
+        muscle: d.muscle,
+        secondaryMuscles: d.secondary ? [d.secondary] : [],
+        measurementMode: mode,
+        ...pcts,
+      });
       exId = found.id;
     } else {
-      try {
-        const c = await createCustomExercise({
-          name: d.name,
-          description: 'Creado desde la rutina simplificada',
-          bodyPart: SIMPLIFIED_BODY_PART[d.muscle] ?? 'core',
-          muscle: d.muscle,
-          secondaryMuscles: d.secondary ? [d.secondary] : [],
-          ...pcts,
-          category: 'strength',
-          equipment: 'other',
-          measurementMode: mode,
-        });
-        exId = c.id;
-      } catch (e) {
-        if (e instanceof DuplicateExerciseError) {
-          exId = e.matches[0]?.id ?? '';
-        } else {
-          throw e;
-        }
-      }
+      // Crea siempre lo pedido; si coincide con algo de la biblioteca, se avisa.
+      const c = await createCustomExercise({
+        name: d.name,
+        description: 'Creado desde la rutina simplificada',
+        bodyPart: SIMPLIFIED_BODY_PART[d.muscle] ?? 'core',
+        muscle: d.muscle,
+        secondaryMuscles: d.secondary ? [d.secondary] : [],
+        ...pcts,
+        category: 'strength',
+        equipment: 'other',
+        measurementMode: mode,
+      });
+      exId = c.id;
+      duplicate = c.duplicates[0]?.reason;
     }
     if (!exId) {
-      return false;
+      return { ok: false };
     }
     db.customExercises
       .toArray()
@@ -810,7 +801,7 @@ export default function RutinaPage() {
         dayExercises: { ...r.dayExercises, [dayN]: [...(r.dayExercises[dayN] || []), item] },
       };
     });
-    return true;
+    return { ok: true, duplicate };
   };
 
   // Chip SS: si el ejercicio ya está en bloque, lo saca (y disuelve si quedan
@@ -2578,11 +2569,9 @@ export default function RutinaPage() {
                     }) => {
                       import('@/services/training/customExercises')
                         .then(({ updateCustomExercise }) =>
-                          updateCustomExercise(ex.id, patch, { confirmDuplicate: true }).catch(
-                            () => {
-                              /* atribución best-effort */
-                            }
-                          )
+                          updateCustomExercise(ex.id, patch).catch(() => {
+                            /* atribución best-effort */
+                          })
                         )
                         .catch(() => {
                           /* noop */
@@ -2881,7 +2870,7 @@ function SimplifiedForm({
       measurementMode: MeasurementMode;
       targetDurationSec?: number;
     }
-  ) => Promise<boolean>;
+  ) => Promise<{ ok: boolean; duplicate?: string }>;
   onClose: () => void;
 }) {
   const [name, setName] = useState('');
@@ -2936,7 +2925,7 @@ function SimplifiedForm({
     setSaving(true);
     setMsg(null);
     try {
-      const ok = await onAdd(dayN, {
+      const res = await onAdd(dayN, {
         name: name.trim(),
         sets: Math.max(1, Math.min(20, Number(sets) || 1)),
         measurementMode: mode,
@@ -2954,12 +2943,16 @@ function SimplifiedForm({
         muscle,
         secondary: secondary || null,
       });
-      if (ok) {
-        setMsg(`"${name.trim()}" agregado al Día N°${dayN}.`);
+      if (res.ok) {
+        setMsg(
+          res.duplicate
+            ? `"${name.trim()}" agregado. ${res.duplicate}`
+            : `"${name.trim()}" agregado al Día N°${dayN}.`
+        );
         setName('');
         setWeight('');
       } else {
-        setMsg('No se pudo agregar: ya existe un ejercicio con ese nombre en la biblioteca.');
+        setMsg('No se pudo agregar el ejercicio.');
       }
     } catch (e) {
       setMsg(e instanceof Error ? e.message : 'No se pudo agregar el ejercicio');
