@@ -1,6 +1,6 @@
 # Report 032 — Creación de ejercicios sin trabas (avisos en vez de bloqueos)
 
-**Fecha**: 2026-12-22 · **Estado**: implementado, verificado localmente
+**Fecha**: 2026-12-22 · **Commit**: `981d47c` → `origin/main` · **CI**: run #499 success · **Producción**: verificada
 
 ## Qué cambió
 
@@ -21,9 +21,11 @@
 
 - `tsc --noEmit` ✓ · lint 0 warnings ✓ · `test:ci` **270 archivos / 2229 tests verdes** (4 tests nuevos: auto-ajuste, suma 0, principal nunca 0, guarda con suma distinta y sin descripción) · `build` ✓ · `check:release` ✓.
 - Tests de comportamiento actualizados: nunca lanza duplicado y devuelve `duplicates` (`exerciseDuplicates.test`, `sharedExercises.test`); sin diálogo en UI.
+- **CI**: run #499 (`981d47c`) success.
+- **Producción** (`altheafit.pages.dev`, bundle `index-DYtT-sCC.js`): chunk `customExercises` con el copy nuevo ("Ya tenés…", "Puede que ya exista"); `BibliotecaCustomForm` con "Descripción (opcional)" y sin "Guardar igual"; `Entrenar` con "Breve descripción (opcional)" y sin "crear igual"; `Rutina` con aviso post-creación "agregado". `verify-deployed-assets` OK.
 
 ## Qué no verificó / riesgo residual
 
-- **Sin smoke manual en las 3 puertas** (Biblioteca, Rutina, Entrenar) en navegador/dispositivo real: la verificación fue por tests; el copy del aviso en vivo no se probó visualmente.
+- **Sin smoke manual en las 3 puertas** (Biblioteca, Rutina, Entrenar) en navegador/dispositivo real: la verificación fue por tests + inspección del bundle desplegado; el copy nuevo no se probó con clicks reales.
 - El aviso de duplicados en Entrenar es solo post-creación implícito (el modal cierra); queda fuera de alcance según spec.
 - Sin cambios en `ensureInShared` (la publicación a la biblioteca compartida sigue con su dedupe por nombre+músculo).

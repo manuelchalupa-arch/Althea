@@ -6,4 +6,4 @@
 - [x] T004 `SessionModals.tsx` + `Entrenar.tsx`: quitar `cDup`/doble confirmación; descripción opcional; cerrar el modal tras crear. `Rutina.tsx`: quitar catch de duplicado, aviso post-creación con `duplicates`, quitar `confirmDuplicate` de los updates.
 - [x] T005 Tests afectados: `exerciseDuplicates.test`, `customExercises.test`, `customFlow.test`, `sharedExercises.test` (sin confirmDuplicate) y los de UI que afirman el diálogo.
 - [x] T006 Verificación: `tsc --noEmit`, lint 0 warnings, `test:ci`, `build`, `check:release`.
-- [ ] T007 Report + commit con impacto/rollback/riesgo + push + CI + deploy + verificación en producción.
+- [x] T007 Report + commit con impacto/rollback/riesgo + push + CI + deploy + verificación en producción.
