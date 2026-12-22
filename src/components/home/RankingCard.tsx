@@ -1,16 +1,11 @@
 /**
  * Tarjeta de ranking general en Inicio. Muestra el puesto propio sin exponer
- * nunca la cantidad total de usuarios/participantes; los puestos reservados
- * se muestran como "Reservado", nunca como personas.
+ * nunca la cantidad total de usuarios/participantes; la reserva de los primeros
+ * puestos no se menciona ni se marca.
  */
-import { Podium } from '@/components/social/Podium';
 import { loadProgressIndex } from '@/services/social/progressData';
 import type { RankingEligibilityReason } from '@/services/social/rankingPolicy';
-import {
-  loadRankingCardStatus,
-  type RankingCardStatus,
-  type RankingPodiumState,
-} from '@/services/social/rankingStatus';
+import { loadRankingCardStatus, type RankingCardStatus } from '@/services/social/rankingStatus';
 import { SESSION_CHANGED_EVENT } from '@/services/training/sessionStore';
 import { useEffect, useState } from 'react';
 
@@ -22,62 +17,6 @@ const REASON_COPY: Record<RankingEligibilityReason, string> = {
   'paused-all':
     'Tu racha estuvo en pausa durante todo el período. Cuando la retomes, vas a poder calificar.',
 };
-
-const MEDALS = ['1º', '2º', '3º'];
-
-function ReservedPodium() {
-  return (
-    <ol className="space-y-2" aria-label="Podio reservado">
-      {MEDALS.map(medal => (
-        <li
-          key={medal}
-          className="flex items-center gap-3 rounded-xl border border-outline-variant/40 bg-surface-container/40 px-3 py-2.5"
-        >
-          <span className="font-label-caps text-[10px] uppercase tracking-wider text-on-surface-variant w-6">
-            {medal}
-          </span>
-          <span className="font-body-md text-sm text-on-surface-variant">Reservado</span>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function PodiumSection({
-  podium,
-  entries,
-  eligible,
-}: {
-  podium: RankingPodiumState;
-  entries: RankingCardStatus['podiumEntries'];
-  eligible: boolean;
-}) {
-  if (podium === 'reserved') {
-    return <ReservedPodium />;
-  }
-  if (podium === 'building') {
-    return (
-      <p className="text-[11px] text-on-surface-variant leading-snug">
-        Podio en construcción: todavía no hay suficientes personas elegibles.
-      </p>
-    );
-  }
-  if (!eligible) {
-    return null;
-  }
-  return (
-    <Podium
-      entries={entries.map(row => ({
-        id: row.uid,
-        name: row.name,
-        initials: row.initials,
-        ip: row.progressIndex,
-        mine: false,
-      }))}
-      empty="Podio en construcción: todavía no hay suficientes personas elegibles."
-    />
-  );
-}
 
 export function RankingCard() {
   const [status, setStatus] = useState<RankingCardStatus | null>(null);
@@ -182,20 +121,6 @@ export function RankingCard() {
               )}
             </div>
           )}
-
-          {status.reserved && (
-            <p className="text-[11px] text-on-surface-variant leading-snug">
-              Los puestos 1 a {status.reservedCount} están reservados por ahora.
-            </p>
-          )}
-
-          <div className="pt-1">
-            <PodiumSection
-              podium={status.podium}
-              entries={status.podiumEntries}
-              eligible={status.eligible}
-            />
-          </div>
         </div>
       )}
     </section>

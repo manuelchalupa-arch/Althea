@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-21
 
-**Status**: Implementado y verificado localmente (sin commit/push/deploy)
+**Status**: Implementado; **modificado por la spec 031** (FR-004: la reserva sigue calculándose igual pero ya no se menciona ni se marca en la UI — solo "Tu puesto"; el campo `progressIndex` ahora guarda el puntaje IP + días de uso, ver031)
 
 **Input**: "Tarjeta propia en Inicio con el puesto del usuario en el ranking general, sin mostrar nunca la cantidad total de usuarios. Elegibilidad por cumplimiento de rutina en los últimos 28 días. Puestos 1 a 20 reservados (sin usuarios falsos) hasta 100 participantes. Campos aditivos `eligible` y `streakDays` en `publicRanking` con reglas retrocompatibles."
 

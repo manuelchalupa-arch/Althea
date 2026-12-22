@@ -9,6 +9,9 @@ vi.mock('@/services/firebase/config', () => ({
 vi.mock('./rankingEligibility', () => ({
   loadRankingEligibility: vi.fn(),
 }));
+vi.mock('./progressData', () => ({
+  loadDaysActive: vi.fn().mockResolvedValue(null),
+}));
 
 // Firestore fake: distingue el conteo de participantes (collection directa)
 // del conteo de elegibles por encima de mi IP (query con where progressIndex >).
@@ -16,7 +19,6 @@ const fsState = {
   fail: false,
   participants: 30,
   above: 5,
-  topDocs: [] as Array<Record<string, unknown>>,
 };
 
 vi.mock('firebase/firestore', () => {
@@ -28,8 +30,6 @@ vi.mock('firebase/firestore', () => {
     op,
     value,
   });
-  const orderBy = (field: string, dir?: string) => ({ kind: 'orderBy', field, dir });
-  const limit = (n: number) => ({ kind: 'limit', n });
   const notCalled = () => {
     throw new Error('no usado en este test');
   };
@@ -37,8 +37,6 @@ vi.mock('firebase/firestore', () => {
     collection,
     query,
     where,
-    orderBy,
-    limit,
     doc: notCalled,
     setDoc: notCalled,
     getDoc: notCalled,
@@ -59,13 +57,13 @@ vi.mock('firebase/firestore', () => {
       );
       return { data: () => ({ count: hasAbove ? fsState.above : fsState.participants }) };
     }),
-    getDocs: vi.fn(async () => ({ docs: fsState.topDocs.map(data => ({ data: () => data })) })),
   };
 });
 
 const { currentUser } = await import('@/services/firebase/auth');
 const { isFirebaseConfigured } = await import('@/services/firebase/config');
 const { loadRankingEligibility } = await import('./rankingEligibility');
+const { loadDaysActive } = await import('./progressData');
 const { getCountFromServer } = await import('firebase/firestore');
 
 const UID = 'u1';
@@ -80,16 +78,6 @@ function eligibleLocal(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function row(uid: string, ip: number, name = 'Atleta') {
-  return {
-    uid,
-    name,
-    initials: name.slice(0, 2).toUpperCase(),
-    progressIndex: ip,
-    eligible: true,
-  };
-}
-
 describe('loadRankingCardStatus', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -97,7 +85,6 @@ describe('loadRankingCardStatus', () => {
     fsState.fail = false;
     fsState.participants = 30;
     fsState.above = 5;
-    fsState.topDocs = [];
     vi.mocked(currentUser).mockReturnValue({ uid: UID } as never);
     vi.mocked(isFirebaseConfigured).mockReturnValue(true);
     vi.mocked(loadRankingEligibility).mockResolvedValue(eligibleLocal() as never);
@@ -107,37 +94,40 @@ describe('loadRankingCardStatus', () => {
     localStorage.clear();
   });
 
-  it('elegible con reserva activa: puesto desplazado y podio reservado', async () => {
+  it('elegible con reserva activa: puesto desplazado, sin lista ni totales', async () => {
     const status = await loadRankingCardStatus(60);
     expect(status.eligible).toBe(true);
     expect(status.reserved).toBe(true);
     expect(status.reservedCount).toBe(20);
     expect(status.position).toBe(5 + 1 + 20); // 26
-    expect(status.podium).toBe('reserved');
-    expect(status.podiumEntries).toEqual([]);
     expect(status.offline).toBe(false);
-    // Nunca expone el total de participantes.
+    // Nunca expone el total de participantes ni a otras personas.
     expect(status).not.toHaveProperty('total');
+    expect(status).not.toHaveProperty('podium');
+    expect(status).not.toHaveProperty('podiumEntries');
     expect(JSON.stringify(status)).not.toMatch(/"total"/);
   });
 
-  it('sin reserva (100+ participantes): puesto real y podio con elegibles reales', async () => {
+  it('el conteo de puesto compara contra el puntaje (IP + días de uso)', async () => {
+    vi.mocked(loadDaysActive).mockResolvedValueOnce(40);
+    await loadRankingCardStatus(60);
+    const call = vi
+      .mocked(getCountFromServer)
+      .mock.calls.map(item => item[0] as { parts?: Array<{ field?: string; value?: number }> })
+      .find(ref => (ref.parts ?? []).some(part => part.field === 'progressIndex'));
+    const above = (call?.parts ?? []).find(
+      part => part.field === 'progressIndex' && typeof part.value === 'number'
+    );
+    // 60 de IP + 40 días de uso = 100: el "arriba de mí" se mide contra eso.
+    expect(above?.value).toBe(100);
+  });
+
+  it('sin reserva (100+ participantes): puesto real sin desplazamiento', async () => {
     fsState.participants = 150;
-    fsState.topDocs = [row('a', 90), row('b', 80), row('c', 70)];
     const status = await loadRankingCardStatus(60);
     expect(status.reserved).toBe(false);
     expect(status.reservedCount).toBe(0);
     expect(status.position).toBe(5 + 1);
-    expect(status.podium).toBe('ready');
-    expect(status.podiumEntries.map(item => item.uid)).toEqual(['a', 'b', 'c']);
-  });
-
-  it('sin reserva y menos de 3 elegibles el podio queda en construcción', async () => {
-    fsState.participants = 120;
-    fsState.topDocs = [row('a', 90), row('b', 80)];
-    const status = await loadRankingCardStatus(60);
-    expect(status.podium).toBe('building');
-    expect(status.podiumEntries).toEqual([]);
   });
 
   it('no elegible: sin puesto y sin consulta de posición', async () => {
@@ -164,8 +154,6 @@ describe('loadRankingCardStatus', () => {
       reasons: [],
       position: 26,
       reserved: true,
-      podium: 'reserved',
-      podiumEntries: [],
       updatedAt: '2026-12-10T00:00:00.000Z',
     });
     fsState.fail = true;
@@ -183,7 +171,6 @@ describe('loadRankingCardStatus', () => {
     expect(status.hasCache).toBe(false);
     expect(status.position).toBeNull();
     expect(status.reserved).toBe(true);
-    expect(status.podium).toBe('reserved');
   });
 
   it('sin Firebase configurado ni sesión usa el camino offline', async () => {
@@ -200,8 +187,6 @@ describe('loadRankingCardStatus', () => {
       reasons: [],
       position: 21,
       reserved: true,
-      podium: 'reserved',
-      podiumEntries: [],
       updatedAt: '2026-12-10T00:00:00.000Z',
     });
     const raw = localStorage.getItem(`althea:rankingCard:${UID}`);
@@ -212,22 +197,5 @@ describe('loadRankingCardStatus', () => {
     localStorage.setItem('althea:rankingCard:otro', '{"eligible":"sí"}');
     expect(readRankingCardCache('otro')).toBeNull();
     expect(readRankingCardCache('inexistente')).toBeNull();
-  });
-
-  it('la caché descarta entradas de podio no elegibles', async () => {
-    saveRankingCardCache(UID, {
-      eligible: true,
-      reasons: [],
-      position: 21,
-      reserved: false,
-      podium: 'ready',
-      podiumEntries: [
-        row('a', 90),
-        { uid: 'x', name: 'Zeta', initials: 'ZE', progressIndex: 10, eligible: false },
-      ] as never,
-      updatedAt: '2026-12-10T00:00:00.000Z',
-    });
-    const cached = readRankingCardCache(UID);
-    expect(cached?.podiumEntries.map(item => item.uid)).toEqual(['a']);
   });
 });

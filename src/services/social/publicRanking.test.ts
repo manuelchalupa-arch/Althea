@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   eligibility: vi.fn(),
   setDoc: vi.fn(),
   getCountFromServer: vi.fn(),
-  getDocs: vi.fn(),
+  loadDaysActive: vi.fn(),
 }));
 
 vi.mock('@/services/firebase/auth', () => ({ currentUser: mocks.currentUser }));
@@ -16,16 +16,14 @@ vi.mock('@/services/firebase/config', () => ({
 vi.mock('@/services/social/rankingEligibility', () => ({
   loadRankingEligibility: mocks.eligibility,
 }));
+vi.mock('./progressData', () => ({ loadDaysActive: mocks.loadDaysActive }));
 vi.mock('firebase/firestore', () => ({
   collection: (_db: unknown, path: string) => ({ type: 'collection', path }),
   doc: (_db: unknown, path: string, id: string) => ({ type: 'doc', path, id }),
   setDoc: mocks.setDoc,
   query: (...parts: unknown[]) => ({ type: 'query', parts }),
   where: (field: string, op: string, value: unknown) => ({ type: 'where', field, op, value }),
-  orderBy: (field: string, direction: string) => ({ type: 'orderBy', field, direction }),
-  limit: (count: number) => ({ type: 'limit', count }),
   getCountFromServer: mocks.getCountFromServer,
-  getDocs: mocks.getDocs,
 }));
 
 import {
@@ -169,7 +167,7 @@ describe('publicRanking · publicación y lectura aditivas', () => {
       streakDays: 14,
       hasActiveRoutine: true,
     });
-    mocks.getDocs.mockResolvedValue({ docs: [] });
+    mocks.loadDaysActive.mockResolvedValue(null);
   });
 
   it('publica el payload clásico más eligible y streakDays acotados', async () => {
@@ -196,6 +194,15 @@ describe('publicRanking · publicación y lectura aditivas', () => {
     ]);
   });
 
+  it('publica el puntaje con los días de uso sumados a la IP', async () => {
+    mocks.loadDaysActive.mockResolvedValue(40);
+    await publishPublicRanking(60);
+
+    const payload = mocks.setDoc.mock.calls[0][1] as Record<string, unknown>;
+    // 60 de IP + 40 días de uso: el campo guarda el puntaje, no el IP crudo.
+    expect(payload.progressIndex).toBe(100);
+  });
+
   it('acepta estadísticas explícitas y acota la racha', async () => {
     await publishPublicRanking(120, { eligible: false, streakDays: 5000 });
 
@@ -218,47 +225,27 @@ describe('publicRanking · publicación y lectura aditivas', () => {
     ]);
   });
 
-  it('loadPublicRanking filtra sólo elegibles, aplica desplazamiento de reserva y no expone total en la UI', async () => {
-    mocks.getDocs.mockResolvedValue({
-      docs: [
-        {
-          data: () => ({
-            uid: 'a',
-            name: 'Ana',
-            initials: 'AN',
-            progressIndex: 90,
-            eligible: true,
-          }),
-        },
-        { data: () => ({ uid: 'old', name: 'Viejo', initials: 'VI', progressIndex: 99 }) },
-        {
-          data: () => ({
-            uid: 'b',
-            name: 'Beto',
-            initials: 'BE',
-            progressIndex: 80,
-            eligible: false,
-          }),
-        },
-      ],
-    });
+  it('loadPublicRanking mide el puesto contra el puntaje y no devuelve lista ni total', async () => {
+    mocks.loadDaysActive.mockResolvedValue(30);
     countImplementation({ participants: 42, above: 1 });
 
     const result = await loadPublicRanking(70);
 
-    expect(result.rows.map(item => item.uid)).toEqual(['a']);
+    // Sin lista: solo el puesto propio.
+    expect(result.rows).toEqual([]);
+    // 70 de IP + 30 días = 100: el conteo se hizo contra ese puntaje.
+    const countCall = mocks.getCountFromServer.mock.calls[0][0] as {
+      parts?: Array<{ field?: string; value?: number }>;
+    };
+    const above = (countCall.parts ?? []).find(
+      part => part.field === 'progressIndex' && typeof part.value === 'number'
+    );
+    expect(above?.value).toBe(100);
     expect(result.myPosition).toBe(22);
     expect(result.total).toBe(42);
-    const queryParts = (mocks.getDocs.mock.calls[0][0] as { parts: unknown[] }).parts;
-    expect(queryParts).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ field: 'eligible', op: '==', value: true }),
-      ])
-    );
   });
 
   it('loadPublicRanking con 100+ participantes usa el puesto real entre elegibles', async () => {
-    mocks.getDocs.mockResolvedValue({ docs: [] });
     countImplementation({ participants: 100, above: 4 });
 
     const result = await loadPublicRanking(70);
@@ -274,7 +261,6 @@ describe('publicRanking · publicación y lectura aditivas', () => {
       streakDays: 0,
       hasActiveRoutine: true,
     });
-    mocks.getDocs.mockResolvedValue({ docs: [] });
     countImplementation({ participants: 150, above: 2 });
 
     const result = await loadPublicRanking(70);

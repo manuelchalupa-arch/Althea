@@ -7,7 +7,7 @@ function ranking(overrides: Partial<PublicRankingResult> = {}): PublicRankingRes
   return {
     rows: [
       { uid: 'u1', name: 'Ana', initials: 'AN', progressIndex: 70, eligible: true },
-      { uid: 'old', name: 'Viejo', initials: 'VI', progressIndex: 99, eligible: false },
+      { uid: 'b', name: 'Beto', initials: 'BE', progressIndex: 85, eligible: true },
     ],
     myPosition: 21,
     total: 42,
@@ -17,71 +17,53 @@ function ranking(overrides: Partial<PublicRankingResult> = {}): PublicRankingRes
   };
 }
 
-function renderSocial(result: PublicRankingResult) {
-  return render(
-    <PublicRankingCard
-      result={result}
-      loading={false}
-      myUid="u1"
-      myIp={70}
-      myName="Ana"
-      myInitials="AN"
-    />
-  );
+function renderCard(result: PublicRankingResult, myIp: number | null = 70) {
+  return render(<PublicRankingCard result={result} loading={false} myIp={myIp} />);
 }
 
-describe('PublicRankingCard · ranking social', () => {
-  it('con reserva activa muestra puestos reservados, filtra no elegibles y no muestra el total', () => {
-    const { container } = renderSocial(ranking());
+describe('PublicRankingCard · solo el puesto propio', () => {
+  it('muestra únicamente el puesto propio, sin lista, podio, reserva ni totales', () => {
+    const { container } = renderCard(ranking());
 
-    expect(screen.getByText('Ana')).toBeInTheDocument();
-    expect(screen.queryByText('Viejo')).not.toBeInTheDocument();
-    expect(screen.getByText('Los puestos 1 a 20 están reservados por ahora.')).toBeInTheDocument();
-    expect(screen.getAllByText('Reservado')).toHaveLength(3);
-    expect(screen.getByText('21')).toBeInTheDocument();
+    expect(screen.getByText(/Tu puesto:/)).toBeInTheDocument();
+    expect(screen.getByText('#21')).toBeInTheDocument();
+    // Nada de lo ajeno: ni nombres de otras personas ni podio ni reserva.
+    expect(screen.queryByText('Beto')).not.toBeInTheDocument();
+    expect(screen.queryByText('Reservado')).not.toBeInTheDocument();
+    expect(screen.queryByText(/reservados por ahora/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    // Nunca la cantidad de participantes ni "de N".
     expect(container.textContent).not.toMatch(/\b42\b/);
     expect(container.textContent).not.toMatch(/de\s+\d+/);
   });
 
-  it('con la reserva desactivada arma el podio solo con elegibles reales', () => {
-    const { container } = renderSocial(
-      ranking({
-        rows: [
-          { uid: 'u1', name: 'Ana', initials: 'AN', progressIndex: 90, eligible: true },
-          { uid: 'b', name: 'Beto', initials: 'BE', progressIndex: 85, eligible: true },
-          { uid: 'c', name: 'Caro', initials: 'CA', progressIndex: 80, eligible: true },
-          { uid: 'd', name: 'Dani', initials: 'DA', progressIndex: 75, eligible: true },
-          { uid: 'old', name: 'Viejo', initials: 'VI', progressIndex: 99, eligible: false },
-        ],
-        total: 100,
-        myPosition: 1,
-      })
-    );
-
-    expect(screen.getByRole('list', { name: 'Podio' })).toBeInTheDocument();
-    expect(screen.getByText('Ana')).toBeInTheDocument();
-    expect(screen.getByText('Beto')).toBeInTheDocument();
-    expect(screen.getByText('Caro')).toBeInTheDocument();
-    expect(screen.queryByText('Viejo')).not.toBeInTheDocument();
-    expect(container.textContent).not.toMatch(/\b100\b/);
-    expect(screen.queryByText('Reservado')).not.toBeInTheDocument();
-  });
-
-  it('con menos de 3 elegibles deja el podio en construcción sin medallas', () => {
-    renderSocial(
-      ranking({
-        rows: [
-          { uid: 'a', name: 'Ana', initials: 'AN', progressIndex: 90, eligible: true },
-          { uid: 'b', name: 'Beto', initials: 'BE', progressIndex: 85, eligible: true },
-        ],
-        total: 120,
-        myPosition: 1,
-      })
-    );
+  it('sin puesto propio avanza a cumplir la rutina', () => {
+    renderCard(ranking({ myPosition: null }));
 
     expect(
-      screen.getByText('Podio en construcción: todavía no hay suficientes personas elegibles.')
+      screen.getByText('Tu puesto en el ranking se construye cumpliendo tu rutina.')
     ).toBeInTheDocument();
-    expect(screen.queryByRole('list', { name: 'Podio' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tu puesto:/)).not.toBeInTheDocument();
+  });
+
+  it('sin IP local pide entrenar y abrir la app', () => {
+    renderCard(ranking({ myPosition: null }), null);
+
+    expect(
+      screen.getByText('Entrená y abrí la app para entrar al ranking general.')
+    ).toBeInTheDocument();
+  });
+
+  it('muestra el estado de carga mientras no hay resultado', () => {
+    render(<PublicRankingCard result={null} loading myIp={70} />);
+
+    expect(screen.getByText('Cargando ranking…')).toBeInTheDocument();
+  });
+
+  it('avisa cuando el resultado viene de caché sin conexión', () => {
+    renderCard(ranking({ offline: true }));
+
+    expect(screen.getByText(/Sin conexión: última actualización/)).toBeInTheDocument();
+    expect(screen.getByText(/Tu puesto:/)).toBeInTheDocument();
   });
 });

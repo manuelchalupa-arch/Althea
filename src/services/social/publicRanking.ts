@@ -1,33 +1,25 @@
 /**
  * Ranking general de la app. Cada persona publica su propia ficha pública
- * (nombre, iniciales e IP); cualquier persona autenticada lee el top y su
- * posición. Sin Cloud Functions. Nunca publica racha, sesiones, peso ni salud.
+ * (nombre, iniciales y puntaje = IP + días de uso); cualquier persona
+ * autenticada lee su posición. Sin Cloud Functions. Nunca publica racha,
+ * sesiones, peso ni salud ni la cantidad de participantes.
  */
 import { currentUser } from '@/services/firebase/auth';
 import { firebaseDb, isFirebaseConfigured } from '@/services/firebase/config';
-import {
-  collection,
-  doc,
-  getCountFromServer,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  setDoc,
-  where,
-} from 'firebase/firestore';
+import { collection, doc, getCountFromServer, query, setDoc, where } from 'firebase/firestore';
 import { displayNameOf, initialsOf } from './groups';
+import { loadDaysActive } from './progressData';
 import { loadRankingEligibility } from './rankingEligibility';
-import { clampStreakDays, isTopReserved, positionForAbove } from './rankingPolicy';
+import { clampStreakDays, isTopReserved, positionForAbove, rankingScore } from './rankingPolicy';
 
 export const PUBLIC_RANKING = 'publicRanking';
-export const PUBLIC_RANKING_LIMIT = 50;
 const CACHE_PREFIX = 'althea:publicRanking:';
 
 export interface PublicRankingRow {
   uid: string;
   name: string;
   initials: string;
+  /** Puntaje del ranking (IP + días de uso, hasta 200); no es el IP crudo. */
   progressIndex: number;
   /** Los documentos viejos sin el campo cuentan como no elegibles. */
   eligible: boolean;
@@ -112,11 +104,13 @@ export async function publishPublicRanking(
   const extra = resolved
     ? { eligible: resolved.eligible === true, streakDays: clampStreakDays(resolved.streakDays) }
     : {};
+  // El campo guarda el puntaje (IP + días de uso con tope), no el IP crudo.
+  const days = await loadDaysActive().catch(() => null);
   await setDoc(doc(firestore(), PUBLIC_RANKING, user.uid), {
     uid: user.uid,
     name,
     initials: initialsOf(name),
-    progressIndex: clampIp(ip),
+    progressIndex: rankingScore(ip, days),
     updatedAt: new Date().toISOString(),
     ...extra,
   });
@@ -182,31 +176,23 @@ export async function loadPublicRanking(myIp: number | null): Promise<PublicRank
     throw new Error('El ranking necesita una cuenta de Althea.');
   }
   try {
-    const snapshot = await getDocs(
-      query(
-        collection(firestore(), PUBLIC_RANKING),
-        where('eligible', '==', true),
-        orderBy('progressIndex', 'desc'),
-        limit(PUBLIC_RANKING_LIMIT)
-      )
-    );
-    const rows = sortPublicRows(
-      snapshot.docs
-        .map(item => parsePublicRow(item.data() as Record<string, unknown>))
-        .filter((row): row is PublicRankingRow => row !== null && row.eligible)
-    );
+    // Sin lista: la tarjeta solo muestra el puesto propio. El puesto sale del
+    // conteo de elegibles con puntaje mayor al mío (mismo campo e índice de
+    // siempre); los documentos viejos sin días puntúan con su IP cruda.
     let myPosition: number | null = null;
-    let total = rows.length;
+    let total = 0;
     if (myIp !== null && Number.isFinite(myIp)) {
       const local = await loadRankingEligibility().catch(() => null);
       const canRank = local?.eligible === true;
+      const days = await loadDaysActive().catch(() => null);
+      const myScore = rankingScore(myIp, days);
       const [above, all] = await Promise.all([
         canRank
           ? getCountFromServer(
               query(
                 collection(firestore(), PUBLIC_RANKING),
                 where('eligible', '==', true),
-                where('progressIndex', '>', clampIp(myIp))
+                where('progressIndex', '>', myScore)
               )
             )
           : Promise.resolve(null),
@@ -220,7 +206,7 @@ export async function loadPublicRanking(myIp: number | null): Promise<PublicRank
       total = all.data().count;
     }
     const result: PublicRankingResult = {
-      rows,
+      rows: [],
       myPosition,
       total,
       updatedAt: new Date().toISOString(),

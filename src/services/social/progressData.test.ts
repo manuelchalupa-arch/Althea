@@ -1,7 +1,7 @@
 import { db } from '@/services/storage/db';
 import { dayKeyOffset, todayKey } from '@/utils/dates';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { loadProgressIndex } from './progressData';
+import { loadDaysActive, loadProgressIndex } from './progressData';
 
 function cycleFrom(startDate: string) {
   return {
@@ -114,5 +114,36 @@ describe('loadProgressIndex', () => {
     expect(result.hydrationDays).toBe(0);
     expect(result.pillars.hydration).toBeNull();
     expect(result.ip).toBe(50);
+  });
+});
+
+describe('loadDaysActive', () => {
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+  });
+
+  it('sin sesiones entrenadas devuelve nulo', async () => {
+    expect(await loadDaysActive()).toBeNull();
+    await seedSession('planned', todayKey());
+    await db.trainingSessions.update('planned', { sessionStatus: 'PLANNED' } as never);
+    expect(await loadDaysActive()).toBeNull();
+  });
+
+  it('cuenta desde la primera sesión entrenada hasta hoy inclusive', async () => {
+    const today = todayKey();
+    await seedSession('old', dayKeyOffset(today, -9));
+    await seedSession('mid', dayKeyOffset(today, -3));
+    await seedSession('now', today);
+
+    expect(await loadDaysActive()).toBe(10);
+  });
+
+  it('ignora sesiones futuras', async () => {
+    const today = todayKey();
+    await seedSession('now', today);
+    await seedSession('future', dayKeyOffset(today, 5));
+
+    expect(await loadDaysActive()).toBe(1);
   });
 });

@@ -46,6 +46,21 @@ export function rankingPosition(countAbove: number, participantCount: number): n
   return positionForAbove(countAbove, isTopReserved(participantCount));
 }
 
+export const RANKING_DAYS_CAP = 100;
+
+/**
+ * Puntaje del ranking: IP + días de uso (con tope). El IP solo mide el salto
+ * reciente contra tu propia base; sin los días, un usuario de dos días con IP
+ * alta pasa a quien lleva meses trabajando. Días desconocidos puntúan como 0.
+ */
+export function rankingScore(ip: number, daysActive: number | null | undefined): number {
+  const base = Number.isFinite(ip) ? Math.max(0, Math.min(100, Math.round(ip))) : 0;
+  const days = Number.isFinite(daysActive as number)
+    ? Math.max(0, Math.floor(daysActive as number))
+    : 0;
+  return base + Math.min(days, RANKING_DAYS_CAP);
+}
+
 export function clampStreakDays(days: number): number {
   if (!Number.isFinite(days)) {
     return 0;

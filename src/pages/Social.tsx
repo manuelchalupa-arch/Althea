@@ -449,14 +449,7 @@ export default function Social() {
         </div>
       </AltheaCard>
 
-      <PublicRankingCard
-        result={publicRanking}
-        loading={publicLoading}
-        myUid={currentUser()?.uid ?? null}
-        myIp={myIp}
-        myName={name}
-        myInitials={initials}
-      />
+      <PublicRankingCard result={publicRanking} loading={publicLoading} myIp={myIp} />
 
       <AltheaCard padding="md" level={1}>
         <AltheaCardHeader

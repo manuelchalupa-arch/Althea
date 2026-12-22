@@ -8,7 +8,7 @@ import { db } from '@/services/storage/db';
 import { isTrainedStatus, loadTrainedDates } from '@/services/training/programDays';
 import type { UserProfile } from '@/types';
 import { getTrainingDayForDate } from '@/utils/cycle';
-import { dayKeyOffset, todayKey } from '@/utils/dates';
+import { dayKeyOffset, daysBetween, todayKey } from '@/utils/dates';
 import {
   computeProgressIndex,
   emptyProgressIndex,
@@ -139,4 +139,26 @@ export async function loadProgressIndex(): Promise<ProgressIndexResult> {
     trainedDates: [...trainedDates],
     hydrationDays,
   });
+}
+
+/**
+ * Días de uso: de la primera sesión entrenada hasta hoy (inclusive). Es la
+ * antigüedad que pondera el puntaje del ranking; nulo mientras no haya sesiones.
+ */
+export async function loadDaysActive(): Promise<number | null> {
+  const today = todayKey();
+  const sessions = await db.trainingSessions.toArray().catch(() => []);
+  const dates = sessions
+    .filter(
+      session =>
+        isTrainedStatus(String(session.sessionStatus)) &&
+        typeof session.calendarDate === 'string' &&
+        session.calendarDate <= today
+    )
+    .map(session => String(session.calendarDate))
+    .sort();
+  if (!dates.length) {
+    return null;
+  }
+  return daysBetween(dates[0], today) + 1;
 }

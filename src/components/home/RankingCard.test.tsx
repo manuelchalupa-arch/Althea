@@ -20,8 +20,6 @@ function status(overrides: Partial<RankingCardStatus> = {}): RankingCardStatus {
     position: 26,
     reserved: true,
     reservedCount: 20,
-    podium: 'reserved',
-    podiumEntries: [],
     updatedAt: '2026-12-11T12:00:00.000Z',
     offline: false,
     hasCache: false,
@@ -50,10 +48,9 @@ describe('RankingCard — tarjeta de ranking en Inicio', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Calculando tu puesto');
   });
 
-  it('muestra el puesto propio y la reserva sin exponer el total', async () => {
+  it('muestra el puesto propio sin exponer el total', async () => {
     renderCard();
     expect(await screen.findByTestId('ranking-position')).toHaveTextContent('#26');
-    expect(screen.getByText('Los puestos 1 a 20 están reservados por ahora.')).toBeInTheDocument();
     // Nunca debe aparecer la cantidad total de participantes.
     for (const node of document.querySelectorAll(
       '[aria-label], [data-testid], p, li, h3, strong'
@@ -63,16 +60,20 @@ describe('RankingCard — tarjeta de ranking en Inicio', () => {
     }
   });
 
-  it('el podio reservado muestra "Reservado", nunca personas falsas', async () => {
+  it('no muestra la reserva, el podio ni a otras personas', async () => {
     renderCard();
-    const reserved = await screen.findByLabelText('Podio reservado');
-    expect(reserved).toHaveTextContent('Reservado');
-    expect(reserved.querySelectorAll('li')).toHaveLength(3);
+    await screen.findByTestId('ranking-position');
+
+    expect(screen.queryByText('Reservado')).toBeNull();
+    expect(screen.queryByText(/reservados por ahora/)).toBeNull();
+    expect(screen.queryByLabelText('Podio reservado')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Podio' })).toBeNull();
+    expect(screen.queryByText(/Podio en construcción/)).toBeNull();
   });
 
   it('explica qué falta cuando no es elegible, sin cifras de otros', async () => {
     vi.mocked(loadRankingCardStatus).mockResolvedValue(
-      status({ eligible: false, reasons: ['misses'], position: null, podium: 'reserved' })
+      status({ eligible: false, reasons: ['misses'], position: null })
     );
     renderCard();
     expect(
@@ -110,16 +111,6 @@ describe('RankingCard — tarjeta de ranking en Inicio', () => {
     renderCard();
     expect(await screen.findByText(/no pudimos actualizar tu ranking/)).toBeInTheDocument();
     expect(screen.queryByTestId('ranking-position')).toBeNull();
-  });
-
-  it('el podio en construcción avisa que faltan elegibles', async () => {
-    vi.mocked(loadRankingCardStatus).mockResolvedValue(status({ podium: 'building' }));
-    renderCard();
-    expect(
-      await screen.findByText(
-        /Podio en construcción: todavía no hay suficientes personas elegibles/
-      )
-    ).toBeInTheDocument();
   });
 
   it('muestra error con role=alert si falla la carga', async () => {

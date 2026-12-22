@@ -5,7 +5,9 @@ import {
   computeRankingEligibility,
   isTopReserved,
   positionForAbove,
+  RANKING_DAYS_CAP,
   rankingPosition,
+  rankingScore,
   RESERVED_TOP_COUNT,
 } from './rankingPolicy';
 
@@ -34,6 +36,34 @@ function weeksSatisfiedDays(): StreakDay[] {
     day(TODAY, { trained: true }),
   ];
 }
+
+describe('puntaje del ranking (IP + días de uso)', () => {
+  it('suma los días de uso a la IP', () => {
+    expect(rankingScore(60, 300)).toBe(160);
+    expect(rankingScore(80, 2)).toBe(82);
+    expect(rankingScore(50, 1)).toBe(51);
+  });
+
+  it('acota los días a 100 para que el puntaje no se dispare', () => {
+    expect(RANKING_DAYS_CAP).toBe(100);
+    expect(rankingScore(60, 100)).toBe(160);
+    expect(rankingScore(60, 9999)).toBe(160);
+  });
+
+  it('sin días conocidos el puntaje es la IP sola', () => {
+    expect(rankingScore(72, null)).toBe(72);
+    expect(rankingScore(72, undefined)).toBe(72);
+    expect(rankingScore(72, Number.NaN)).toBe(72);
+    expect(rankingScore(72, -5)).toBe(72);
+  });
+
+  it('acota la IP a 0-100 y tolera valores inválidos', () => {
+    expect(rankingScore(140, 10)).toBe(110);
+    expect(rankingScore(-3, 10)).toBe(10);
+    expect(rankingScore(Number.NaN, 10)).toBe(10);
+    expect(rankingScore(60.4, 10.9)).toBe(70);
+  });
+});
 
 describe('reserva de puestos', () => {
   it('mantiene la reserva hasta 99 participantes y la libera recién en 100', () => {
